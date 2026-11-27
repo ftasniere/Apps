@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+# Secrets et configuration locale : ne jamais versionner
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+.claude/settings.local.json
+.DS_Store
+# Données applicatives (la base JSON vit sur OneDrive, jamais dans ce dépôt)
+data-local/
