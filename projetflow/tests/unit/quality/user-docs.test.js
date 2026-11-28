@@ -11,7 +11,13 @@ const DOCS = ['user-guide', 'admin-guide', 'faq', 'onboarding-checklist'];
 const read = (file) => readFileSync(file, 'utf8');
 const walk = (dir) =>
   readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : f.endsWith('.js') ? [join(dir, f)] : []));
-const norm = (s) => s.replace(/[’‘]/g, "'").replace(/ /g, ' ').replace(/\\'/g, "'").replace(/\s+/g, ' ').toLowerCase();
+const norm = (s) =>
+  s
+    .replace(/[’‘]/g, "'")
+    .replace(/\u00a0/g, ' ')
+    .replace(/\\'/g, "'")
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
 const source = norm(walk('src').map(read).join('\n'));
 
 // Expressions citées qui ne viennent pas de l'application : fonction du système, libellé générique, légende de ce guide.
