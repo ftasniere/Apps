@@ -87,6 +87,10 @@ Rapport et corrections : `docs/quality-audit.md` ; cas limites : `docs/edge-case
 - Les profils Gestionnaire et Administrateur exigent une authentification ; sélection du répertoire OneDrive réservée à l'Administrateur (une fois par navigateur : la référence est propre au poste).
 - Les erreurs inconnues n'exposent aucun détail technique à l'utilisateur (`toUserMessage`).
 
+## Documentation utilisateur
+
+`docs/user-guide.md` (Utilisateurs et Gestionnaires), `docs/admin-guide.md` (Administrateurs), `docs/faq.md`, `docs/onboarding-checklist.md`. Toute procédure y décrit le comportement **réel** du code, avec ses libellés et messages exacts, et indique le profil autorisé. Changer un libellé, un message ou un droit impose de mettre à jour les guides : `tests/unit/quality/user-docs.test.js` vérifie que les messages cités existent dans le code et que les liens sont valides. Captures : espaces réservés « CAPTURE À INSÉRER », images dans `docs/images/`.
+
 ## Tests
 
 - Dans `tests/` : `unit/` (logique, composants), `integration/` (assemblage jsdom), `e2e/` (Playwright sur le build).
