@@ -185,6 +185,28 @@ Non : seul le français est disponible.
 
 ---
 
+## Documents
+
+**Où sont mes fichiers ?**
+ProjetFlow ne garde que la **fiche** (métadonnées, version, statut, liens). Le fichier reste dans OneDrive, SharePoint ou Teams, sauf ceux **générés depuis un modèle**, écrits dans `documents/<code du projet>/` du dossier de données.
+
+**Pourquoi ne puis-je pas modifier un document ?**
+Seul un **brouillon** est modifiable. Pour un document publié, utilisez **Nouvelle version**. Un autre éditeur peut aussi détenir le **verrou** pendant 30 minutes (durée réglable).
+
+**Pourquoi la publication est-elle refusée ?**
+Un document ne peut être publié qu'après validation. L'Administrateur peut autoriser une dérogation (motif obligatoire) dans **Réglages des documents**.
+
+**Pourquoi ma liste « À traiter » est-elle vide alors qu'on m'a demandé une revue ?**
+Votre compte n'est pas associé à une personne. Demandez à un Administrateur de faire le lien dans **Réglages des documents → Personnes et comptes**.
+
+**Un document « confidentiel » est-il vraiment protégé ?**
+Non, pas techniquement : la confidentialité masque le document dans l'application, mais toute personne qui accède au dossier OneDrive peut lire `documents.json`. Protégez le fichier source dans OneDrive ou SharePoint.
+
+**Mes favoris et ma liste de documents récents sont-ils partagés ?**
+Non : ils restent sur votre poste (navigateur) et ne sont jamais écrits dans OneDrive.
+
+---
+
 ## Sécurité et confidentialité
 
 **Les profils protègent-ils les données ?**

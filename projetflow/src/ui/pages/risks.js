@@ -163,7 +163,16 @@ export function createRisksView({ risks }) {
         ? h(
             'div',
             { class: 'stack', 'data-role': 'risk-list' },
-            ...list.map((risk) => riskCard({ risk, ownerName: env.resourceName(risk.ownerId), resourceName: env.resourceName, can, on })),
+            ...list.map((risk) =>
+              riskCard({
+                risk,
+                ownerName: env.resourceName(risk.ownerId),
+                resourceName: env.resourceName,
+                can,
+                on,
+                docsHref: env.docsHref?.('risk', risk.id) ?? null,
+              }),
+            ),
           )
         : h('p', { class: 'empty' }, 'Aucun risque enregistré.'),
     );

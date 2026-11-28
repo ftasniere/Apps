@@ -11,6 +11,7 @@ import {
   DEFAULT_DOCUMENT_SETTINGS,
   DOC_STATUSES,
   LIMITS,
+  expiresSoon,
   isDeleted,
   labelOf,
   newDocumentRecord,
@@ -482,6 +483,19 @@ export function createDocumentService(ctx) {
         customFields: defs.filter((d) => d.active !== false),
         me: { ...me(), resourceId: mine?.id ?? null },
       };
+    },
+    /** Documents validés ou publiés dont l'expiration approche (délai des réglages) ou est dépassée : alerte de revue. */
+    async expiring() {
+      const [all, cfg] = await Promise.all([visibleDocuments(), settings()]);
+      const today = ctx.today();
+      return all
+        .filter(
+          (d) =>
+            ['validated', 'published'].includes(d.status) &&
+            d.expiresAt &&
+            (d.expiresAt < today || expiresSoon(d, today, cfg.expiryWarningDays)),
+        )
+        .sort((x, y) => x.expiresAt.localeCompare(y.expiresAt));
     },
     getSettings: settings,
     async saveSettings(patch) {

@@ -29,6 +29,9 @@ import { createDocumentsPage } from './ui/pages/documents.js';
 import { createDocumentDetailPage } from './ui/pages/document-detail.js';
 import { createDocumentFormPage } from './ui/pages/document-form.js';
 import { createLinkedDocumentsPage } from './ui/pages/documents-linked.js';
+import { createDocumentTemplatesPage } from './ui/pages/document-templates.js';
+import { createDocumentDiffusionPage } from './ui/pages/document-diffusion.js';
+import { createDocumentSettingsView } from './ui/pages/document-settings.js';
 import { documentProjectTab } from './ui/components/document-project-tab.js';
 import { createGovernanceShell } from './ui/pages/governance-shell.js';
 import { createRisksView, createMatrixView, createActionsView } from './ui/pages/risks.js';
@@ -264,16 +267,44 @@ export function createApp({
   const projectList = createProjectListPage({ ...pageDeps, download, router: { navigate: (path) => router.navigate(path) } });
   const projectDashboard = createProjectDashboardPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
   const nav0 = { navigate: (path) => router.navigate(path) };
-  const documentsTab = (projectId) => (moduleEnabled('documents') ? documentProjectTab({ docs: documentsModule, auth, projectId }) : null);
+  const documentsTab = (projectId) =>
+    moduleEnabled('documents')
+      ? documentProjectTab({ docs: documentsModule, auth, projectId, onGenerate: () => router.navigate('/documents/modeles') })
+      : null;
   const projectDetail = createProjectDetailPage({ ...pageDeps, router: nav0, documentsTab });
   const projectForm = createProjectFormPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
-  const docPageDeps = { docs: documentsModule, prefs: documentPrefs, auth, notifier, download, onDataChanged, router: nav0 };
+  const goToTemplates = () => router.navigate('/documents/modeles');
+  const docPageDeps = {
+    docs: documentsModule,
+    prefs: documentPrefs,
+    auth,
+    notifier,
+    download,
+    onDataChanged,
+    router: nav0,
+    onGenerate: goToTemplates,
+  };
   const documentsPage = createDocumentsPage(docPageDeps);
   const documentsSearchPage = createDocumentsPage({ ...docPageDeps, mode: 'search' });
   const documentDetailPage = createDocumentDetailPage(docPageDeps);
   const documentCreatePage = createDocumentFormPage({ docs: documentsModule, notifier, router: nav0, mode: 'create' });
   const documentEditPage = createDocumentFormPage({ docs: documentsModule, notifier, router: nav0, mode: 'edit' });
   const linkedDocumentsPage = createLinkedDocumentsPage({ docs: documentsModule });
+  const documentTemplatesPage = createDocumentTemplatesPage({ docs: documentsModule, auth, notifier, router: nav0, onDataChanged });
+  const documentDiffusionPage = createDocumentDiffusionPage({
+    docs: documentsModule,
+    auth,
+    notifier,
+    router: nav0,
+    prefs: documentPrefs,
+    onDataChanged,
+  });
+  const documentSettingsView = createDocumentSettingsView({
+    docs: documentsModule,
+    notifier,
+    router: nav0,
+    linkAccount: (resourceId, login) => projects.service.linkResourceAccount(resourceId, login),
+  });
   const planningPage = createPlanningPage({
     ...pageDeps,
     service: planning.service,
@@ -296,6 +327,7 @@ export function createApp({
     },
     getProject: governance.getProject,
     listResources: governance.listResources,
+    docsHref: (type, id) => (moduleEnabled('documents') && auth.can('documents.read') ? `#/documents/lies/${type}/${id}` : null),
     auth,
     notifier,
     router: { navigate: (path) => router.navigate(path) },
@@ -468,6 +500,27 @@ export function createApp({
         permission: 'documents.create',
         guard: guardFor('documents.create', 'documents'),
         render: documentCreatePage,
+      },
+      {
+        path: '/documents/modeles',
+        title: 'Modèles de documents',
+        permission: 'documents.read',
+        guard: guardFor('documents.read', 'documents'),
+        render: documentTemplatesPage,
+      },
+      {
+        path: '/documents/diffusion',
+        title: 'Diffusion et notifications',
+        permission: 'documents.read',
+        guard: guardFor('documents.read', 'documents'),
+        render: documentDiffusionPage,
+      },
+      {
+        path: '/parametres/documents',
+        title: 'Réglages des documents',
+        permission: 'settings.global.update',
+        guard: guardFor('settings.global.update', 'documents'),
+        render: documentSettingsView,
       },
       {
         path: '/documents/lies/:type/:entityId',
@@ -654,6 +707,13 @@ export function createApp({
         icon: 'risque',
         permission: 'settings.global.update',
         module: 'governance',
+      },
+      {
+        path: '/parametres/documents',
+        label: 'Réglages des documents',
+        icon: 'documents',
+        permission: 'settings.global.update',
+        module: 'documents',
       },
       { path: '/parametres', label: 'Paramétrage', icon: 'parametres', permission: 'settings.global.update' },
       { path: '/parametres/champs-personnalises', label: 'Champs personnalisés', icon: 'parametres', permission: 'settings.global.update' },

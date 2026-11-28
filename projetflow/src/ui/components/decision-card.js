@@ -6,7 +6,7 @@ import { formatDate } from '../pages/page-helpers.js';
 
 const TONE = { pending: 'warning', approved: 'success', rejected: 'danger', deferred: 'info' };
 
-export function decisionCard({ decision, resourceName, can, on }) {
+export function decisionCard({ decision, resourceName, can, on, docsHref = null }) {
   const locked = isLocked(decision);
   const status = DECISION_STATUSES.find((s) => s.code === decision.status);
   return h(
@@ -45,6 +45,18 @@ export function decisionCard({ decision, resourceName, can, on }) {
         'div',
         { class: 'toolbar' },
         button({ label: 'Historique des versions', onClick: () => on.history(decision), attrs: { 'data-action': 'decision-history' } }),
+        docsHref
+          ? h(
+              'a',
+              {
+                class: 'btn btn--secondary',
+                href: docsHref,
+                'data-action': 'linked-documents',
+                'aria-label': `Documents liés à la décision ${decision.subject}`,
+              },
+              'Documents liés',
+            )
+          : null,
         can.decide && !locked
           ? button({ label: 'Décider', variant: 'primary', onClick: () => on.decide(decision), attrs: { 'data-action': 'decide' } })
           : null,

@@ -20,6 +20,7 @@ Ce guide s'adresse aux **collaborateurs** (profil Utilisateur) et aux **chefs de
 12. [Rapports et exports](#12-rapports-et-exports)
 13. [Paramétrage](#13-paramétrage)
 14. [Résoudre les problèmes fréquents](#14-résoudre-les-problèmes-fréquents)
+15. [Documentation projet](#15-documentation-projet)
 
 **Comment lire les permissions.** Chaque procédure indique « **Qui peut ?** » : le ou les profils autorisés. Un profil supérieur a toujours les droits des profils inférieurs (Administrateur ⊃ Gestionnaire ⊃ Utilisateur).
 
@@ -62,6 +63,9 @@ ProjetFlow connaît **trois profils**. Les droits sont fixés dans l'application
 | Supprimer un projet                                                                           |      —      |                —                |       ✅       |
 | Gérer tâches, phases, jalons, dépendances, baseline                                           |      —      |               ✅                |       ✅       |
 | Ajouter une personne (ressource)                                                              |      —      |               ✅                |       ✅       |
+| Consulter la bibliothèque documentaire et les modèles de documents                            |     ✅      |               ✅                |       ✅       |
+| Créer un document, demander une revue, valider, publier, gérer les modèles de documents       |      —      |               ✅                |       ✅       |
+| Supprimer logiquement un document, régler le module Documents                                 |      —      |                —                |       ✅       |
 | Gérer risques, opportunités et actions                                                        |      —      |               ✅                |       ✅       |
 | Créer, modifier une décision ou une demande de changement                                     |      —      |               ✅                |       ✅       |
 | Prendre une décision (approuver, rejeter, reporter)                                           |      —      |               ✅                |       ✅       |
@@ -586,3 +590,44 @@ Si le message « Le fichier a encore changé : réexaminez le conflit. » appara
 | Ce module a été désactivé par l'Administrateur. | Demander sa réactivation si nécessaire                                        |
 
 Pour tout autre cas, consultez la [FAQ](faq.md) ou contactez votre Administrateur.
+
+---
+
+## 15. Documentation projet
+
+Menu **Documents** (module **Documents** activé par l'Administrateur). ProjetFlow garde la **fiche** de chaque document (titre, type, version, statut, liens, historique) ; le **fichier** reste dans OneDrive, SharePoint ou Teams, sauf ceux que vous **générez depuis un modèle** : ils sont écrits dans le dossier de données de l'application, sans jamais écraser un fichier existant.
+
+> 🖼️ **CAPTURE À INSÉRER — `documents-bibliotheque.png`** : la bibliothèque documentaire (liste, filtres, compteur de résultats).
+
+### Trouver un document
+
+**Qui peut ?** Tous les profils. Écran **Bibliothèque** : recherche plein texte (titre, description, tags, mots-clés, texte indexé ; les accents sont ignorés), filtres cumulables (projet, type, catégorie, phase, statut, version, responsable, confidentialité, dates, étiquettes), tri, pagination, bascule **liste / grille**, **favoris** et documents récents (conservés sur votre poste uniquement). **Recherche avancée** ouvre les mêmes filtres en grand. Un Gestionnaire peut **exporter les métadonnées** en CSV ou JSON.
+
+### Créer et faire vivre un document
+
+**Qui peut ?** Gestionnaire, Administrateur.
+
+1. **Nouveau document** (bibliothèque, ou onglet **Documents** d'un projet) : titre, projet, type et statut sont obligatoires ; le lien (SharePoint, Teams, URL http ou https) ou le nom du fichier sont facultatifs. L'empreinte (SHA-256) d'un fichier choisi est calculée sur votre poste : le fichier n'est envoyé nulle part.
+2. Le document naît en **Brouillon**. Seul un brouillon est modifiable ; pendant l'édition, un **verrou** (30 minutes par défaut) empêche une autre personne de l'écraser.
+3. Fiche du document : onglets **Détails**, **Versions**, **Revue et validation**, **Documents liés**, **Commentaires**, **Historique**.
+4. **Demander une revue** : choisissez les relecteurs. Chacun répond (acceptée, refusée, à compléter). Toutes acceptées : le document passe **À valider**.
+5. **Décision de validation** : le validateur approuve (le document est **Validé**, avec une **empreinte de signature** liée à la version) ou renvoie au brouillon avec un commentaire.
+6. **Publier** : possible seulement après validation. Si l'Administrateur a autorisé la dérogation, un motif est exigé.
+7. Pour modifier un document publié : **Nouvelle version** (motif obligatoire). Les versions se **comparent** et se **restaurent** (la restauration crée une nouvelle version, rien n'est effacé).
+8. **Rendre obsolète**, **Archiver**, **Supprimer** (logique, Administrateur) : l'historique est toujours conservé. Un document dont la date d'expiration est passée s'affiche **(expiré)**.
+
+### Générer un document depuis un modèle
+
+**Qui peut ?** Consulter les modèles : tous. Créer ou modifier un modèle, importer les modèles standards : Gestionnaire, Administrateur.
+
+Écran **Modèles** : **Importer les modèles standards** (10 modèles : charte projet, business case, plan de projet, plan de communication, compte rendu, rapport d'avancement, PV de décision, registre des risques, livrable, bilan de clôture), **Aperçu**, **Générer**, **Modifier**, **Dupliquer**, **Supprimer**. Un modèle utilise des variables fermées, par exemple `{{projet.nom}}`, `{{projet.sponsor}}`, `{{date.jour}}`, et des blocs `{{#risques}} … {{/risques}}`, `{{#decisions}}`, `{{#jalons}}` ; aucune autre expression n'est interprétée. **Générer** produit un fichier HTML, Markdown ou DOCX, enregistré dans `documents/<code du projet>/` du dossier de données, et crée la fiche en brouillon.
+
+### Lier un document à un objet du projet
+
+Onglet **Documents liés** : projet, phase, jalon, livrable, tâche, risque, décision, changement ou réunion. Depuis une carte de risque ou de décision, le lien **Documents liés** liste les documents rattachés. Un document sans lien est **orphelin** (voir l'écran **Diffusion et notifications**).
+
+### Confidentialité, diffusion et notifications
+
+Niveaux : public, interne, restreint, confidentiel. **Restreint** : Gestionnaires et Administrateurs ; **confidentiel** : Administrateurs et personnes impliquées dans le document. Attention : c'est une règle de l'application, pas une barrière technique ; le fichier lui-même doit être protégé dans OneDrive ou SharePoint.
+
+Écran **Diffusion et notifications** : revues et validations qui vous attendent (votre compte doit être associé à une personne par un Administrateur), publications récentes avec **Diffuser** à de nouveaux destinataires, documents qui expirent bientôt, documents orphelins, documents consultés récemment **sur ce poste**.

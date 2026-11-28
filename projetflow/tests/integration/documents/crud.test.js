@@ -117,3 +117,26 @@ test('annuaire des écrans : projets visibles, personnes, réglages, identité (
   await env.mgr.projects.service.update(env.project.id, { visibility: 'managers' });
   assert.deepEqual((await env.usr.service.directory()).projects, []);
 });
+
+test('expiring : documents validés ou publiés dont l’expiration approche ou est dépassée, triés', async () => {
+  const env = await documentsEnv();
+  const today = new Date(env.now()).toISOString().slice(0, 10);
+  const shift = (days) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  const publish = async (extra) => {
+    const doc = await env.mgr.service.create(env.input(extra));
+    await env.mgr.reviews.requestReview(doc.id, { reviewerIds: [env.sponsor.id] });
+    await env.adm.reviews.respond(doc.id, { decision: 'accepted', reviewerId: env.sponsor.id });
+    await env.adm.reviews.validate(doc.id, { decision: 'approved' });
+    await env.mgr.reviews.publish(doc.id);
+    return doc;
+  };
+  const soon = await publish({ title: 'Bientôt', expiresAt: shift(10), validatorId: env.sponsor.id });
+  const past = await publish({ title: 'Dépassé', expiresAt: shift(-3), validatorId: env.sponsor.id });
+  await publish({ title: 'Loin', expiresAt: shift(200), validatorId: env.sponsor.id });
+  await env.mgr.service.create(env.input({ title: 'Brouillon', expiresAt: shift(5) }));
+  const list = await env.usr.service.expiring();
+  assert.deepEqual(
+    list.map((d) => d.id),
+    [past.id, soon.id],
+  );
+});

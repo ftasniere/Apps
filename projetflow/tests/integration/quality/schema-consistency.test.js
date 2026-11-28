@@ -176,7 +176,13 @@ test('R2 : documents (cycle de vie complet : verrou, commentaires, revue, valida
   const third = await env.mgr.service.create(env.input({ title: 'À supprimer' }));
   await env.adm.service.remove(third.id, 'Erreur');
   await env.adm.service.saveSettings({ consultationLog: true });
+  await env.mgr.templates.seedStandard();
+  await env.mgr.templates.generate((await env.mgr.templates.list())[0].id, { projectId: env.project.id });
   const file = env.disk('documents.json');
-  const problems = [...check('documents', 'documents', file.documents), ...check('documents', 'documentSettings', file.documentSettings)];
+  const problems = [
+    ...check('documents', 'documents', file.documents),
+    ...check('documents', 'documentSettings', file.documentSettings),
+    ...check('documents', 'templates', file.templates),
+  ];
   assert.deepEqual(problems, [], 'propriétés écrites mais absentes du schéma documents');
 });

@@ -170,3 +170,13 @@ La revue de code du lot a trouvé une **régression de mon correctif C-E** : ref
 - les durées de session sont réglées par un service (`security/session-settings.js`) qui exige `settings.global.update` et journalise `session.config.update` (avant / après).
 
 Tests : `forbidden-keys.test.js`, `custom-field-reserved-keys.test.js`, `integration/settings/reserved-keys.test.js`, `session-settings.test.js`.
+
+## 12. Module « Documentation projet » (ajout)
+
+Revue du module sous l'angle de V1 (les rôles ne sont pas une frontière) : **aucune nouvelle frontière n'est prétendue**.
+
+- **Confidentialité** (public, interne, restreint, confidentiel) : règle d'interface et de service. `documents.json` reste lisible par toute personne qui accède au dossier ; le texte indexé et les métadonnées y sont en clair. Les fichiers sensibles doivent être protégés dans OneDrive ou SharePoint, et le texte indexé laissé vide pour les contenus confidentiels (`docs/documents.md`).
+- **Contenus et liens** : tout contenu saisi est affiché comme du texte (`h()`, jamais `innerHTML`) ; les liens sont limités à http et https (`safeHref`) et ouverts avec `noopener noreferrer` ; un chemin de fichier généré est un nom **simple** (aucune traversée, aucun séparateur) et n'écrase jamais un fichier existant.
+- **Modèles** : variables fermées, aucune expression, aucun HTML interprété ; le HTML généré embarque une CSP qui interdit tout script ; le DOCX n'a ni macro ni contenu actif.
+- **Signature simple** : l'empreinte SHA-256 détecte une modification postérieure de la version signée ; elle ne prouve pas l'identité du signataire au-delà du compte local (V1).
+- **Journal** : actions sensibles `document.*` recopiées dans `audit.json` ; la consultation reste locale au poste (aucune donnée de lecture n'est écrite sur OneDrive).

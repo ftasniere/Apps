@@ -18,7 +18,17 @@ export const GOVERNANCE_VIEWS = Object.freeze([
  * chargement commun (projet, personnes) et exécution des actions avec messages clairs.
  * Chaque vue est une fonction `(env) => Promise<Node>` ; les droits sont revérifiés par les services.
  */
-export function createGovernanceShell({ views, getProject, listResources, auth, notifier, router, onDataChanged, now = Date.now }) {
+export function createGovernanceShell({
+  views,
+  getProject,
+  listResources,
+  auth,
+  notifier,
+  router,
+  onDataChanged,
+  docsHref,
+  now = Date.now,
+}) {
   return function render(ctx) {
     const projectId = ctx.params.id;
     const view = GOVERNANCE_VIEWS.some(([slug]) => slug === ctx.params.vue) ? ctx.params.vue : 'risques';
@@ -35,6 +45,8 @@ export function createGovernanceShell({ views, getProject, listResources, auth, 
           project,
           resources,
           resourceName: (id) => names.get(id) ?? '—',
+          /** Lien vers les documents liés à un objet (null si le module « Documents » est désactivé ou non autorisé). */
+          docsHref,
           can: (permission) => auth.can(permission, project),
           notify,
           reload,

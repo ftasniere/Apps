@@ -36,12 +36,12 @@ Mesurés en Node sur faux système de fichiers (`integration/quality/performance
 
 ## Accessibilité et affichage
 
-| Cas                                        | Comportement                                                                                               | Test                     |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ------------------------ |
-| Écran de 360 px                            | Aucun défilement horizontal de la page ; les onglets défilent dans leur liste                              | E2E `responsive.spec.js` |
-| Couleur de marque personnalisée            | Appliquée au **thème clair seulement** (contraste contrôlé à la saisie) ; le thème sombre garde ses jetons | `contrast`, `branding`   |
-| Bordure des champs                         | ≥ 3 : 1 sur la surface et le fond, en clair et en sombre (WCAG 1.4.11)                                     | `contrast`               |
-| Contrôles, titres, tableaux, repères, ARIA | Balayage de 35 routes, 0 violation ; sauts de titre h1 → h3 plafonnés à 8 (anomalie mineure connue)        | `accessibility`          |
+| Cas                                        | Comportement                                                                                                                      | Test                     |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Écran de 360 px                            | Aucun défilement horizontal de la page ; les onglets défilent dans leur liste                                                     | E2E `responsive.spec.js` |
+| Couleur de marque personnalisée            | Appliquée au **thème clair seulement** (contraste contrôlé à la saisie) ; le thème sombre garde ses jetons                        | `contrast`, `branding`   |
+| Bordure des champs                         | ≥ 3 : 1 sur la surface et le fond, en clair et en sombre (WCAG 1.4.11)                                                            | `contrast`               |
+| Contrôles, titres, tableaux, repères, ARIA | Balayage de 47 routes (dont 12 du module Documents), 0 violation ; sauts de titre h1 → h3 plafonnés à 7 (anomalie mineure connue) | `accessibility`          |
 
 ## Sauvegardes et restauration
 
@@ -52,3 +52,17 @@ Mesurés en Node sur faux système de fichiers (`integration/quality/performance
 - La **configuration** (`settings.json`) conserve en plus ses 20 dernières versions, restaurables depuis l'application.
 - Après une restauration d'un fichier plus ancien, les postes qui ont encore des écritures en file peuvent produire un conflit : il se résout explicitement.
 - Non couvert : sauvegarde automatique planifiée, export/import global depuis l'application.
+
+## Documents
+
+| Cas                                                              | Comportement                                                                                                                                   | Test                                              |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Modification d'un document publié                                | Refusée ; **Nouvelle version** (motif obligatoire) repasse en brouillon et conserve l'instantané publié                                        | `integration/documents/versions`                  |
+| Deux personnes éditent le même brouillon                         | Verrou (bail de 30 minutes) : la seconde est refusée avec le nom du détenteur ; un verrou expiré se reprend                                    | `integration/documents/versions`                  |
+| Publication sans validation                                      | Refusée ; avec la dérogation de l'Administrateur, motif obligatoire et journalisé                                                              | `integration/documents/review-publication`        |
+| Date d'expiration dépassée                                       | Affiché obsolète ; le statut stocké n'est pas réécrit                                                                                          | `unit/documents/model`                            |
+| Suppression d'un document                                        | Logique : l'historique est conservé, visible des seuls Administrateurs                                                                         | `integration/documents/crud`                      |
+| Génération : fichier du même nom déjà présent                    | Jamais d'écrasement : suffixe `-2`, `-3`… ; si l'écriture échoue, aucune fiche n'est créée                                                     | `integration/documents/templates`                 |
+| Titre de risque contenant du HTML dans un modèle                 | Traité comme du texte (échappé en HTML et en DOCX) ; aucune expression de modèle n'est évaluée                                                 | `integration/documents/templates`                 |
+| Dossier de données en lecture seule, hors ligne, fichier tronqué | Mêmes états que les autres modules (file durable, copie saine, lecture seule) ; jamais de réécriture d'un fichier illisible                    | `integration/documents/resilience`                |
+| Document confidentiel                                            | Invisible hors personnes autorisées dans l'application ; **n'est pas une barrière** : `documents.json` reste lisible par qui accède au dossier | `integration/documents/crud`, `docs/documents.md` |

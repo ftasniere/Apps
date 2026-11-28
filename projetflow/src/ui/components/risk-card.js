@@ -14,7 +14,7 @@ export const levelBadge = (level, score) => badge({ label: `${level.label} (${sc
  * Carte d'un risque ou d'une opportunité. Les boutons n'apparaissent que si `can` les autorise
  * (le service revérifie toujours le droit).
  */
-export function riskCard({ risk, ownerName, resourceName, can, on }) {
+export function riskCard({ risk, ownerName, resourceName, can, on, docsHref = null }) {
   const closed = risk.status === 'closed';
   const actions = risk.actions ?? [];
   return h(
@@ -68,6 +68,17 @@ export function riskCard({ risk, ownerName, resourceName, can, on }) {
             ),
           )
         : h('p', { class: 'empty' }, 'Aucune action.'),
+      docsHref
+        ? h(
+            'p',
+            {},
+            h(
+              'a',
+              { href: docsHref, 'data-action': 'linked-documents', 'aria-label': `Documents liés au risque ${risk.title}` },
+              'Documents liés',
+            ),
+          )
+        : null,
       can.manage
         ? h(
             'div',

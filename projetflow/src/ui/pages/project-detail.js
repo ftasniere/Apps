@@ -28,7 +28,7 @@ export const TABS = Object.freeze([
 
 const list = (items, empty = 'Non renseigné.') =>
   items?.length ? h('ul', {}, ...items.map((i) => h('li', {}, i))) : h('p', { class: 'empty' }, empty);
-const section = (title, ...content) => h('section', { class: 'stack' }, h('h3', {}, title), ...content);
+const section = (title, ...content) => h('section', { class: 'stack' }, h('h2', {}, title), ...content);
 const pending = (module) =>
   h('p', { class: 'empty' }, `Aucun élément. Le module « ${module} » sera disponible dans une prochaine version.`);
 

@@ -144,7 +144,15 @@ export function createDecisionsView({ decisions }) {
         ? h(
             'div',
             { class: 'stack', 'data-role': 'decision-list' },
-            ...list.map((decision) => decisionCard({ decision, resourceName: env.resourceName, can, on })),
+            ...list.map((decision) =>
+              decisionCard({
+                decision,
+                resourceName: env.resourceName,
+                can,
+                on,
+                docsHref: env.docsHref?.('decision', decision.id) ?? null,
+              }),
+            ),
           )
         : h('p', { class: 'empty' }, 'Aucune décision enregistrée.'),
     );

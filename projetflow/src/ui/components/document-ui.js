@@ -53,7 +53,7 @@ export function peopleChecklist({ legend, prefix, people, selected = [] }) {
   const id = uniqueId('pc');
   return h(
     'fieldset',
-    { class: 'field', 'aria-describedby': `${id}-hint` },
+    { class: 'field', 'aria-describedby': people.length ? null : `${id}-hint` },
     h('legend', { class: 'field__label' }, legend),
     h(
       'div',

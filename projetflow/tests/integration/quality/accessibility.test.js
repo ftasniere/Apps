@@ -74,8 +74,8 @@ const rules = (root) => {
  * tabindex, images/SVG, un seul h1, tableaux légendés, boutons typés, autocomplete, landmarks. Les sauts de niveau de titre sont
  * un garde-fou souple (voir docs/quality-audit.md). Limites : jsdom ne mesure ni contrastes (tests/unit/quality/contrast.test.js) ni rendu.
  */
-// Anomalie mineure documentée (audit) : 8 écrans passent de h1 à h3. Plafond de non-régression : ne pas en ajouter.
-const KNOWN_HEADING_SKIPS = 8;
+// Anomalie mineure documentée (audit) : 7 écrans passent de h1 à h3 (la fiche projet a été corrigée). Plafond de non-régression : ne pas en ajouter.
+const KNOWN_HEADING_SKIPS = 7;
 
 test('accessibilité : aucune violation sur les écrans de l’application (balayage jsdom)', async () => {
   const env = await adminWithData();
@@ -92,6 +92,10 @@ test('accessibilité : aucune violation sur les écrans de l’application (bala
     ownerId: env.manager.id,
   });
   await env.app.governance.decisions.create(project.id, { subject: 'Décision' });
+  const docs = env.app.documents;
+  await docs.templates.seedStandard();
+  const doc = await docs.service.create({ projectId: project.id, title: 'Charte', type: 'charter', authorId: env.manager.id });
+  await docs.links.link(doc.id, { type: 'project', id: project.id });
   const pf = env.app.portfolio.portfolio;
   const p = await pf.createPortfolio({ name: 'T' });
   await pf.link(project.id, { portfolioId: p.id });
@@ -107,6 +111,18 @@ test('accessibilité : aucune violation sur les écrans de l’application (bala
       (v) => `/projets/${project.id}/gouvernance/${v}`,
     ),
     '/alertes',
+    '/documents',
+    '/documents/recherche',
+    '/documents/nouveau',
+    '/documents/modeles',
+    '/documents/diffusion',
+    `/documents/${doc.id}`,
+    `/documents/${doc.id}/modifier`,
+    `/documents/lies/project/${project.id}`,
+    `/projets/${project.id}/documents`,
+    `/projets/${project.id}/documents/bibliotheque`,
+    `/projets/${project.id}/documents/nouveau`,
+    '/parametres/documents',
     '/parametres',
     '/parametres/champs-personnalises',
     '/parametres/workflows',

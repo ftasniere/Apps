@@ -7,7 +7,7 @@ import { statusBadge } from './document-ui.js';
 import { table } from './table.js';
 import { formatDate, loadingBlock } from '../pages/page-helpers.js';
 
-const section = (title, content) => h('section', { class: 'stack', 'aria-label': title }, h('h3', {}, title), content);
+const section = (title, content) => h('section', { class: 'stack', 'aria-label': title }, h('h2', {}, title), content);
 
 /**
  * Onglet « Documents » de la fiche projet : récents, à valider, publiés, liés aux risques et décisions, création et génération.

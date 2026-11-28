@@ -236,3 +236,111 @@ test('profil Utilisateur : consultation seulement (aucun bouton d’écriture) ;
   await until(() => /Accès refusé/.test(document.body.textContent), { label: 'accès refusé' });
   env.app.stop();
 });
+
+test('modèles : import des modèles standards, aperçu, génération DOCX puis fiche en brouillon', async () => {
+  const env = await world();
+  env.app.router.navigate('/documents/modeles');
+  await until(() => byAction(page(env), 'seed-templates'), { label: 'page modèles' });
+  assert.equal(page(env).querySelector('h1').textContent, 'Modèles de documents');
+  click(byAction(page(env), 'seed-templates'));
+  await until(() => page(env).querySelectorAll('tbody tr').length === 10, { label: '10 modèles' });
+  // Aperçu : texte uniquement (aucun HTML interprété), plan de titres cohérent.
+  click(page(env).querySelector('[data-action="preview-template"]'));
+  const dlg = await until(topDialog, { label: 'aperçu' });
+  await until(() => dlg.querySelector('.document-preview'), { label: 'aperçu rendu' });
+  assert.match(dlg.textContent, /Refonte|Projet/);
+  assert.equal(dlg.querySelector('.document-preview h1, .document-preview script'), null);
+  click(dlg.querySelector('[data-action="close"]'));
+  // Génération.
+  click(page(env).querySelector('[data-action="generate-template"]'));
+  const gen = await until(topDialog, { label: 'génération' });
+  gen.querySelector('[name="projectId"]').value = env.project.id;
+  gen.querySelector('form').requestSubmit();
+  await until(() => disk(env, 'documents.json').documents.some((d) => d.fromTemplate), { label: 'document généré' });
+  const created = disk(env, 'documents.json').documents.find((d) => d.fromTemplate);
+  assert.equal(created.status, 'draft');
+  assert.match(created.sourcePath, /^documents\/PRJ-2026-001\//);
+  await until(() => page(env).querySelector('h1')?.textContent.includes(created.title), { label: 'fiche ouverte' });
+  env.app.stop();
+});
+
+test('modèles : un Utilisateur peut consulter mais ni créer, ni importer, ni supprimer', async () => {
+  const env = await world();
+  await env.docs.templates.seedStandard();
+  await switchRole(env, 'user');
+  env.app.router.navigate('/documents/modeles');
+  await until(() => page(env).querySelectorAll('tbody tr').length === 10, { label: 'liste' });
+  for (const action of ['new-template', 'seed-templates', 'edit-template', 'delete-template', 'duplicate-template', 'generate-template'])
+    assert.equal(byAction(page(env), action), null, action);
+  assert.ok(byAction(page(env), 'preview-template'));
+  env.app.stop();
+});
+
+test('diffusion : à traiter, publications récentes, expiration, orphelins ; rediffusion', async () => {
+  const env = await world();
+  const { docs } = env;
+  await docs.reviews.requestReview(env.a.id, { reviewerIds: [env.sponsor.id] });
+  await docs.reviews.respond(env.a.id, { decision: 'accepted', reviewerId: env.sponsor.id });
+  await docs.reviews.validate(env.a.id, { decision: 'approved' });
+  await docs.reviews.publish(env.a.id);
+  env.app.router.navigate('/documents/diffusion');
+  await until(() => byAction(page(env), 'distribute'), { label: 'diffusion' });
+  assert.match(page(env).textContent, /Documents orphelins/);
+  click(byAction(page(env), 'distribute'));
+  const dlg = await until(topDialog);
+  dlg.querySelector(`input[name="recipient.${env.sponsor.id}"]`).checked = true;
+  dlg.querySelector('form').requestSubmit();
+  await until(() => disk(env, 'documents.json').documents.find((d) => d.id === env.a.id).distribution.history.length === 2, {
+    label: 'diffusion enregistrée',
+  });
+  env.app.stop();
+});
+
+test('réglages des documents : Administrateur seulement ; enregistrement validé et lien personne ↔ compte', async () => {
+  const env = await world();
+  env.app.router.navigate('/parametres/documents');
+  await until(() => page(env).querySelector('form [name="types"]'), { label: 'réglages' });
+  const form = page(env).querySelector('form');
+  form.elements.types.value = `${form.elements.types.value}\naudit | Rapport d’audit`;
+  form.elements.lockMinutes.value = '2';
+  form.requestSubmit();
+  await until(() => /5 à 480/.test(page(env).querySelector('.form-error')?.textContent ?? ''), { label: 'erreur de validation' });
+  form.elements.lockMinutes.value = '45';
+  form.requestSubmit();
+  await until(() => disk(env, 'documents.json').documentSettings[0]?.lockMinutes === 45, { label: 'réglages enregistrés' });
+  assert.ok(disk(env, 'documents.json').documentSettings[0].types.some((t) => t.code === 'audit'));
+  // Association d'une personne à un compte.
+  await until(() => page(env).querySelector('[data-action="link-account"]'), { label: 'section comptes' });
+  const input = page(env).querySelector(`input[name="account.${env.sponsor.id}"]`);
+  typeInto(input, 'sam.exemple');
+  click(input.closest('.row-actions').querySelector('[data-action="link-account"]'));
+  await until(() => disk(env, 'resources.json').resources.find((r) => r.id === env.sponsor.id).accountLogin === 'sam.exemple', {
+    label: 'compte associé',
+  });
+  await switchRole(env, 'manager');
+  env.app.router.navigate('/parametres/documents');
+  await until(() => !page(env).querySelector('form [name="types"]'), { label: 'accès refusé' });
+  assert.equal(page(env).querySelector('form [name="types"]'), null);
+  assert.doesNotMatch(page(env).textContent, /Types de documents/);
+  assert.ok(page(env).textContent.trim().length > 0, 'un message explique le refus');
+  env.app.stop();
+});
+
+test('risques et décisions : lien « Documents liés » vers la liste filtrée', async () => {
+  const env = await world();
+  const risk = await env.app.governance.risks.create(env.project.id, {
+    kind: 'risk',
+    title: 'Fournisseur défaillant',
+    probability: 3,
+    impact: 4,
+    ownerId: env.manager.id,
+  });
+  const doc = await env.docs.service.create({ projectId: env.project.id, title: 'Note risque', type: 'other' });
+  await env.docs.links.link(doc.id, { type: 'risk', id: risk.id });
+  env.app.router.navigate(`/projets/${env.project.id}/gouvernance/risques`);
+  const link = await until(() => byAction(page(env), 'linked-documents'), { label: 'lien' });
+  assert.equal(link.getAttribute('href'), `#/documents/lies/risk/${risk.id}`);
+  click(link);
+  await until(() => /Note risque/.test(page(env).textContent), { label: 'documents liés' });
+  env.app.stop();
+});

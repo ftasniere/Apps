@@ -20,6 +20,7 @@ Ce guide s'adresse aux **administrateurs fonctionnels** (profil Administrateur) 
 12. [Notifications](#12-notifications)
 13. [Référentiels du portefeuille](#13-référentiels-du-portefeuille)
 14. [Dépannage d'administration](#14-dépannage-dadministration)
+15. [Documentation projet](#15-documentation-projet)
 
 **Principe commun du paramétrage.** Toute modification de configuration suit le même chemin : vous remplissez le formulaire → **Prévisualiser** → l'**aperçu des modifications** s'affiche → **Confirmer et appliquer** (ou **Annuler**). Une écriture conserve d'abord la **version précédente** de la configuration (20 versions conservées, restaurables). Rien n'est appliqué sans aperçu.
 
@@ -326,7 +327,7 @@ Les champs apparaissent dans le formulaire de projet, les listes (colonnes), les
 
 Menu **Listes de valeurs**. **Qui peut ?** Administrateur ; **Gestionnaire** seulement si la case **Gérer les listes de valeurs** est cochée (§ 5).
 
-1. **Nouvelle liste** → **Nom**, **Valeurs** (une par ligne : `code | libellé`) → **Créer**.
+1. **Nouvelle liste** → **Nom**, **Valeurs** (une par ligne : `code \| libellé`) → **Créer**.
 2. **Modifier** une liste : une valeur retirée reste lisible dans les données existantes.
 
 Une liste de valeurs sert de source à un champ personnalisé de type **Liste déroulante**.
@@ -446,3 +447,25 @@ Ces référentiels sont ensuite utilisés dans les rattachements de projets, les
 | Une page affiche « Une erreur inattendue est survenue »                                                            | Erreur non prévue                                                | Noter l'heure et l'action ; transmettre au support ; recharger                                                                          |
 
 Pour tout autre cas, consultez la [FAQ](faq.md) et le [guide utilisateur, § 14](user-guide.md#14-résoudre-les-problèmes-fréquents).
+
+---
+
+## 15. Documentation projet
+
+**Module Documents** : activez-le dans **Paramétrage → Modules**. Les réglages sont dans **Réglages des documents** (menu, Administrateur).
+
+| Réglage                               | Effet                                                                                                 |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Types de documents, catégories        | Une ligne par valeur, au format `code                                                                 | libellé`. Retirer une valeur n'efface aucun document existant. |
+| Publication sans validation préalable | Désactivée par défaut. Activée, la publication d'un document non validé exige un motif de dérogation. |
+| Journal de consultation sur ce poste  | Désactivé par défaut. Local au poste, rien n'est écrit dans OneDrive.                                 |
+| Durée du verrou d'édition             | 5 à 480 minutes (30 par défaut). Un verrou expiré peut être repris.                                   |
+| Alerte avant expiration               | 0 à 365 jours ; alimente la liste « Expiration proche ».                                              |
+
+**Lier une personne à un compte.** Sur la même page, section **Personnes et comptes** : saisissez l'identifiant du compte de la personne. Sans ce lien, les revues et notifications d'un document ne peuvent pas lui être adressées directement (repli sur les rôles Gestionnaire et Administrateur) et la liste « À traiter » reste vide pour elle. Une personne liée ne peut être représentée que par son compte ou par un Administrateur. Chaque association est journalisée.
+
+**Droits.** Voir le tableau du [guide utilisateur](user-guide.md#2-les-rôles-et-leurs-permissions) : seuls les Administrateurs suppriment logiquement, restaurent et règlent le module.
+
+**Stockage.** Les fiches sont dans `documents.json`. Les fichiers générés depuis un modèle sont écrits dans `documents/<code du projet>/` du dossier de données (jamais écrasés) : prévoyez l'espace et la sauvegarde de ce dossier. Pour le détail technique : [documentation du module](documents.md).
+
+**Sécurité.** La confidentialité est une règle de l'application, pas une barrière : toute personne ayant accès au dossier OneDrive peut lire `documents.json`. Protégez les fichiers sensibles côté OneDrive ou SharePoint (voir § 7).
