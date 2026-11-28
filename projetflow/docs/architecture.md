@@ -20,4 +20,4 @@
 
 ## À venir (hors lot initial)
 
-Validation d'accès OneDrive à l'ouverture, sélection du répertoire par l'Administrateur (référence en IndexedDB), authentification des profils protégés, `file-store.js` (ETag, conflits, hors-ligne), schémas et migrations.
+Validation d'accès OneDrive à l'ouverture, sélection du répertoire par l'Administrateur (référence en IndexedDB), `file-store.js` (ETag, conflits, hors-ligne), remplacement du stockage provisoire des comptes par `users.json`, schémas et migrations.

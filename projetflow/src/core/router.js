@@ -1,6 +1,6 @@
 /**
  * Routeur par hash (`#/chemin`) : fonctionne en `file://` sans serveur.
- * Route : { path, title, render(ctx) -> Node, guard?(ctx) -> string|void }
+ * Route : { path, title, permission?, render(ctx) -> Node, guard?(ctx) -> string|void }
  * Une garde qui retourne un chemin redirige vers celui-ci.
  */
 const APP_NAME = 'ProjetFlow';
@@ -61,7 +61,7 @@ export function createRouter({ routes, outlet, notFound, win = window }) {
       }
     }
 
-    currentRoute = { path: route.path, title: route.title, params, location: path };
+    currentRoute = { path: route.path, title: route.title, permission: route.permission, params, location: path };
     outlet.replaceChildren(route.render(ctx));
     win.document.title = `${route.title} – ${APP_NAME}`;
     for (const listener of [...listeners]) listener(currentRoute);

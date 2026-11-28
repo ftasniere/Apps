@@ -54,7 +54,9 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 
 ## Sécurité
 
-- Identifiants et mots de passe : jamais stockés en clair (hachage salé uniquement).
+- Identifiants et mots de passe : jamais stockés en clair (PBKDF2 salé, `src/security/crypto.js`). Détails et limites : `docs/security.md`.
+- Permissions : matrice figée dans `src/security/permissions.js` ; toute nouvelle action sensible y est déclarée et vérifiée par `assertCan` dans la couche service, pas seulement masquée dans l'UI.
+- `src/security/account-store.js` (comptes en IndexedDB) est **provisoire** jusqu'à `file-store.js`.
 - Jetons Microsoft : jamais stockés en clair, jamais dans le dépôt, les tests, les logs ni les messages d'erreur.
 - Aucun secret dans le code ni dans Git ; `.env*`, `*.pem`, `*.key` sont ignorés.
 - Les profils Gestionnaire et Administrateur exigent une authentification ; sélection du répertoire OneDrive réservée à l'Administrateur.
@@ -64,7 +66,7 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 
 - Dans `tests/` : `unit/` (logique, composants), `integration/` (assemblage jsdom), `e2e/` (Playwright sur le build).
 - Écrire les tests avant l'implémentation ; les exécuter avant toute validation ou commit.
-- Les tests n'utilisent ni vrais jetons, ni vrais mots de passe, ni vrai OneDrive.
+- Les tests n'utilisent ni vrais jetons, ni vrais mots de passe, ni vrai OneDrive : mots de passe générés à l'exécution (`randomPassword()`). IndexedDB simulé par `fake-indexeddb`.
 
 ## Accessibilité
 

@@ -1,35 +1,27 @@
-import { h, bind } from '../../core/dom.js';
-import { button } from '../components/button.js';
+import { h } from '../../core/dom.js';
 import { toastHost } from '../components/toast-host.js';
 import { icon } from '../icons/icons.js';
-import { profileLabel } from '../../core/profiles.js';
+import { can } from '../../security/permissions.js';
 
 /** Coquille applicative : en-tête, navigation, zone principale (`outlet`), notifications. */
-export function appShell({ store, router, notifier, outlet, navItems, onOpenProfile }) {
+export function appShell({ store, router, notifier, outlet, navItems, profile }) {
   const links = navItems.map((item) =>
     h('a', { class: 'nav__link', href: `#${item.path}`, 'data-path': item.path }, icon(item.icon), item.label),
   );
   const nav = h('nav', { class: 'nav', 'aria-label': 'Navigation principale' }, ...links);
 
-  const profileBadge = h('span', { class: 'badge badge--info', 'data-role': 'current-profile' });
-  bind(
-    profileBadge,
-    store,
-    (s) => s.profile,
-    (p) => profileLabel(p),
-  );
+  // Les liens réservés sont masqués selon le profil (confort : la protection réelle est dans le routeur et les services).
+  const syncNav = () =>
+    links.forEach((a, i) => (a.hidden = navItems[i].permission ? !can(store.getState().profile, navItems[i].permission) : false));
+  syncNav();
+  store.subscribe(syncNav);
 
   const header = h(
     'header',
     { class: 'app-header' },
     h('a', { class: 'brand', href: '#/' }, 'ProjetFlow'),
     nav,
-    h(
-      'div',
-      { class: 'app-header__actions' },
-      profileBadge,
-      button({ label: 'Profil', icon: 'profil', onClick: onOpenProfile, attrs: { 'data-action': 'open-profile' } }),
-    ),
+    h('div', { class: 'app-header__actions' }, profile),
   );
 
   outlet.classList.add('app-main');

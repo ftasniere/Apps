@@ -1,0 +1,53 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { can, assertCan, PERMISSIONS } from '../../../src/security/permissions.js';
+import { AppError } from '../../../src/core/errors.js';
+
+// Matrice de référence (spécification) : [permission, utilisateur, gestionnaire, administrateur]
+const MATRIX = [
+  ['projects.read', true, true, true],
+  ['projects.create', false, true, true],
+  ['projects.update', false, true, true],
+  ['risks.manage', false, true, true],
+  ['resources.manage', false, true, true],
+  ['users.manage', false, false, true],
+  ['onedrive.select-folder', false, false, true],
+  ['settings.global.update', false, false, true],
+  ['audit.read', false, true, true],
+  ['account.change-own-password', false, true, true],
+];
+
+test('la matrice correspond exactement à la spécification', () => {
+  for (const [permission, user, manager, admin] of MATRIX) {
+    assert.equal(can('user', permission), user, `user/${permission}`);
+    assert.equal(can('manager', permission), manager, `manager/${permission}`);
+    assert.equal(can('admin', permission), admin, `admin/${permission}`);
+  }
+  assert.deepEqual(Object.keys(PERMISSIONS).sort(), MATRIX.map((r) => r[0]).sort());
+});
+
+test('chaque permission est définie explicitement pour chaque rôle', () => {
+  for (const [permission, byRole] of Object.entries(PERMISSIONS)) {
+    for (const role of ['user', 'manager', 'admin']) assert.equal(typeof byRole[role], 'boolean', `${permission}/${role}`);
+  }
+});
+
+test('refus par défaut : rôle ou permission inconnus', () => {
+  assert.equal(can('root', 'projects.read'), false);
+  assert.equal(can('admin', 'inconnue.action'), false);
+  assert.equal(can(undefined, 'projects.read'), false);
+});
+
+test('la matrice est figée (non modifiable à l’exécution)', () => {
+  assert.throws(() => {
+    PERMISSIONS['users.manage'].user = true;
+  });
+});
+
+test('assertCan lève E_FORBIDDEN pour une action non autorisée', () => {
+  assert.doesNotThrow(() => assertCan('manager', 'projects.create'));
+  assert.throws(
+    () => assertCan('manager', 'users.manage'),
+    (e) => e instanceof AppError && e.code === 'E_FORBIDDEN' && /non autorisée/.test(e.userMessage),
+  );
+});

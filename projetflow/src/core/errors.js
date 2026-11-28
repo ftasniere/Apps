@@ -4,11 +4,13 @@ export class AppError extends Error {
    * @param {string} code identifiant stable (ex. « E_ONEDRIVE_CONFLICT »)
    * @param {string} userMessage message affichable à l'utilisateur
    */
-  constructor(code, userMessage, { cause } = {}) {
+  constructor(code, userMessage, { cause, details } = {}) {
     super(userMessage, { cause });
     this.name = 'AppError';
     this.code = code;
     this.userMessage = userMessage;
+    /** Données structurées non sensibles (ex. délai avant nouvel essai). */
+    this.details = details;
   }
 }
 

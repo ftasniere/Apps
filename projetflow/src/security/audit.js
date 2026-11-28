@@ -1,0 +1,81 @@
+/**
+ * Journal d'audit de sécurité. Les entrées passent par un « sink » (port) :
+ * - mémoire (tests) ;
+ * - file locale IndexedDB bornée (provisoire, avant envoi vers audit.json via file-store.js).
+ * Aucun secret n'est jamais journalisé (clés sensibles retirées récursivement).
+ */
+import { AppError } from '../core/errors.js';
+import { newId } from '../core/ids.js';
+
+export const AUDIT_ACTIONS = Object.freeze([
+  'login.success',
+  'login.failure',
+  'login.locked',
+  'logout',
+  'session.expired',
+  'account.create',
+  'account.disable',
+  'account.enable',
+  'role.change',
+  'password.reset',
+  'password.change',
+]);
+
+const SENSITIVE_KEY = /password|passwd|hash|salt|token|secret/i;
+
+function scrub(value) {
+  if (Array.isArray(value)) return value.map(scrub);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([k]) => !SENSITIVE_KEY.test(k))
+        .map(([k, v]) => [k, scrub(v)]),
+    );
+  }
+  return value;
+}
+
+export function createAuditLog({ sink, now = Date.now }) {
+  return {
+    async record({ action, actorId = null, objectType, objectId, oldValue, newValue, reason }) {
+      if (!AUDIT_ACTIONS.includes(action)) throw new AppError('E_AUDIT', `Action d’audit inconnue : ${action}`);
+      const entry = {
+        id: newId('aud', { now: now() }),
+        at: new Date(now()).toISOString(),
+        actorId,
+        action,
+        objectType,
+        objectId,
+        ...(oldValue === undefined ? {} : { oldValue: scrub(oldValue) }),
+        ...(newValue === undefined ? {} : { newValue: scrub(newValue) }),
+        ...(reason === undefined ? {} : { reason }),
+      };
+      await sink.append(entry);
+      return entry;
+    },
+    listAsync: () => sink.listAsync(),
+  };
+}
+
+export function createMemoryAuditSink() {
+  const entries = [];
+  return {
+    async append(entry) {
+      entries.push(entry);
+    },
+    list: () => [...entries],
+    listAsync: async () => [...entries],
+  };
+}
+
+/** File locale IndexedDB, bornée (les plus anciennes entrées sont éliminées). */
+export function createOutboxAuditSink(store, { max = 500 } = {}) {
+  return {
+    async append(entry) {
+      await store.set(entry.id, entry);
+      const keys = (await store.keys()).sort();
+      for (const key of keys.slice(0, Math.max(0, keys.length - max))) await store.delete(key);
+    },
+    listAsync: () => store.values(),
+  };
+}
