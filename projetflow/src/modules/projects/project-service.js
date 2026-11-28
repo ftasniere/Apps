@@ -8,6 +8,7 @@ import { validateProject } from './project-validator.js';
 import { filterProjects, sortProjects, paginate } from './project-filters.js';
 import { computeKpis } from './project-kpis.js';
 import { criticalThreshold, MATRIX_ID } from '../governance/risk-matrix.js';
+import { evaluateTransition, stageOf } from '../settings/workflow-rules.js';
 import { projectsToCsv, projectsToJson } from './project-export.js';
 import { diffProjects, findDuplicateCodes, isClosed, suggestCode } from './project-model.js';
 
@@ -64,7 +65,7 @@ function normalize(input) {
   return out;
 }
 
-export function createProjectService({ repos, customFields, auth, audit, engine, now = Date.now }) {
+export function createProjectService({ repos, customFields, lifecycle, auth, audit, engine, now = Date.now }) {
   const today = () => new Date(now()).toISOString().slice(0, 10);
   const actorId = () => auth.state().user?.id ?? null;
   const log = (action, objectId, extra = {}) => audit.record({ action, actorId: actorId(), objectType: 'project', objectId, ...extra });
@@ -80,7 +81,6 @@ export function createProjectService({ repos, customFields, auth, audit, engine,
   async function context(projects, excludeId) {
     return {
       resourceIds: new Set((await resourceMap()).keys()),
-      customFields: await customFields.list(),
       otherCodes: projects.filter((p) => p.id !== excludeId).map((p) => p.code),
     };
   }
@@ -116,7 +116,7 @@ export function createProjectService({ repos, customFields, auth, audit, engine,
     return { sorted: sortProjects(matched, sort, { managerName: name }), resources, name, all: projects };
   }
 
-  return {
+  const api = {
     suggestCode: async () => suggestCode(await repos.projects.list({ includeDeleted: true }), new Date(now()).getUTCFullYear()),
 
     async list(criteria = {}, { page = 1, size = 20, sort = { key: 'name', direction: 'asc' } } = {}) {
@@ -137,6 +137,7 @@ export function createProjectService({ repos, customFields, auth, audit, engine,
       auth.assertCan('projects.create');
       const all = await repos.projects.list({ includeDeleted: true });
       const candidate = { visibility: 'all', progress: 0, health: 'green', custom: {}, ...normalize(input) };
+      candidate.custom = await customFields.prepare('project', candidate.custom, { entityValues: candidate });
       check(candidate, await context(all.filter((p) => !p.deletedAt)));
       const { entity, status } = await withCodeError(() => repos.projects.create(compact(candidate)));
       await log('project.create', entity.id, {
@@ -150,6 +151,7 @@ export function createProjectService({ repos, customFields, auth, audit, engine,
       auth.assertCan('projects.update', existing);
       if (existing.status === 'archived') throw locked();
       const changes = normalize(patch);
+      const customTouched = patch.custom !== undefined;
       // Une liste/un objet vide équivaut à « absent » : ne pas journaliser une modification fantôme.
       const empty = (v) =>
         v === undefined || (Array.isArray(v) && !v.length) || (v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
@@ -157,8 +159,17 @@ export function createProjectService({ repos, customFields, auth, audit, engine,
       if (changes.status === 'archived') throw validationError({ status: 'Utilisez l’action « Archiver » pour archiver un projet.' });
       const candidate = { ...existing, ...changes };
       for (const [key, value] of Object.entries(changes)) if (value === undefined) delete candidate[key];
+      // Les règles des champs personnalisés ne s'appliquent que si la modification les concerne (données existantes préservées).
+      if (customTouched) {
+        candidate.custom = await customFields.prepare('project', candidate.custom, { entityValues: candidate, previous: existing.custom });
+        changes.custom = candidate.custom;
+      }
       check(candidate, await context(await loadAll(), id));
+      // Cycle de vie : transition, rôle, motif et approbation contrôlés avant toute écriture (statuts libres sans cycle de vie actif).
+      const transition = changes.status !== undefined && changes.status !== existing.status && lifecycle;
+      const authorization = transition ? await lifecycle.authorize(existing, changes.status, { reason: patch.transitionReason }) : null;
       const { entity, previous, status } = await withCodeError(() => repos.projects.update(id, changes));
+      if (authorization) await lifecycle.complete(existing, changes.status, authorization);
       const { oldValue, newValue } = diffProjects(previous, entity);
       if (Object.keys(newValue).length + Object.keys(oldValue).length) await log('project.update', id, { oldValue, newValue });
       return { project: entity, status };
@@ -200,6 +211,7 @@ export function createProjectService({ repos, customFields, auth, audit, engine,
         custom: source.custom ?? {},
       };
       const candidate = { ...normalize(copy), duplicatedFrom: source.id };
+      candidate.custom = await customFields.prepare('project', candidate.custom, { entityValues: candidate, previous: source.custom });
       check(candidate, await context(all.filter((p) => !p.deletedAt)));
       const { entity, status } = await withCodeError(() => repos.projects.create(compact(candidate)));
       await log('project.duplicate', entity.id, { newValue: { duplicatedFrom: source.id, code: entity.code } });
@@ -248,19 +260,20 @@ export function createProjectService({ repos, customFields, auth, audit, engine,
       auth.assertCan('projects.export');
       if (!['json', 'csv'].includes(format)) throw new AppError('E_VALIDATION', 'Format d’export inconnu.');
       const { sorted, name } = await select(criteria, sort);
+      const defs = await customFields.list({ entity: 'project' });
       const exportedAt = new Date(now()).toISOString();
       await log('project.export', 'liste', { newValue: { format, count: sorted.length } });
       return format === 'json'
         ? {
             filename: `projets-${today()}.json`,
             mime: 'application/json;charset=utf-8',
-            text: projectsToJson(sorted, { exportedAt }),
+            text: projectsToJson(sorted, { exportedAt, customFields: defs }),
             count: sorted.length,
           }
         : {
             filename: `projets-${today()}.csv`,
             mime: 'text/csv;charset=utf-8',
-            text: projectsToCsv(sorted, { resourceName: name }),
+            text: projectsToCsv(sorted, { resourceName: name, customFields: defs }),
             count: sorted.length,
           };
     },
@@ -293,14 +306,19 @@ export function createProjectService({ repos, customFields, auth, audit, engine,
 
     listResources: () => repos.resources.list().then((all) => all.sort((a, b) => a.displayName.localeCompare(b.displayName, 'fr'))),
 
-    async createResource({ displayName, title }) {
+    async createResource({ displayName, title, custom }) {
       auth.assertCan('resources.manage');
       const name = String(displayName ?? '').trim();
       const role = String(title ?? '').trim();
       if (!name) throw validationError({ displayName: 'Le nom est obligatoire.' });
       if (name.length > 80 || role.length > 80)
         throw validationError({ displayName: 'Le nom et la fonction ne doivent pas dépasser 80 caractères.' });
-      const { entity, status } = await repos.resources.create({ displayName: name, ...(role ? { title: role } : {}) });
+      const values = await customFields.prepare('resource', custom, { entityValues: { title: role } });
+      const { entity, status } = await repos.resources.create({
+        displayName: name,
+        ...(role ? { title: role } : {}),
+        ...(Object.keys(values).length ? { custom: values } : {}),
+      });
       await audit.record({
         action: 'resource.create',
         actorId: actorId(),
@@ -311,6 +329,38 @@ export function createProjectService({ repos, customFields, auth, audit, engine,
       return { resource: entity, status };
     },
 
-    listCustomFields: (options) => customFields.list(options),
+    listCustomFields: (options) => customFields.list({ entity: 'project', ...options }),
+    listValueLists: () => customFields.listValueLists(),
+
+    /** Cycle de vie du projet : étape, transitions possibles pour le profil connecté, demandes d'approbation. `null` si statuts libres. */
+    async lifecycleOf(id) {
+      const project = await find(id);
+      const lc = await lifecycle?.getActive();
+      if (!lc) return null;
+      const role = auth.state().profile;
+      const label = (code) => lc.statuses.find((x) => x.code === code)?.label ?? code;
+      const approvals = await lifecycle.listApprovals({ projectId: id });
+      return {
+        stage: stageOf(lc, project.status),
+        statusLabel: label(project.status),
+        options: lc.transitions
+          .filter((t) => t.from === project.status)
+          .map((t) => {
+            const ev = evaluateTransition(lc, { from: t.from, to: t.to, role });
+            return {
+              to: t.to,
+              label: label(t.to),
+              allowed: ev.allowed,
+              message: ev.message,
+              requiresReason: ev.requiresReason,
+              approvalRoles: ev.approval?.roles ?? null,
+            };
+          }),
+        approvals: approvals.filter((a) => a.state === 'pending' || (a.state === 'approved' && a.from === project.status)),
+      };
+    },
+    requestApproval: (id, to, options) => lifecycle.requestApproval(id, to, options),
+    changeStatus: (id, to, { reason } = {}) => api.update(id, { status: to, transitionReason: reason }),
   };
+  return api;
 }

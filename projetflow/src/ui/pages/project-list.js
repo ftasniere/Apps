@@ -1,3 +1,4 @@
+import { displayValue } from '../../modules/settings/custom-field-rules.js';
 import { h, replace } from '../../core/dom.js';
 import { toUserMessage } from '../../core/errors.js';
 import { alert } from '../components/alert.js';
@@ -136,6 +137,13 @@ export function createProjectListPage({ service, auth, notifier, download, route
         h('td', {}, formatDate(p.plannedEnd), late ? h('strong', { class: 'late' }, ' (en retard)') : null),
         h('td', { class: 'col-optional' }, `${p.progress ?? 0} %`),
         h('td', { class: 'col-optional' }, formatMoney(p.budget?.planned)),
+        ...(state.customColumns ?? []).map((d) =>
+          h(
+            'td',
+            { class: 'col-optional', 'data-custom': d.key },
+            displayValue(d, p.custom?.[d.key], { valueLists: state.valueLists, resourceNames: state.resourceNames, formatDate }),
+          ),
+        ),
       );
     };
 
@@ -168,7 +176,16 @@ export function createProjectListPage({ service, auth, notifier, download, route
                 'table',
                 { class: 'table project-table' },
                 h('caption', { class: 'sr-only' }, 'Liste des projets'),
-                h('thead', {}, h('tr', {}, ...COLUMNS.map(sortHeader))),
+                h(
+                  'thead',
+                  {},
+                  h(
+                    'tr',
+                    {},
+                    ...COLUMNS.map(sortHeader),
+                    ...(state.customColumns ?? []).map((d) => h('th', { scope: 'col', class: 'col-optional' }, d.label)),
+                  ),
+                ),
                 h('tbody', {}, ...data.items.map((p) => row(p, names))),
               ),
             );
@@ -187,15 +204,22 @@ export function createProjectListPage({ service, auth, notifier, download, route
 
     async function refresh() {
       try {
-        const [data, resources] = await Promise.all([
+        const [data, resources, defs, lists] = await Promise.all([
           service.list(state.criteria, { page: state.page, size: PAGE_SIZE, sort: state.sort }),
           filters ? null : service.listResources(),
+          service.listCustomFields({ includeInactive: false }),
+          service.listValueLists(),
         ]);
+        state.customColumns = defs.filter((d) => d.showInList);
+        state.valueLists = lists;
+        state.resourceNames = new Map((resources ?? []).map((r) => [r.id, r.displayName]));
         if (!filters) {
           filters = projectFilters({
             criteria: state.criteria,
             sort: state.sort,
             resources: resources ?? [],
+            customFields: defs,
+            valueLists: lists,
             debounceMs,
             onChange: ({ criteria, sort }) => {
               Object.assign(state, { criteria, sort, page: 1 });

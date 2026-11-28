@@ -47,12 +47,29 @@ export function csvCell(value, { numeric = false } = {}) {
   return /[;"\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
+/** Colonnes des champs personnalisés marqués « exportables » (les champs inactifs et non exportables sont exclus). */
+const customColumns = (defs = []) =>
+  defs
+    .filter((d) => d.exportable !== false && d.active !== false)
+    .map((d) => ({
+      key: `custom.${d.key}`,
+      label: d.label,
+      numeric: d.type === 'number' || d.type === 'formula',
+      get: (p) => (typeof p.custom?.[d.key] === 'boolean' ? (p.custom[d.key] ? 'Oui' : 'Non') : p.custom?.[d.key]),
+    }));
+
 export function projectsToCsv(projects, ctx = {}) {
-  const header = CSV_COLUMNS.map((c) => csvCell(c.label)).join(';');
-  const rows = projects.map((p) => CSV_COLUMNS.map((c) => csvCell(c.get(p, ctx), { numeric: c.numeric })).join(';'));
+  const columns = [...CSV_COLUMNS, ...customColumns(ctx.customFields)];
+  const header = columns.map((c) => csvCell(c.label)).join(';');
+  const rows = projects.map((p) => columns.map((c) => csvCell(c.get(p, ctx), { numeric: c.numeric })).join(';'));
   return `${BOM}${[header, ...rows].join('\r\n')}\r\n`;
 }
 
-export function projectsToJson(projects, { exportedAt = new Date().toISOString() } = {}) {
+export function projectsToJson(projects, { exportedAt = new Date().toISOString(), customFields } = {}) {
+  const hidden = new Set((customFields ?? []).filter((d) => d.exportable === false).map((d) => d.key));
+  if (hidden.size)
+    projects = projects.map((p) =>
+      p.custom ? { ...p, custom: Object.fromEntries(Object.entries(p.custom).filter(([k]) => !hidden.has(k))) } : p,
+    );
   return `${JSON.stringify({ source: 'ProjetFlow', exportedAt, count: projects.length, projects }, null, 2)}\n`;
 }

@@ -63,14 +63,14 @@ export function nextVersion(previous, { id }) {
   };
 }
 
-const DECISION_FIELDS = ['subject', 'context', 'options', 'dueDate', 'sourceMeetingId', 'ownerId'];
+const DECISION_FIELDS = ['custom', 'subject', 'context', 'options', 'dueDate', 'sourceMeetingId', 'ownerId'];
 const DECISION_OPTIONAL = ['context', 'dueDate', 'sourceMeetingId', 'ownerId'];
 
 /**
  * Service du registre des décisions. Une décision approuvée ou rejetée est IMMUABLE (contrôle effectué dans la
  * transaction, sur la version la plus récente du fichier) : seule une nouvelle version, chaînée, peut la remplacer.
  */
-export function createDecisionService({ repo, getProject, listResources, auth, audit, now = Date.now }) {
+export function createDecisionService({ repo, getProject, listResources, customFields, auth, audit, now = Date.now }) {
   const actorId = () => auth.state().user?.id ?? null;
   const log = (action, id, projectId, extra = {}) =>
     audit.record({ action, actorId: actorId(), objectType: 'decision', objectId: id, projectId, ...extra });
@@ -137,6 +137,8 @@ export function createDecisionService({ repo, getProject, listResources, auth, a
       await writable(projectId);
       const context = await ctx();
       const base = pick(input, DECISION_FIELDS, DECISION_OPTIONAL);
+      if (customFields) base.custom = await customFields.prepare('decision', base.custom, { entityValues: base });
+      if (!base.custom || !Object.keys(base.custom).length) delete base.custom;
       let created;
       await repo.transact((draft, { stamp, actor }) => {
         const id = newId('dec', { now: now() });
@@ -164,8 +166,16 @@ export function createDecisionService({ repo, getProject, listResources, auth, a
 
     async update(projectId, id, patch) {
       await writable(projectId);
+      const changes = pick(patch, DECISION_FIELDS, DECISION_OPTIONAL);
+      if (customFields && changes.custom !== undefined) {
+        const current = await this.get(projectId, id);
+        changes.custom = await customFields.prepare('decision', changes.custom, {
+          entityValues: { ...current, ...changes },
+          previous: current.custom,
+        });
+      }
       const { before, after } = await mutate(projectId, id, (d) => {
-        const next = { ...d, ...pick(patch, DECISION_FIELDS, DECISION_OPTIONAL) };
+        const next = { ...d, ...changes };
         if (next.options) next.options = withOptionIds(next.options);
         return next;
       });

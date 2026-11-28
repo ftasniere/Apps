@@ -11,7 +11,7 @@ import { createSteeringCommitteeService } from '../modules/governance/steering-c
 import { GOVERNANCE_PREFIXES } from '../modules/governance/audit-families.js';
 import { createAlertService } from '../modules/governance/alert-service.js';
 
-export function createGovernance({ engine, auth, audit, projectService, auditRepo, now = Date.now }) {
+export function createGovernance({ engine, auth, audit, projectService, auditRepo, customFields, getThresholds, now = Date.now }) {
   const assertCan = (permission, resource) => auth.assertCan(permission, resource);
   const actorId = () => auth.state().user?.id ?? null;
   const shared = { engine, assertCan, actorId, now };
@@ -21,7 +21,7 @@ export function createGovernance({ engine, auth, audit, projectService, auditRep
     tasks: createDomainRepository({ ...shared, domain: 'tasks', collections: ['tasks'], writePermission: 'tasks.manage' }),
     settings: createGovernanceSettingsRepository(shared),
   };
-  const common = { getProject: projectService.get, listResources: projectService.listResources, auth, audit, now };
+  const common = { getProject: projectService.get, listResources: projectService.listResources, customFields, auth, audit, now };
   const settings = createGovernanceSettingsService({ repo: repos.settings, riskRepo: repos.risks, auth, audit });
   const risks = createRiskService({ repo: repos.risks, settings, ...common });
   const decisions = createDecisionService({ repo: repos.decisions, ...common });
@@ -36,6 +36,7 @@ export function createGovernance({ engine, auth, audit, projectService, auditRep
     },
     ackRepo: repos.decisions,
     settings,
+    getThresholds,
     auth,
     audit,
     now,

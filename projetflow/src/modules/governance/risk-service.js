@@ -10,6 +10,7 @@ import { criticality, levelOf, matrixCells } from './risk-matrix.js';
 import { validateAction, validateRisk } from './risk-model.js';
 
 const RISK_FIELDS = [
+  'custom',
   'kind',
   'title',
   'description',
@@ -25,7 +26,7 @@ const RISK_FIELDS = [
 const RISK_OPTIONAL = ['description', 'strategy', 'response', 'ownerId', 'reviewDate', 'residual', 'category'];
 const ACTION_FIELDS = ['title', 'ownerId', 'dueDate', 'status', 'note'];
 
-export function createRiskService({ repo, getProject, listResources, settings, auth, audit, now = Date.now }) {
+export function createRiskService({ repo, getProject, listResources, settings, customFields, auth, audit, now = Date.now }) {
   const actorId = () => auth.state().user?.id ?? null;
   const log = (action, objectType, objectId, projectId, extra = {}) =>
     audit.record({ action, actorId: actorId(), objectType, objectId, projectId, ...extra });
@@ -98,6 +99,8 @@ export function createRiskService({ repo, getProject, listResources, settings, a
       await writable(projectId);
       const ctx = await context();
       const base = { kind: 'risk', ...pick(input, RISK_FIELDS, RISK_OPTIONAL) };
+      if (customFields) base.custom = await customFields.prepare('risk', base.custom, { entityValues: base });
+      if (!base.custom || !Object.keys(base.custom).length) delete base.custom;
       let created;
       await repo.transact((draft, { stamp, actor }) => {
         created = finalize(

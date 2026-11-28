@@ -37,7 +37,13 @@ import { createProjectListPage } from './ui/pages/project-list.js';
 import { createProjectDetailPage } from './ui/pages/project-detail.js';
 import { createProjectFormPage } from './ui/pages/project-form.js';
 import { createProjectDashboardPage } from './ui/pages/project-dashboard.js';
-import { createCustomFieldsView } from './modules/settings/custom-fields.js';
+import { createSettings } from './composition/settings.js';
+import { createCustomFieldsPage, createValueListsPage } from './ui/pages/custom-fields.js';
+import { createWorkflowsPage } from './ui/pages/workflows.js';
+import { createTemplatesPage } from './ui/pages/templates.js';
+import { createSettingsPage, createNotificationsPage } from './ui/pages/settings.js';
+import { DEFAULT_ORG, isModuleEnabled } from './modules/settings/config.js';
+import { setDisplayFormat } from './ui/pages/page-helpers.js';
 import { downloadText } from './core/download.js';
 import { h } from './core/dom.js';
 import { openConnectModal } from './ui/components/onedrive-connect-modal.js';
@@ -109,15 +115,33 @@ export function createApp({
 
   const projects = createProjects({ engine: onedrive.engine, auth, audit, now });
   sharedAuditSink = projects.sharedAuditSink;
-  const planning = createPlanning({ engine: onedrive.engine, auth, audit, projectService: projects.service, now });
+  // Le planning et la gouvernance lisent la configuration (jours ouvrés, seuils d'alerte) : liaison tardive.
+  const config = {};
+  const planning = createPlanning({
+    engine: onedrive.engine,
+    auth,
+    audit,
+    projectService: projects.service,
+    customFields: projects.customFields,
+    getWeekdays: async () => (await config.settings.getOrg()).weekdays,
+    now,
+  });
   const governance = createGovernance({
     engine: onedrive.engine,
     auth,
     audit,
     projectService: projects.service,
+    customFields: projects.customFields,
     auditRepo: projects.repos.audit,
+    getThresholds: () => config.settings.getThresholds(),
     now,
   });
+  const configuration = createSettings({ engine: onedrive.engine, auth, audit, projects, planning, governance, now });
+  config.settings = configuration.settings;
+
+  // Configuration appliquée à l'interface : modules actifs, identité visuelle, formats d'affichage.
+  let modulesState = {};
+  const moduleEnabled = (code) => isModuleEnabled(modulesState, code);
   const onDataChanged = (listener) => onedrive.engine.onRemoteChange(listener);
 
   // Alertes critiques : notification quand leur nombre augmente (connexion, données modifiées par un autre poste).
@@ -136,9 +160,14 @@ export function createApp({
   };
   onedrive.engine.onRemoteChange((domain) => {
     if (['risks', 'projects', 'decisions', 'settings', 'tasks'].includes(domain)) checkAlerts();
+    if (domain === 'settings') refreshConfig();
   });
 
-  const guardFor = (permission) => () => {
+  const guardFor = (permission, module) => () => {
+    if (module && !moduleEnabled(module)) {
+      notifier.notify({ level: 'info', message: 'Ce module a été désactivé par l’Administrateur.' });
+      return '/';
+    }
     if (auth.can(permission)) return undefined;
     notifier.notify({ level: 'error', message: 'Accès refusé : vos droits ne permettent pas d’ouvrir cette page.' });
     return '/';
@@ -184,7 +213,10 @@ export function createApp({
     onShowDetails: showDetails,
   });
   onedrive.access.onChange((accessState) => {
-    if (accessState === 'ready') attempt(() => onedrive.engine.refresh());
+    if (accessState === 'ready') {
+      attempt(() => onedrive.engine.refresh());
+      refreshConfig();
+    }
   });
 
   const pageDeps = { service: projects.service, auth, notifier, onDataChanged, now, debounceMs: uiOptions.debounceMs };
@@ -233,11 +265,35 @@ export function createApp({
     notifier,
     router: { navigate: (path) => router.navigate(path) },
   });
-  const customFieldsView = createCustomFieldsView({
-    customFields: projects.customFields,
+  const nav = { navigate: (path) => router.navigate(path) };
+  const onConfigChanged = () => refreshConfig();
+  const customFieldsPage = createCustomFieldsPage({ fields: configuration.fields, notifier, router: nav, onConfigChanged });
+  const valueListsPage = createValueListsPage({ fields: configuration.fields, notifier, router: nav });
+  const workflowsPage = createWorkflowsPage({
+    workflows: configuration.workflows,
+    listProjects: governance.listProjects,
+    auth,
     notifier,
-    router: { navigate: (path) => router.navigate(path) },
+    router: nav,
+    onConfigChanged,
   });
+  const templatesPage = createTemplatesPage({
+    templates: configuration.templates,
+    listResources: projects.service.listResources,
+    suggestCode: projects.service.suggestCode,
+    auth,
+    notifier,
+    router: nav,
+  });
+  const settingsPage = createSettingsPage({
+    settings: configuration.settings,
+    notifications: configuration.notifications,
+    notifier,
+    router: nav,
+    download,
+    onConfigChanged,
+  });
+  const notificationsPage = createNotificationsPage({ notifications: configuration.notifications, notifier });
 
   const outlet = win.document.createElement('main');
   const router = createRouter({
@@ -265,17 +321,23 @@ export function createApp({
         path: '/projets/:id/planning/:vue',
         title: 'Planning',
         permission: 'projects.read',
-        guard: guardFor('projects.read'),
+        guard: guardFor('projects.read', 'planning'),
         render: planningPage,
       },
       {
         path: '/projets/:id/gouvernance/:vue',
         title: 'Gouvernance',
         permission: 'projects.read',
-        guard: guardFor('projects.read'),
+        guard: guardFor('projects.read', 'governance'),
         render: governanceShell,
       },
-      { path: '/alertes', title: 'Alertes', permission: 'projects.read', guard: guardFor('projects.read'), render: alertsPage },
+      {
+        path: '/alertes',
+        title: 'Alertes',
+        permission: 'projects.read',
+        guard: guardFor('projects.read', 'governance'),
+        render: alertsPage,
+      },
       {
         path: '/projets/:id/modifier',
         title: 'Modifier le projet',
@@ -295,14 +357,14 @@ export function createApp({
         path: '/parametres/planning',
         title: 'Réglages du planning',
         permission: 'settings.global.update',
-        guard: guardFor('settings.global.update'),
+        guard: guardFor('settings.global.update', 'planning'),
         render: planningSettingsView,
       },
       {
         path: '/parametres/gouvernance',
         title: 'Réglages de la gouvernance',
         permission: 'settings.global.update',
-        guard: guardFor('settings.global.update'),
+        guard: guardFor('settings.global.update', 'governance'),
         render: governanceSettingsView,
       },
       {
@@ -310,7 +372,42 @@ export function createApp({
         title: 'Champs personnalisés',
         permission: 'settings.global.update',
         guard: guardFor('settings.global.update'),
-        render: customFieldsView,
+        render: customFieldsPage,
+      },
+      {
+        path: '/parametres',
+        title: 'Paramétrage',
+        permission: 'settings.global.update',
+        guard: guardFor('settings.global.update'),
+        render: settingsPage,
+      },
+      {
+        path: '/parametres/workflows',
+        title: 'Workflows',
+        permission: 'settings.global.update',
+        guard: guardFor('settings.global.update'),
+        render: workflowsPage,
+      },
+      {
+        path: '/parametres/listes-de-valeurs',
+        title: 'Listes de valeurs',
+        permission: 'settings.limited',
+        guard: guardFor('settings.limited'),
+        render: valueListsPage,
+      },
+      {
+        path: '/parametres/modeles',
+        title: 'Modèles de projet',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: templatesPage,
+      },
+      {
+        path: '/notifications',
+        title: 'Notifications',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: notificationsPage,
       },
       {
         path: '/parametres/utilisateurs',
@@ -370,13 +467,31 @@ export function createApp({
       { path: '/', label: 'Accueil', icon: 'accueil' },
       { path: '/projets', label: 'Projets', icon: 'projet', permission: 'projects.read' },
       { path: '/projets/tableau-de-bord', label: 'Tableau de bord', icon: 'portefeuille', permission: 'projects.read' },
-      { path: '/alertes', label: 'Alertes', icon: 'risque', permission: 'projects.read' },
+      { path: '/alertes', label: 'Alertes', icon: 'risque', permission: 'projects.read', module: 'governance' },
+      { path: '/parametres/modeles', label: 'Modèles de projet', icon: 'projet', permission: 'projects.read' },
+      { path: '/notifications', label: 'Notifications', icon: 'accueil', permission: 'projects.read' },
       { path: '/parametres/utilisateurs', label: 'Utilisateurs', icon: 'parametres', permission: 'users.manage' },
       { path: '/parametres/emplacement', label: 'Emplacement des données', icon: 'nuage', permission: 'onedrive.select-folder' },
-      { path: '/parametres/planning', label: 'Réglages du planning', icon: 'planning', permission: 'settings.global.update' },
-      { path: '/parametres/gouvernance', label: 'Réglages de la gouvernance', icon: 'risque', permission: 'settings.global.update' },
+      {
+        path: '/parametres/planning',
+        label: 'Réglages du planning',
+        icon: 'planning',
+        permission: 'settings.global.update',
+        module: 'planning',
+      },
+      {
+        path: '/parametres/gouvernance',
+        label: 'Réglages de la gouvernance',
+        icon: 'risque',
+        permission: 'settings.global.update',
+        module: 'governance',
+      },
+      { path: '/parametres', label: 'Paramétrage', icon: 'parametres', permission: 'settings.global.update' },
       { path: '/parametres/champs-personnalises', label: 'Champs personnalisés', icon: 'parametres', permission: 'settings.global.update' },
+      { path: '/parametres/workflows', label: 'Workflows', icon: 'decision', permission: 'settings.global.update' },
+      { path: '/parametres/listes-de-valeurs', label: 'Listes de valeurs', icon: 'taches', permission: 'settings.limited' },
     ],
+    moduleEnabled,
     profile: h(
       'div',
       { class: 'header-tools' },
@@ -407,12 +522,47 @@ export function createApp({
     ),
   });
 
+  const darken = (hex, factor = 0.82) =>
+    `#${[1, 3, 5]
+      .map((i) =>
+        Math.round(parseInt(hex.slice(i, i + 2), 16) * factor)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')}`;
+  /** Identité visuelle de l'organisation : couleurs, nom et logo (le nom « ProjetFlow » reste tant que rien n'est personnalisé). */
+  function applyBranding(org) {
+    const style = win.document.documentElement.style;
+    style.setProperty('--color-primary', org.colors.primary);
+    style.setProperty('--color-primary-hover', darken(org.colors.primary));
+    style.setProperty('--color-accent', org.colors.accent);
+    const brand = shell.element.querySelector('.brand');
+    if (!brand) return;
+    brand.replaceChildren(
+      ...(org.logo ? [h('img', { src: org.logo, alt: '', class: 'brand__logo', height: 28 })] : []),
+      org.name !== DEFAULT_ORG.name ? org.name : 'ProjetFlow',
+    );
+  }
+  async function refreshConfig() {
+    if (onedrive.access.state() !== 'ready') return;
+    try {
+      const [org, modules] = await Promise.all([configuration.settings.getOrg(), configuration.settings.getModules()]);
+      modulesState = modules;
+      setDisplayFormat({ dateFormat: org.dateFormat, timezone: org.timezone });
+      applyBranding(org);
+      shell.refreshNav();
+    } catch {
+      /* configuration indisponible : valeurs par défaut conservées */
+    }
+  }
+
   auth.onChange((state, { reason }) => {
     store.setState({ profile: state.profile, user: state.user, mustChangePassword: state.mustChangePassword });
     if (reason === 'login') {
       notifier.notify({ level: 'success', message: `Connecté : ${state.user.displayName}.` });
       knownCritical = null;
       checkAlerts();
+      refreshConfig();
     }
     if (reason === 'logout') notifier.notify({ level: 'info', message: 'Vous êtes déconnecté.' });
     if (reason === 'expired') notifier.notify({ level: 'warning', message: 'Votre session a expiré. Reconnectez-vous.' });
@@ -441,6 +591,7 @@ export function createApp({
     projects,
     planning,
     governance,
+    configuration,
     async start() {
       root.replaceChildren(shell.element);
       removeErrorHandlers = installGlobalErrorHandlers(win, notifier);

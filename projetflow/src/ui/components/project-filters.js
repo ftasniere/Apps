@@ -1,3 +1,4 @@
+import { optionsOf } from '../../modules/settings/custom-field-rules.js';
 import { h, uniqueId } from '../../core/dom.js';
 import { button } from './button.js';
 import { PRIORITIES, STATUSES, parseAmount } from '../../modules/projects/project-model.js';
@@ -25,7 +26,16 @@ const labelled = (label, control, id) => h('div', { class: 'field' }, h('label',
  * Filtres et recherche. Appelle `onChange({ criteria, sort })` à chaque modification (recherche différée).
  * @param {{ criteria?: object, sort?: object, resources: { id: string, displayName: string }[], onChange: Function, debounceMs?: number }} options
  */
-export function projectFilters({ criteria = {}, sort = { key: 'name', direction: 'asc' }, resources, onChange, debounceMs = 250 }) {
+export function projectFilters({
+  criteria = {},
+  sort = { key: 'name', direction: 'asc' },
+  resources,
+  customFields = [],
+  valueLists = [],
+  onChange,
+  debounceMs = 250,
+}) {
+  const filterable = customFields.filter((f) => f.filterable && ['list', 'boolean', 'text', 'number'].includes(f.type));
   const ids = Object.fromEntries(
     ['text', 'managerId', 'dateFrom', 'dateTo', 'budgetMin', 'budgetMax', 'sortKey', 'sortDir'].map((k) => [k, uniqueId(`flt-${k}`)]),
   );
@@ -51,8 +61,50 @@ export function projectFilters({ criteria = {}, sort = { key: 'name', direction:
       late: form.elements.late.checked || undefined,
       atRisk: form.elements.atRisk.checked || undefined,
       includeArchived: form.elements.includeArchived.checked || undefined,
+      custom: customCriteria(),
     };
     return { criteria: next, sort: { key: form.elements.sortKey.value, direction: form.elements.sortDir.value } };
+  };
+  const customCriteria = () => {
+    const out = {};
+    for (const f of filterable) {
+      const raw = form.elements[`custom.${f.key}`]?.value ?? '';
+      if (raw === '') continue;
+      out[f.key] = f.type === 'number' ? Number(raw) : f.type === 'boolean' ? raw === 'true' : raw;
+    }
+    return Object.keys(out).length ? out : undefined;
+  };
+  const customControl = (f) => {
+    const id = uniqueId('flt-custom');
+    const current = criteria.custom?.[f.key];
+    const options =
+      f.type === 'boolean'
+        ? [
+            { code: 'true', label: 'Oui' },
+            { code: 'false', label: 'Non' },
+          ]
+        : f.type === 'list'
+          ? optionsOf(f, valueLists)
+          : null;
+    return labelled(
+      f.label,
+      options
+        ? h(
+            'select',
+            { class: 'input', id, name: `custom.${f.key}` },
+            h('option', { value: '' }, 'Tous'),
+            ...options.map((o) => h('option', { value: o.code, selected: String(current) === o.code }, o.label)),
+          )
+        : h('input', {
+            class: 'input',
+            id,
+            name: `custom.${f.key}`,
+            type: f.type === 'number' ? 'number' : 'search',
+            value: current ?? '',
+            autocomplete: 'off',
+          }),
+      id,
+    );
   };
   const emit = () => onChange(read());
 
@@ -117,6 +169,7 @@ export function projectFilters({ criteria = {}, sort = { key: 'name', direction:
         { class: 'filters__grid', onChange: emit },
         group('Statut', 'statuses', STATUSES, criteria.statuses),
         group('Priorité', 'priorities', PRIORITIES, criteria.priorities),
+        ...filterable.map(customControl),
         h(
           'fieldset',
           { class: 'filters__group' },

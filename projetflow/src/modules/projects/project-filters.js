@@ -11,7 +11,7 @@ export const isAtRisk = (project) => project.status === 'at_risk' || project.hea
 /**
  * @param {object[]} projects
  * @param {{ text?: string, statuses?: string[], managerId?: string, priorities?: string[], dateFrom?: string, dateTo?: string,
- *   budgetMin?: number, budgetMax?: number, late?: boolean, atRisk?: boolean, includeArchived?: boolean }} criteria
+ *   budgetMin?: number, budgetMax?: number, custom?: Record<string, unknown>, late?: boolean, atRisk?: boolean, includeArchived?: boolean }} criteria
  */
 export function filterProjects(projects, criteria = {}, { today } = {}) {
   const terms = normalizeText(criteria.text).split(/\s+/).filter(Boolean);
@@ -28,6 +28,8 @@ export function filterProjects(projects, criteria = {}, { today } = {}) {
     const planned = p.budget?.planned?.amountMinor;
     if (criteria.budgetMin !== undefined && !(planned >= criteria.budgetMin)) return false;
     if (criteria.budgetMax !== undefined && !(planned <= criteria.budgetMax)) return false;
+    for (const [key, wanted] of Object.entries(criteria.custom ?? {}))
+      if (wanted !== '' && wanted !== undefined && p.custom?.[key] !== wanted) return false;
     if (criteria.late && !isLate(p, today)) return false;
     if (criteria.atRisk && !isAtRisk(p)) return false;
     if (terms.length) {

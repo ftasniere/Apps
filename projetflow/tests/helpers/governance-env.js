@@ -15,6 +15,7 @@ export async function governanceEnv(options = {}) {
       audit: env.audit,
       projectService: env.as(role).service,
       auditRepo: env.as(role).repos.audit,
+      customFields: env.as(role).customFields,
       now: env.now,
     });
   return { ...env, project, governance, gov: governance('manager'), adminGov: governance('admin') };

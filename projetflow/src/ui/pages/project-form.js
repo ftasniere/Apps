@@ -1,3 +1,5 @@
+import { evaluateCondition } from '../../modules/settings/conditions.js';
+import { computeFormulas, optionsOf } from '../../modules/settings/custom-field-rules.js';
 import { h, uniqueId } from '../../core/dom.js';
 import { toUserMessage } from '../../core/errors.js';
 import { button } from '../components/button.js';
@@ -31,13 +33,14 @@ export function createProjectFormPage({ service, notifier, router }) {
 
     async function load() {
       try {
-        const [resources, definitions, existing, code] = await Promise.all([
+        const [resources, definitions, valueLists, existing, code] = await Promise.all([
           service.listResources(),
           service.listCustomFields({ includeInactive: false }),
+          service.listValueLists(),
           editId ? service.get(editId) : null,
           editId ? null : service.suggestCode(),
         ]);
-        host.replaceChildren(buildForm({ resources: [...resources], definitions, project: existing, suggestedCode: code }));
+        host.replaceChildren(buildForm({ resources: [...resources], definitions, valueLists, project: existing, suggestedCode: code }));
       } catch (error) {
         host.replaceChildren(
           dataError(error, { onOpenLocation: () => router.navigate('/parametres/emplacement') }),
@@ -46,7 +49,7 @@ export function createProjectFormPage({ service, notifier, router }) {
       }
     }
 
-    function buildForm({ resources, definitions, project, suggestedCode }) {
+    function buildForm({ resources, definitions, valueLists, project, suggestedCode }) {
       const p = project ?? {
         code: suggestedCode,
         status: 'idea',
@@ -180,23 +183,75 @@ export function createProjectFormPage({ service, notifier, router }) {
       };
       (p.deliverables ?? []).forEach(addDeliverable);
 
+      // Champs personnalisés : tous les types, visibilité conditionnelle, formules calculées en direct.
+      const customWrappers = new Map();
       const customInputs = definitions.map((d) => {
+        const path = `custom.${d.key}`;
         const value = p.custom?.[d.key];
         const opts = { required: d.required };
+        let wrapper;
         if (d.type === 'list')
-          return select(
-            `custom.${d.key}`,
+          wrapper = select(
+            path,
             d.label,
-            (d.options ?? []).map((o) => ({ code: o, label: o })),
+            optionsOf(d, valueLists).map((o) => ({ code: o.code, label: o.label })),
             value,
             { ...opts, empty: '—' },
           );
-        return text(`custom.${d.key}`, d.label, value, {
-          ...opts,
-          type: d.type === 'number' ? 'number' : d.type === 'date' ? 'date' : 'text',
-          attrs: d.type === 'number' ? { step: 'any' } : {},
-        });
+        else if (d.type === 'boolean')
+          wrapper = select(
+            path,
+            d.label,
+            [
+              { code: 'true', label: 'Oui' },
+              { code: 'false', label: 'Non' },
+            ],
+            value === undefined ? undefined : String(value),
+            { ...opts, empty: '—' },
+          );
+        else if (d.type === 'user') wrapper = resourceControl(path, d.label, value, { empty: '—', required: d.required });
+        else if (d.type === 'formula')
+          wrapper = text(path, d.label, value === undefined ? '' : String(value), {
+            hint: 'Calculé automatiquement.',
+            attrs: { readonly: true, 'aria-readonly': 'true' },
+          });
+        else
+          wrapper = text(path, d.label, value, {
+            ...opts,
+            type: { number: 'number', date: 'date', link: 'url' }[d.type] ?? 'text',
+            attrs: d.type === 'number' ? { step: 'any' } : {},
+          });
+        customWrappers.set(d.key, wrapper);
+        return wrapper;
       });
+      const STANDARD = ['status', 'priority', 'phase', 'health', 'visibility'];
+      const readCustom = () => {
+        const out = {};
+        for (const d of definitions) {
+          if (d.type === 'formula') continue;
+          const raw = refs.get(`custom.${d.key}`)?.input.value ?? '';
+          if (raw === '') continue;
+          out[d.key] = d.type === 'number' ? Number(raw) : d.type === 'boolean' ? raw === 'true' : raw;
+        }
+        return out;
+      };
+      /** Conditions et formules : réévaluées à chaque saisie. */
+      const syncCustom = () => {
+        const standard = Object.fromEntries(STANDARD.map((k) => [k, refs.get(k)?.input.value]));
+        const values = readCustom();
+        const all = { ...standard, ...values };
+        for (const d of definitions) {
+          const wrapper = customWrappers.get(d.key);
+          wrapper.hidden = !evaluateCondition(d.visibleWhen, all);
+          const star = d.required || (d.requiredWhen && evaluateCondition(d.requiredWhen, all));
+          refs.get(`custom.${d.key}`)?.input.setAttribute('aria-required', star ? 'true' : 'false');
+        }
+        const computed = computeFormulas(values, definitions);
+        for (const d of definitions.filter((x) => x.type === 'formula')) {
+          const input = refs.get(`custom.${d.key}`).input;
+          input.value = computed[d.key] === undefined ? '' : String(computed[d.key]);
+        }
+      };
 
       const money = (path, label, minor) =>
         text(path, label, minor === undefined ? '' : toDecimal(minor), { attrs: { inputmode: 'decimal' }, hint: 'Ex. 12 500,00' });
@@ -239,6 +294,11 @@ export function createProjectFormPage({ service, notifier, router }) {
               p.status,
               { required: true },
             ),
+            project
+              ? text('transitionReason', 'Motif du changement de statut', '', {
+                  hint: 'Exigé par certaines transitions du cycle de vie (voir la fiche projet).',
+                })
+              : null,
             select('phase', 'Phase', PHASES, p.phase, { empty: '—' }),
             select('priority', 'Priorité', PRIORITIES, p.priority, { required: true }),
             select('health', 'Santé', HEALTH, p.health),
@@ -390,18 +450,24 @@ export function createProjectFormPage({ service, notifier, router }) {
 
         input.custom = {};
         for (const d of definitions) {
+          if (d.type === 'formula' || customWrappers.get(d.key)?.hidden) continue;
           const raw = value(`custom.${d.key}`);
           if (raw === '') continue;
-          input.custom[d.key] = d.type === 'number' ? Number(raw) : raw;
+          input.custom[d.key] = d.type === 'number' ? Number(raw) : d.type === 'boolean' ? raw === 'true' : raw;
           if (d.type === 'number' && Number.isNaN(input.custom[d.key])) local[`custom.${d.key}`] = `${d.label} : nombre attendu.`;
         }
         // Valeurs de champs désactivés : conservées telles quelles.
         for (const [k, v] of Object.entries(p.custom ?? {}))
           if (!(k in input.custom) && !definitions.some((d) => d.key === k)) input.custom[k] = v;
+        if (project) input.transitionReason = value('transitionReason');
         return { input, local };
       }
 
       const refFor = (path) => refs.get(path) ?? refs.get(path.split('.')[0]);
+
+      form.addEventListener('input', syncCustom);
+      form.addEventListener('change', syncCustom);
+      syncCustom();
 
       function showErrors(errors) {
         for (const { input, err } of refs.values()) {

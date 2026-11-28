@@ -1,5 +1,7 @@
 import { h, replace } from '../../core/dom.js';
 import { toUserMessage } from '../../core/errors.js';
+import { evaluateCondition } from '../../modules/settings/conditions.js';
+import { displayValue } from '../../modules/settings/custom-field-rules.js';
 import { alert } from '../components/alert.js';
 import { button } from '../components/button.js';
 import { table } from '../components/table.js';
@@ -40,14 +42,16 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
     async function load() {
       try {
         const project = await service.get(id);
-        const [resources, definitions, related, history] = await Promise.all([
+        const [resources, definitions, valueLists, related, history, lifecycle] = await Promise.all([
           service.listResources(),
           service.listCustomFields(),
+          service.listValueLists(),
           service.related(id),
           auth.can('audit.read') ? service.history(id) : Promise.resolve(null),
+          service.lifecycleOf(id),
         ]);
         const names = new Map(resources.map((r) => [r.id, r.displayName]));
-        replace(host, build(project, { names, definitions, related, history }));
+        replace(host, build(project, { names, definitions, valueLists, related, history, lifecycle }));
       } catch (error) {
         host.replaceChildren(
           error.code === 'E_NOT_FOUND'
@@ -67,7 +71,83 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
       }
     };
 
-    function build(project, { names, definitions, related, history }) {
+    /** Cycle de vie : étape courante, transitions possibles (motif, approbation par rôle). */
+    function lifecycleBlock(project, lc) {
+      const pending = (to) => lc.approvals.find((a) => a.to === to && a.state === 'pending');
+      const granted = (to) => lc.approvals.find((a) => a.to === to && a.state === 'approved');
+      const go = (o) =>
+        confirmDialog({
+          title: `Passer à « ${o.label} »`,
+          message: `Statut actuel : ${lc.statusLabel}.`,
+          confirmLabel: 'Changer le statut',
+          reasonLabel: o.requiresReason ? 'Motif (obligatoire)' : 'Motif (facultatif)',
+          onConfirm: async (reason) => {
+            await service.changeStatus(id, o.to, { reason });
+            notifier.notify({ level: 'success', message: `Statut changé : ${o.label}.` });
+            await load();
+          },
+        });
+      const ask = (o) =>
+        confirmDialog({
+          title: `Demander l’approbation : « ${o.label} »`,
+          message: `Cette transition exige l’approbation de : ${o.approvalRoles.map((r) => (r === 'admin' ? 'Administrateur' : 'Gestionnaire')).join(', ')}.`,
+          confirmLabel: 'Demander l’approbation',
+          reasonLabel: 'Justification (facultatif)',
+          onConfirm: async (reason) => {
+            await service.requestApproval(id, o.to, { reason });
+            notifier.notify({ level: 'success', message: 'Demande d’approbation envoyée.' });
+            await load();
+          },
+        });
+      const canEdit = auth.can('projects.update', project);
+      return h(
+        'section',
+        { class: 'card', 'aria-label': 'Cycle de vie', 'data-role': 'lifecycle' },
+        h(
+          'div',
+          { class: 'card__body stack' },
+          h('h2', { class: 'card__title' }, 'Cycle de vie'),
+          h('p', {}, `Étape : ${lc.stage?.label ?? '—'} — statut : ${lc.statusLabel}.`),
+          lc.options.length
+            ? h(
+                'ul',
+                { class: 'stack', 'aria-label': 'Transitions possibles' },
+                ...lc.options.map((o) =>
+                  h(
+                    'li',
+                    { 'data-transition': o.to },
+                    h('strong', {}, o.label),
+                    ' ',
+                    !o.allowed
+                      ? h('span', { class: 'field__hint' }, '(non autorisé pour votre profil)')
+                      : o.approvalRoles && !granted(o.to)
+                        ? pending(o.to)
+                          ? h('span', { class: 'badge badge--warning' }, 'Approbation en attente')
+                          : canEdit
+                            ? button({
+                                label: 'Demander l’approbation',
+                                onClick: () => ask(o),
+                                attrs: { 'data-action': 'request-approval' },
+                              })
+                            : null
+                        : canEdit
+                          ? button({
+                              label: o.approvalRoles ? 'Passer (approuvé)' : 'Passer à ce statut',
+                              variant: 'primary',
+                              onClick: () => go(o),
+                              attrs: { 'data-action': 'change-status' },
+                            })
+                          : null,
+                  ),
+                ),
+              )
+            : h('p', { class: 'empty' }, 'Aucune transition possible depuis ce statut.'),
+        ),
+      );
+    }
+
+    function build(project, { names, definitions, valueLists, related, history, lifecycle }) {
+      const displayCtx = { valueLists, resourceNames: names, formatDate };
       const name = (rid) => names.get(rid) ?? '—';
       const money = (key) => formatMoney(project.budget?.[key]);
       const archived = project.status === 'archived';
@@ -173,10 +253,8 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
           h('dd', {}, project.sponsorId ? name(project.sponsorId) : '—'),
           ...definitions
             .filter((d) => d.active !== false || project.custom?.[d.key] !== undefined)
-            .flatMap((d) => [
-              h('dt', {}, d.label),
-              h('dd', {}, project.custom?.[d.key] === undefined || project.custom?.[d.key] === '' ? '—' : String(project.custom[d.key])),
-            ]),
+            .filter((d) => evaluateCondition(d.visibleWhen, { ...project, ...project.custom }) || project.custom?.[d.key] !== undefined)
+            .flatMap((d) => [h('dt', {}, d.label), h('dd', {}, displayValue(d, project.custom?.[d.key], displayCtx))]),
         ),
         project.description ? h('p', {}, project.description) : null,
         h(
@@ -353,6 +431,7 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
         ),
         archived ? alert({ level: 'info', message: 'Ce projet est archivé : il n’est plus modifiable.' }) : null,
         actions,
+        lifecycle && !archived ? lifecycleBlock(project, lifecycle) : null,
         tabs({
           label: 'Fiche projet',
           selected: TABS.some(([slug]) => slug === ctx.params.onglet) ? ctx.params.onglet : 'synthese',

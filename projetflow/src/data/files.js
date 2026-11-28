@@ -2,6 +2,24 @@
  * Registre des fichiers JSON de données (un par domaine fonctionnel).
  * PROVISOIRE : la liste des collections sera affinée avec le modèle de données (schémas JSON).
  */
+/** settings.json (schéma v2) : configuration, versions de configuration, approbations et notifications internes. */
+export const SETTINGS_COLLECTIONS = Object.freeze([
+  'customFields',
+  'workflows',
+  'holidays',
+  'projectTemplates',
+  'governance',
+  'orgSettings',
+  'modules',
+  'thresholds',
+  'valueLists',
+  'lifecycles',
+  'notificationRules',
+  'settingsVersions',
+  'approvals',
+  'notifications',
+]);
+
 const define = (file, collections) => Object.freeze({ file, collections: Object.freeze(collections) });
 
 export const DATA_FILES = Object.freeze({
@@ -15,12 +33,15 @@ export const DATA_FILES = Object.freeze({
   documents: define('documents.json', ['documents']),
   decisions: define('decisions.json', ['decisions', 'changeRequests', 'meetings', 'alertAcks']),
   portfolio: define('portfolio.json', ['programs', 'directions', 'strategicObjectives', 'portfolioEntries']),
-  settings: define('settings.json', ['customFields', 'workflows', 'holidays', 'projectTemplates', 'governance']),
+  settings: define('settings.json', SETTINGS_COLLECTIONS),
   audit: define('audit.json', ['entries']),
 });
 
 export const DOMAINS = Object.freeze(Object.keys(DATA_FILES));
 export const SCHEMA_VERSION = 1;
+/** Version de schéma cible par fichier (1 par défaut) ; toute évolution exige une migration dans `data/migrations`. */
+export const SCHEMA_VERSIONS = Object.freeze({ settings: 2 });
+export const schemaVersionOf = (domain) => SCHEMA_VERSIONS[domain] ?? SCHEMA_VERSION;
 
 export const fileNameOf = (domain) => {
   if (!Object.hasOwn(DATA_FILES, domain)) throw new Error(`Domaine inconnu : ${domain}`);

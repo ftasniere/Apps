@@ -4,7 +4,7 @@ import { icon } from '../icons/icons.js';
 import { can } from '../../security/permissions.js';
 
 /** Coquille applicative : en-tête, navigation, zone principale (`outlet`), notifications. */
-export function appShell({ store, router, notifier, outlet, navItems, profile }) {
+export function appShell({ store, router, notifier, outlet, navItems, profile, moduleEnabled = () => true }) {
   const links = navItems.map((item) =>
     h('a', { class: 'nav__link', href: `#${item.path}`, 'data-path': item.path }, icon(item.icon), item.label),
   );
@@ -12,7 +12,10 @@ export function appShell({ store, router, notifier, outlet, navItems, profile })
 
   // Les liens réservés sont masqués selon le profil (confort : la protection réelle est dans le routeur et les services).
   const syncNav = () =>
-    links.forEach((a, i) => (a.hidden = navItems[i].permission ? !can(store.getState().profile, navItems[i].permission) : false));
+    links.forEach((a, i) => {
+      const denied = navItems[i].permission ? !can(store.getState().profile, navItems[i].permission) : false;
+      a.hidden = denied || (navItems[i].module ? !moduleEnabled(navItems[i].module) : false);
+    });
   syncNav();
   store.subscribe(syncNav);
 
@@ -45,5 +48,5 @@ export function appShell({ store, router, notifier, outlet, navItems, profile })
     outlet,
     toastHost(notifier),
   );
-  return { element };
+  return { element, refreshNav: syncNav };
 }

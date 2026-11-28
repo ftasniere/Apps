@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { validateValues } from '../../../src/modules/settings/custom-field-rules.js';
 import assert from 'node:assert/strict';
 import { validateProject, PROJECT_REQUIRED_FIELDS } from '../../../src/modules/projects/project-validator.js';
 import { projectInput, money } from '../../helpers/project-fixtures.js';
@@ -81,22 +82,21 @@ test('cadrage : listes de textes, livrables et critères d’acceptation', () =>
   );
 });
 
-test('champs personnalisés : type, obligatoire, liste, clé inconnue', () => {
+test('champs personnalisés : contrôlés par les règles de paramétrage (le validateur de projet ne les connaît plus)', () => {
   const defs = [
-    { id: 'cfd_1', key: 'cost_center', label: 'Centre de coût', type: 'text', required: true, active: true },
-    { id: 'cfd_2', key: 'sites', label: 'Sites', type: 'number', active: true },
-    { id: 'cfd_3', key: 'go_live', label: 'Mise en service', type: 'date', active: true },
-    { id: 'cfd_4', key: 'domain', label: 'Domaine', type: 'list', options: ['RH', 'Finance'], active: true },
-    { id: 'cfd_5', key: 'old', label: 'Ancien', type: 'text', active: false },
+    { id: 'cfd_1', entity: 'project', key: 'cost_center', label: 'Centre de coût', type: 'text', required: true, active: true },
+    { id: 'cfd_2', entity: 'project', key: 'sites', label: 'Sites', type: 'number', active: true },
+    { id: 'cfd_3', entity: 'project', key: 'go_live', label: 'Mise en service', type: 'date', active: true },
+    { id: 'cfd_4', entity: 'project', key: 'domain', label: 'Domaine', type: 'list', options: ['RH', 'Finance'], active: true },
+    { id: 'cfd_5', entity: 'project', key: 'old', label: 'Ancien', type: 'text', active: false },
   ];
-  const c = { ...ctx, customFields: defs };
-  assert.match(errorOf({}, 'custom.cost_center', c), /obligatoire/);
-  const good = { custom: { cost_center: 'CC-12', sites: 3, go_live: '2026-06-01', domain: 'RH', old: 'valeur historique' } };
-  assert.equal(check(good, c).valid, true, 'une définition désactivée ne bloque pas les valeurs existantes');
-  assert.ok(errorOf({ custom: { cost_center: 'x', sites: 'trois' } }, 'custom.sites', c));
-  assert.ok(errorOf({ custom: { cost_center: 'x', go_live: '1/6/2026' } }, 'custom.go_live', c));
-  assert.ok(errorOf({ custom: { cost_center: 'x', domain: 'Achats' } }, 'custom.domain', c));
-  assert.match(errorOf({ custom: { cost_center: 'x', inconnu: 1 } }, 'custom.inconnu', c), /inconnu/);
+  const run = (custom) => validateValues('project', custom, defs, {});
+  assert.match(run({})['custom.cost_center'], /obligatoire/);
+  assert.deepEqual(run({ cost_center: 'CC-12', sites: 3, go_live: '2026-06-01', domain: 'RH', old: 'valeur historique' }), {});
+  assert.ok(run({ cost_center: 'x', sites: 'trois' })['custom.sites']);
+  assert.ok(run({ cost_center: 'x', go_live: '1/6/2026' })['custom.go_live']);
+  assert.ok(run({ cost_center: 'x', domain: 'Achats' })['custom.domain']);
+  assert.match(run({ cost_center: 'x', inconnu: 1 })['custom.inconnu'], /inconnu/);
 });
 
 test('longueurs maximales', () => {

@@ -10,7 +10,14 @@ export async function planningEnv(options = {}) {
     .as('manager')
     .service.create(projectInput(env.manager.id, { plannedStart: '2026-03-02', plannedEnd: '2026-12-31' }));
   const planning = (role) =>
-    createPlanning({ engine: env.engine, auth: fakeAuth(role), audit: env.audit, projectService: env.as(role).service, now: env.now });
+    createPlanning({
+      engine: env.engine,
+      auth: fakeAuth(role),
+      audit: env.audit,
+      projectService: env.as(role).service,
+      customFields: env.as(role).customFields,
+      now: env.now,
+    });
   const manager = planning('manager');
   return {
     ...env,

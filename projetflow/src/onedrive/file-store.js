@@ -9,6 +9,7 @@
 import { AppError } from '../core/errors.js';
 import { newId } from '../core/ids.js';
 import { DOMAINS, fileNameOf } from '../data/files.js';
+import { migrateEnvelope } from '../data/migrations/index.js';
 import { computeContentHash, createEmptyEnvelope, parseEnvelope, sealEnvelope, serializeEnvelope } from '../data/envelope.js';
 import { mergeEnvelopes } from './conflict-resolver.js';
 
@@ -34,9 +35,13 @@ export function createFileStore({ fs, cache, audit, now = Date.now, actorId = ()
 
   async function readRaw(domain) {
     const { text, lastModified } = await fs.readFile(need(), fileNameOf(domain));
-    const envelope = parseEnvelope(text);
-    const hash = await computeContentHash(envelope);
-    return { envelope, hash, lastModified, integrity: envelope.contentHash === hash };
+    const original = parseEnvelope(text);
+    const originalHash = await computeContentHash(original);
+    // Migration en mémoire (le fichier n'est réécrit en version cible qu'à la prochaine écriture) ; l'intégrité
+    // se juge sur le fichier tel qu'il est sur le disque.
+    const envelope = migrateEnvelope(domain, original);
+    const hash = envelope === original ? originalHash : await computeContentHash(envelope);
+    return { envelope, hash, lastModified, integrity: original.contentHash === originalHash };
   }
   const remember = (domain, { envelope, hash, lastModified }) =>
     cache.set(domain, { domain, envelope, hash, lastModified, cachedAt: new Date(now()).toISOString() });

@@ -100,7 +100,7 @@ export function createPlanningPage({ service, notifier, router, onDataChanged })
     // ---- Vues ----------------------------------------------------------------------------------------------------
     function ganttView() {
       const data = state.data;
-      const calendar = createCalendar({ holidays: data.holidays.map(toDay) });
+      const calendar = createCalendar({ holidays: data.holidays.map(toDay), weekdays: data.weekdays });
       const chart = createGanttChart({
         data,
         calendar,

@@ -22,10 +22,10 @@ const isText = (v) => typeof v === 'string';
 
 /**
  * @param {object} project
- * @param {{ resourceIds?: Set<string>, customFields?: object[], otherCodes?: string[] }} [context]
+ * @param {{ resourceIds?: Set<string>, otherCodes?: string[] }} [context]
  * @returns {{ valid: boolean, errors: Record<string, string> }}
  */
-export function validateProject(project, { resourceIds = new Set(), customFields = [], otherCodes = [] } = {}) {
+export function validateProject(project, { resourceIds = new Set(), otherCodes = [] } = {}) {
   const errors = {};
   const fail = (path, message) => {
     errors[path] ??= message;
@@ -125,24 +125,6 @@ export function validateProject(project, { resourceIds = new Set(), customFields
     else
       p.acceptanceCriteria.forEach((c, i) => blank(c?.text) && fail(`acceptanceCriteria.${i}.text`, 'Le critère ne peut pas être vide.'));
   }
-
-  // Champs personnalisés définis par l'Administrateur
-  const values = p.custom ?? {};
-  const known = new Map(customFields.map((d) => [d.key, d]));
-  for (const def of customFields.filter((d) => d.active !== false)) {
-    const value = values[def.key];
-    const path = `custom.${def.key}`;
-    if (blank(value)) {
-      if (def.required) fail(path, `${def.label} : ce champ est obligatoire.`);
-      continue;
-    }
-    if (def.type === 'text' && (!isText(value) || value.length > MAX.text))
-      fail(path, `${def.label} : texte de ${MAX.text} caractères maximum.`);
-    if (def.type === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) fail(path, `${def.label} : nombre attendu.`);
-    if (def.type === 'date' && !isIsoDate(value)) fail(path, `${def.label} : date invalide, format attendu AAAA-MM-JJ.`);
-    if (def.type === 'list' && !(def.options ?? []).includes(value)) fail(path, `${def.label} : valeur non autorisée.`);
-  }
-  for (const key of Object.keys(values)) if (!known.has(key)) fail(`custom.${key}`, `Champ personnalisé inconnu : ${key}.`);
 
   return { valid: Object.keys(errors).length === 0, errors };
 }

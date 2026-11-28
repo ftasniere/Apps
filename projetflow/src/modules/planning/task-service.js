@@ -15,6 +15,7 @@ import { buildBoard, moveToStatus } from './kanban-service.js';
 import { validateMilestone, validateTask } from './task-validator.js';
 
 const TASK_FIELDS = [
+  'custom',
   'name',
   'kind',
   'parentId',
@@ -83,13 +84,26 @@ const strip = (entity) => {
   return entity;
 };
 
-export function createPlanningService({ repo, getProject, listResources, settings, auth, audit, now = Date.now }) {
+export function createPlanningService({
+  repo,
+  getProject,
+  listResources,
+  settings,
+  customFields,
+  getWeekdays,
+  auth,
+  audit,
+  now = Date.now,
+}) {
   const today = () => new Date(now()).toISOString().slice(0, 10);
   const actorId = () => auth.state().user?.id ?? null;
   const log = (action, objectType, objectId, extra = {}) => audit.record({ action, actorId: actorId(), objectType, objectId, ...extra });
 
   async function calendar() {
-    return createCalendar({ holidays: (await settings.listHolidays()).map((h) => toDay(h.date)) });
+    return createCalendar({
+      holidays: (await settings.listHolidays()).map((h) => toDay(h.date)),
+      ...(getWeekdays ? { weekdays: await getWeekdays() } : {}),
+    });
   }
   async function context() {
     const [resources, workflow] = await Promise.all([listResources(), settings.getWorkflow()]);
@@ -240,6 +254,7 @@ export function createPlanningService({ repo, getProject, listResources, setting
         workflow: ctx.workflow,
         resources: ctx.resources,
         holidays: (await settings.listHolidays()).map((h) => h.date),
+        weekdays: getWeekdays ? await getWeekdays() : undefined,
         analysis,
         issues,
         today: today(),
@@ -256,6 +271,10 @@ export function createPlanningService({ repo, getProject, listResources, setting
         ? { kind: 'phase' }
         : { kind: 'task', mode: 'auto', priority: 'medium', progress: 0, status: defaultStatus(ctx.workflow), dependencies: [] };
       const candidate = strip({ ...base, ...pick(input, isPhase ? ['name', 'kind'] : TASK_FIELDS), projectId });
+      if (customFields && !isPhase) {
+        candidate.custom = await customFields.prepare('task', candidate.custom, { entityValues: candidate });
+        if (!Object.keys(candidate.custom).length) delete candidate.custom;
+      }
       const { valid, errors } = validateTask(candidate, { ...ctx, phaseIds: new Set(phases.map((p) => p.id)) });
       if (!valid) throw validationError(errors, 'La tâche');
       if (candidate.mode === 'manual' && !candidate.end)
@@ -288,6 +307,10 @@ export function createPlanningService({ repo, getProject, listResources, setting
       const changes = pick(patch, existing.kind === 'phase' ? ['name'] : TASK_FIELDS.filter((f) => f !== 'kind'));
       const candidate = strip({ ...existing, ...changes });
       for (const [key, value] of Object.entries(changes)) if (value === undefined) delete candidate[key];
+      if (customFields && changes.custom !== undefined) {
+        changes.custom = await customFields.prepare('task', changes.custom, { entityValues: candidate, previous: existing.custom });
+        candidate.custom = changes.custom;
+      }
       if (
         existing.kind !== 'phase' &&
         candidate.mode === 'manual' &&
@@ -524,7 +547,7 @@ export function createPlanningService({ repo, getProject, listResources, setting
           baseline,
           tasks: data.tasks,
           milestones: data.milestones,
-          calendar: createCalendar({ holidays: data.holidays.map(toDay) }),
+          calendar: createCalendar({ holidays: data.holidays.map(toDay), weekdays: data.weekdays }),
         }),
       };
     },

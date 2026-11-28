@@ -347,3 +347,63 @@ test('Gouvernance (vrai navigateur) : risque critique, alerte acquittée, décis
   await expect(page.getByRole('button', { name: 'Nouvelle version' })).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('Paramétrage (vrai navigateur) : aperçu puis application, champ personnalisé dans le formulaire, module désactivé', async ({
+  context,
+}) => {
+  await context.addInitScript(() => {
+    window.showDirectoryPicker = async () => navigator.storage.getDirectory();
+  });
+  const problems = [];
+  const page = await context.newPage();
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(m.text()));
+  page.on('pageerror', (e) => problems.push(e.message));
+  const secret = `${crypto.randomUUID()}-Aa1`;
+
+  await page.goto(httpUrl);
+  await page.getByRole('button', { name: 'Profil' }).click();
+  await page.getByRole('menuitemradio', { name: 'Administrateur' }).click();
+  const setup = page.getByRole('dialog', { name: /Première configuration/ });
+  await setup.getByLabel('Identifiant').fill('admin.e2e');
+  await setup.getByLabel('Nom affiché').fill('Administrateur (e2e)');
+  await setup.getByLabel(/^Mot de passe/).fill(secret);
+  await setup.getByLabel('Confirmer le mot de passe').fill(secret);
+  await setup.getByRole('button', { name: 'Créer le compte' }).click();
+  await page.getByRole('link', { name: 'Emplacement des données' }).click();
+  await page.getByRole('button', { name: /Choisir le dossier OneDrive/ }).click();
+  await expect(page.locator('[data-role="sync-status"]')).toContainText('À jour');
+
+  // Paramètres généraux : l'aperçu précède toute écriture
+  await page.getByRole('link', { name: 'Paramétrage', exact: true }).click();
+  const general = page.getByRole('form', { name: 'Paramètres généraux' });
+  await general.getByLabel('Nom de l’organisation').fill('Acme Conseil');
+  await general.getByRole('button', { name: 'Prévisualiser' }).click();
+  await expect(page.getByRole('region', { name: 'Aperçu des modifications' })).toContainText('name');
+  await expect(page.locator('.brand')).not.toContainText('Acme Conseil');
+  await page.getByRole('button', { name: 'Confirmer et appliquer' }).click();
+  await expect(page.locator('.brand')).toContainText('Acme Conseil');
+
+  // Module Gouvernance désactivé : le lien disparaît du menu
+  await page.getByRole('tab', { name: 'Modules' }).click();
+  await page.getByRole('button', { name: /Désactiver le module Gouvernance/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirmer et appliquer' }).click();
+  await expect(page.getByRole('link', { name: 'Alertes', exact: true })).toBeHidden();
+
+  // Champ personnalisé conditionnel : visible dans le formulaire de projet
+  await page.getByRole('link', { name: 'Champs personnalisés' }).click();
+  await page.getByRole('button', { name: 'Nouveau champ' }).click();
+  const builder = page.getByRole('dialog', { name: 'Nouveau champ personnalisé' });
+  await builder.getByLabel('Libellé').fill('Justification');
+  await builder.getByLabel('Clé technique').fill('justif');
+  await builder.getByLabel('Visible seulement si : champ').selectOption('priority');
+  await builder.getByLabel('Visible seulement si : valeur').fill('critical');
+  await builder.getByLabel('Visible seulement si : opérateur').selectOption('eq');
+  await builder.getByRole('button', { name: 'Créer le champ' }).click();
+  await expect(page.getByRole('row', { name: /Justification/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await page.getByRole('link', { name: 'Nouveau projet' }).click();
+  await expect(page.getByLabel('Justification')).toBeHidden();
+  await page.getByLabel(/^Priorité/).selectOption('critical');
+  await expect(page.getByLabel('Justification')).toBeVisible();
+  expect(problems).toEqual([]);
+});

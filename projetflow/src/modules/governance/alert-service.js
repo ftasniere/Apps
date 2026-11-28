@@ -2,6 +2,7 @@
 import { AppError } from '../../core/errors.js';
 import { newId } from '../../core/ids.js';
 import { isAlerting } from './risk-matrix.js';
+import { resolveThresholds } from '../settings/config.js';
 
 const DAY = 86_400_000;
 const daysBetween = (fromIso, toIso) =>
@@ -19,10 +20,13 @@ export const ALERT_TYPES = Object.freeze({
   'change.stalled': 'Demande de changement en attente',
   'project.budget': 'Dépassement budgétaire',
   'project.late': 'Projet en retard',
+  'project.dueSoon': 'Échéance de projet proche',
+  'project.progress': 'Avancement en retard sur le prévu',
   'tasks.late': 'Tâches en retard',
 });
 
-export function computeAlerts({ today, matrix, projects = [], risks = [], decisions = [], changeRequests = [], tasks = [] }) {
+export function computeAlerts({ today, matrix, thresholds, projects = [], risks = [], decisions = [], changeRequests = [], tasks = [] }) {
+  const limits = resolveThresholds(thresholds);
   const active = new Set(projects.filter((p) => !p.deletedAt && !INACTIVE_PROJECT.has(p.status)).map((p) => p.id));
   const out = [];
   const add = (type, severity, projectId, objectId, message, fingerprint, extra = {}) =>
@@ -95,17 +99,49 @@ export function computeAlerts({ today, matrix, projects = [], risks = [], decisi
     if (!active.has(p.id)) continue;
     const planned = p.budget?.planned?.amountMinor;
     const spent = p.budget?.spent?.amountMinor;
-    if (Number.isInteger(planned) && Number.isInteger(spent) && spent > planned)
-      add(
-        'project.budget',
-        'critical',
-        p.id,
-        p.id,
-        `Budget consommé supérieur au budget prévu (écart ${spent - planned} centimes).`,
-        spent,
-      );
-    if (p.plannedEnd && p.plannedEnd < today && (p.progress ?? 0) < 100)
-      add('project.late', 'warning', p.id, p.id, `La fin prévue du projet (${p.plannedEnd}) est dépassée.`, p.plannedEnd);
+    if (Number.isInteger(planned) && Number.isInteger(spent) && planned > 0) {
+      const percent = (spent / planned) * 100;
+      if (spent * 100 > limits.budget.criticalPercent * planned)
+        add(
+          'project.budget',
+          'critical',
+          p.id,
+          p.id,
+          `Budget consommé : ${Math.round(percent)} % du prévu (seuil critique ${limits.budget.criticalPercent} %).`,
+          `${limits.budget.criticalPercent}:${spent}`,
+        );
+      else if (spent * 100 >= limits.budget.warningPercent * planned)
+        add(
+          'project.budget',
+          'warning',
+          p.id,
+          p.id,
+          `Budget consommé : ${Math.round(percent)} % du prévu (seuil d’avertissement ${limits.budget.warningPercent} %).`,
+          `${limits.budget.warningPercent}:${spent}`,
+        );
+    } else if (Number.isInteger(planned) && Number.isInteger(spent) && spent > planned)
+      add('project.budget', 'critical', p.id, p.id, 'Budget consommé supérieur au budget prévu.', spent);
+    if (p.plannedEnd && (p.progress ?? 0) < 100) {
+      const overdue = daysBetween(p.plannedEnd, today);
+      if (overdue > limits.schedule.lateDays)
+        add('project.late', 'warning', p.id, p.id, `La fin prévue du projet (${p.plannedEnd}) est dépassée.`, p.plannedEnd);
+      else if (overdue <= 0 && limits.schedule.warningDays > 0 && -overdue <= limits.schedule.warningDays)
+        add('project.dueSoon', 'info', p.id, p.id, `Fin prévue du projet le ${p.plannedEnd}.`, p.plannedEnd);
+    }
+    if (p.plannedStart && p.plannedEnd && p.plannedEnd > p.plannedStart) {
+      const total = daysBetween(p.plannedStart, p.plannedEnd);
+      const elapsed = Math.min(total, Math.max(0, daysBetween(p.plannedStart, today)));
+      const expected = Math.round((elapsed / total) * 100);
+      if (expected - (p.progress ?? 0) >= limits.progress.gapPoints)
+        add(
+          'project.progress',
+          'warning',
+          p.id,
+          p.id,
+          `Avancement ${p.progress ?? 0} % pour ${expected} % attendus à ce jour.`,
+          `${expected - (p.progress ?? 0)}`,
+        );
+    }
   }
   const lateByProject = new Map();
   for (const t of tasks) {
@@ -142,15 +178,16 @@ export function validateAcknowledgement({ reason }) {
  * Centre d'alertes : calcul à la volée sur les données visibles + acquittements partagés (decisions.json › alertAcks).
  * Acquitter exige un motif, le droit `alerts.acknowledge` et reste valable tant que l'empreinte de l'alerte ne change pas.
  */
-export function createAlertService({ listProjects, readGovernance, ackRepo, settings, auth, audit, now = Date.now }) {
+export function createAlertService({ listProjects, readGovernance, ackRepo, settings, getThresholds, auth, audit, now = Date.now }) {
   const actorId = () => auth.state().user?.id ?? null;
   async function current() {
-    const [projects, matrix, data] = await Promise.all([listProjects(), settings.get(), readGovernance()]);
+    const [projects, matrix, data, thresholds] = await Promise.all([listProjects(), settings.get(), readGovernance(), getThresholds?.()]);
     const visible = new Set(projects.map((p) => p.id));
     const keep = (items) => items.filter((i) => !i.deletedAt && visible.has(i.projectId));
     const alerts = computeAlerts({
       today: new Date(now()).toISOString().slice(0, 10),
       matrix,
+      thresholds,
       projects,
       risks: keep(data.risks),
       decisions: keep(data.decisions),

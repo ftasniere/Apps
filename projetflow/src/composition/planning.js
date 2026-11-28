@@ -4,7 +4,7 @@ import { createHolidayRepository, createWorkflowRepository } from '../data/repos
 import { createPlanningService } from '../modules/planning/task-service.js';
 import { createPlanningSettingsService } from '../modules/planning/planning-settings-service.js';
 
-export function createPlanning({ engine, auth, audit, projectService, now = Date.now }) {
+export function createPlanning({ engine, auth, audit, projectService, customFields, getWeekdays, now = Date.now }) {
   const assertCan = (permission, resource) => auth.assertCan(permission, resource);
   const actorId = () => auth.state().user?.id ?? null;
   const shared = { engine, assertCan, actorId, now };
@@ -25,6 +25,8 @@ export function createPlanning({ engine, auth, audit, projectService, now = Date
     getProject: projectService.get,
     listResources: projectService.listResources,
     settings,
+    customFields,
+    getWeekdays,
     auth,
     audit,
     now,

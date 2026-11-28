@@ -4,7 +4,7 @@
  * les modifications de contenu, sans dépendre de l'ordre des clés ni de l'horodatage. Ce n'est pas une signature.
  */
 import { AppError } from '../core/errors.js';
-import { DATA_FILES, SCHEMA_VERSION } from './files.js';
+import { DATA_FILES, schemaVersionOf } from './files.js';
 
 export const META_KEYS = Object.freeze(['revision', 'updatedAt', 'updatedBy', 'contentHash']);
 
@@ -35,7 +35,7 @@ export async function computeContentHash(envelope) {
 export function createEmptyEnvelope(domain, { now = Date.now() } = {}) {
   if (!Object.hasOwn(DATA_FILES, domain)) throw new Error(`Domaine inconnu : ${domain}`);
   return {
-    schemaVersion: SCHEMA_VERSION,
+    schemaVersion: schemaVersionOf(domain),
     revision: 0,
     updatedAt: new Date(now).toISOString(),
     updatedBy: null,

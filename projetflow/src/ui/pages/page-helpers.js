@@ -6,8 +6,37 @@ import { modal } from '../components/modal.js';
 
 export const loadingBlock = (text = 'Chargement…') => h('p', { role: 'status', class: 'loading' }, text);
 
-export const formatDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR') : '—');
-export const formatDateTime = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR') : '—');
+/** Format d'affichage défini par le paramétrage (organisation) : appliqué à toutes les pages. */
+const display = { dateFormat: 'DD/MM/YYYY', timezone: undefined };
+export function setDisplayFormat({ dateFormat = 'DD/MM/YYYY', timezone } = {}) {
+  display.dateFormat = dateFormat;
+  display.timezone = timezone;
+}
+const pad = (n) => String(n).padStart(2, '0');
+const layout = (y, m, d) => display.dateFormat.replace('YYYY', y).replace('MM', pad(m)).replace('DD', pad(d));
+
+export const formatDate = (iso) => {
+  const m = new RegExp('^(\\d{4})-(\\d{2})-(\\d{2})').exec(iso ?? '');
+  return m ? layout(m[1], Number(m[2]), Number(m[3])) : '—';
+};
+export const formatDateTime = (iso) => {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: display.timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(date)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${layout(parts.year, Number(parts.month), Number(parts.day))} ${parts.hour}:${parts.minute}`;
+};
 export const todayOf = (now) => new Date(now()).toISOString().slice(0, 10);
 
 /** Erreur de chargement : message clair ; si le dossier OneDrive n'est pas connecté, renvoie vers l'état de la connexion. */

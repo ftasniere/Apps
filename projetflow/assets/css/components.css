@@ -977,3 +977,35 @@ textarea.input {
 .meta dd {
   margin: 0;
 }
+
+/* Paramétrage */
+.brand__logo {
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+.preview {
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  background: var(--color-surface);
+}
+.form-warning {
+  color: var(--color-warning);
+  margin: 0;
+}
+.wb-field {
+  display: inline-block;
+}
+.workflow-transition {
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

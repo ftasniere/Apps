@@ -116,3 +116,53 @@ test('acquittement : motif obligatoire', () => {
   assert.ok(validateAcknowledgement({ reason: '  ' }).reason);
   assert.deepEqual(validateAcknowledgement({ reason: 'Suivi en comité' }), {});
 });
+
+test('seuils paramétrables : budget (avertissement puis critique)', () => {
+  const money = (n) => ({ amountMinor: n, currency: 'EUR' });
+  const project = (spent) => [
+    { id: PRJ, status: 'in_progress', plannedEnd: '2026-12-31', budget: { planned: money(1000), spent: money(spent) } },
+  ];
+  const thresholds = {
+    budget: { warningPercent: 80, criticalPercent: 110 },
+    schedule: { lateDays: 0, warningDays: 7 },
+    progress: { gapPoints: 15 },
+  };
+  const sev = (spent) => run({ thresholds, projects: project(spent) }).map((a) => [a.type, a.severity]);
+  assert.deepEqual(sev(700), []);
+  assert.deepEqual(sev(850), [['project.budget', 'warning']]);
+  assert.deepEqual(sev(1100), [['project.budget', 'warning']], 'jusqu’au seuil critique inclus');
+  assert.deepEqual(sev(1200), [['project.budget', 'critical']]);
+});
+
+test('seuils paramétrables : retard tolérée en jours, échéance proche', () => {
+  const thresholds = (lateDays, warningDays = 7) => ({
+    budget: { warningPercent: 90, criticalPercent: 100 },
+    schedule: { lateDays, warningDays },
+    progress: { gapPoints: 15 },
+  });
+  const projects = (plannedEnd) => [{ id: PRJ, status: 'in_progress', plannedEnd, progress: 50 }];
+  assert.deepEqual(types(run({ thresholds: thresholds(0), projects: projects('2026-03-08') })), ['project.late']);
+  assert.deepEqual(types(run({ thresholds: thresholds(3), projects: projects('2026-03-08') })), [], 'tolérance de 3 jours');
+  assert.deepEqual(types(run({ thresholds: thresholds(3), projects: projects('2026-03-05') })), ['project.late']);
+  assert.deepEqual(types(run({ thresholds: thresholds(0, 7), projects: projects('2026-03-14') })), ['project.dueSoon']);
+  assert.deepEqual(types(run({ thresholds: thresholds(0, 2), projects: projects('2026-03-14') })), []);
+});
+
+test('seuils paramétrables : écart entre avancement réel et avancement attendu', () => {
+  const thresholds = {
+    budget: { warningPercent: 90, criticalPercent: 100 },
+    schedule: { lateDays: 0, warningDays: 0 },
+    progress: { gapPoints: 20 },
+  };
+  const at = (progress) => [{ id: PRJ, status: 'in_progress', plannedStart: '2026-03-02', plannedEnd: '2026-03-20', progress }];
+  // 2026-03-09 : 7 jours sur 18 écoulés ≈ 39 % attendus
+  assert.deepEqual(types(run({ thresholds, projects: at(30) })), []);
+  const [gap] = run({ thresholds, projects: at(10) });
+  assert.deepEqual([gap.type, gap.severity], ['project.progress', 'warning']);
+  assert.deepEqual(types(run({ thresholds: { ...thresholds, progress: { gapPoints: 40 } }, projects: at(10) })), []);
+  assert.deepEqual(
+    types(run({ thresholds, projects: [{ id: PRJ, status: 'in_progress', progress: 0 }] })),
+    [],
+    'sans dates : pas d’avancement attendu',
+  );
+});
