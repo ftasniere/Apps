@@ -25,8 +25,11 @@ Matrice définie en code (`src/security/permissions.js`), figée, refus par déf
 | `settings.global.update` Paramétrage      |      ✘      |      ✘       |       ✔        |
 | `audit.read` Consulter l'audit            |      ✘      |      ✔       |       ✔        |
 | `account.change-own-password`             |      ✘      |      ✔       |       ✔        |
+| `projects.archive` Archiver un projet     |      ✘      |      ✔       |       ✔        |
+| `projects.delete` Suppression logique     |      ✘      |      ✘       |       ✔        |
+| `projects.export` Exporter les projets    |      ✔      |      ✔       |       ✔        |
 
-« Projet autorisé » (visibilité par projet) : `can(role, permission, resource)` expose le point d'extension, à implémenter avec le modèle de données.
+« Projet autorisé » : un projet de visibilité `managers` est masqué au profil Utilisateur (`can(role, permission, projet)`), voir `docs/projects.md`.
 
 ## Comptes et mots de passe
 

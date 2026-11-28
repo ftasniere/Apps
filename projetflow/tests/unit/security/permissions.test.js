@@ -15,6 +15,9 @@ const MATRIX = [
   ['settings.global.update', false, false, true],
   ['audit.read', false, true, true],
   ['account.change-own-password', false, true, true],
+  ['projects.archive', false, true, true],
+  ['projects.delete', false, false, true],
+  ['projects.export', true, true, true],
 ];
 
 test('la matrice correspond exactement à la spécification', () => {
@@ -49,5 +52,18 @@ test('assertCan lève E_FORBIDDEN pour une action non autorisée', () => {
   assert.throws(
     () => assertCan('manager', 'users.manage'),
     (e) => e instanceof AppError && e.code === 'E_FORBIDDEN' && /non autorisée/.test(e.userMessage),
+  );
+});
+
+test('visibilité par projet : « managers » est masqué au profil Utilisateur', () => {
+  assert.equal(can('user', 'projects.read', { visibility: 'managers' }), false);
+  assert.equal(can('user', 'projects.read', { visibility: 'all' }), true);
+  assert.equal(can('user', 'projects.export', { visibility: 'managers' }), false);
+  assert.equal(can('manager', 'projects.read', { visibility: 'managers' }), true);
+  assert.equal(can('admin', 'projects.read', { visibility: 'managers' }), true);
+  assert.equal(can('user', 'audit.read', { visibility: 'managers' }), false, 'la visibilité ne donne aucun droit');
+  assert.throws(
+    () => assertCan('user', 'projects.read', { visibility: 'managers' }),
+    (e) => e.code === 'E_FORBIDDEN',
   );
 });

@@ -1,0 +1,409 @@
+import { h } from '../../core/dom.js';
+import { toUserMessage } from '../../core/errors.js';
+import { alert } from '../components/alert.js';
+import { button } from '../components/button.js';
+import { table } from '../components/table.js';
+import { tabs } from '../components/tabs.js';
+import { kpiCard, kpiGrid } from '../components/kpi-card.js';
+import { healthBadge, priorityBadge, statusBadge } from '../components/project-badges.js';
+import { formatMoney, isClosed, labelOf, PHASES, STATUSES, VISIBILITIES } from '../../modules/projects/project-model.js';
+import { isLate } from '../../modules/projects/project-filters.js';
+import { confirmDialog, dataError, formatDate, formatDateTime, loadingBlock, todayOf } from './page-helpers.js';
+
+/** Onglets de la fiche : l'identifiant sert aussi de segment d'URL (/projets/:id/:onglet). */
+export const TABS = Object.freeze([
+  ['synthese', 'Synthèse'],
+  ['cadrage', 'Cadrage'],
+  ['planning', 'Planning'],
+  ['taches', 'Tâches'],
+  ['budget', 'Budget'],
+  ['risques', 'Risques'],
+  ['equipe', 'Équipe'],
+  ['documents', 'Documents'],
+  ['decisions', 'Décisions'],
+  ['historique', 'Historique'],
+]);
+
+const list = (items, empty = 'Non renseigné.') =>
+  items?.length ? h('ul', {}, ...items.map((i) => h('li', {}, i))) : h('p', { class: 'empty' }, empty);
+const section = (title, ...content) => h('section', { class: 'stack' }, h('h3', {}, title), ...content);
+const pending = (module) =>
+  h('p', { class: 'empty' }, `Aucun élément. Le module « ${module} » sera disponible dans une prochaine version.`);
+
+/** Fiche projet à onglets. */
+export function createProjectDetailPage({ service, auth, notifier, router, onDataChanged, now = Date.now }) {
+  return function render(ctx) {
+    const { id } = ctx.params;
+    const today = todayOf(now);
+    const host = h('div', { class: 'stack' }, loadingBlock());
+
+    async function load() {
+      try {
+        const project = await service.get(id);
+        const [resources, definitions, related, history] = await Promise.all([
+          service.listResources(),
+          service.listCustomFields(),
+          service.related(id),
+          auth.can('audit.read') ? service.history(id) : Promise.resolve(null),
+        ]);
+        const names = new Map(resources.map((r) => [r.id, r.displayName]));
+        host.replaceChildren(...build(project, { names, definitions, related, history }));
+      } catch (error) {
+        host.replaceChildren(
+          error.code === 'E_NOT_FOUND'
+            ? alert({ level: 'error', message: 'Ce projet est introuvable ou vous n’y avez pas accès.' })
+            : dataError(error, { onOpenLocation: () => router.navigate('/parametres/emplacement') }),
+          h('a', { href: '#/projets' }, '← Retour à la liste'),
+        );
+      }
+    }
+
+    const run = (task, success) => async () => {
+      try {
+        await task();
+        if (success) notifier.notify({ level: 'success', message: success });
+      } catch (error) {
+        notifier.notify({ level: 'error', message: toUserMessage(error) });
+      }
+    };
+
+    function build(project, { names, definitions, related, history }) {
+      const name = (rid) => names.get(rid) ?? '—';
+      const money = (key) => formatMoney(project.budget?.[key]);
+      const archived = project.status === 'archived';
+      const late = isLate(project, today);
+      const planned = project.budget?.planned?.amountMinor;
+      const committed = project.budget?.committed?.amountMinor;
+      const spent = project.budget?.spent?.amountMinor;
+      const currency = project.budget?.planned?.currency;
+      const variance = planned !== undefined && committed !== undefined ? { amountMinor: planned - committed, currency } : undefined;
+
+      const actions = h(
+        'div',
+        { class: 'toolbar' },
+        auth.can('projects.update', project) && !archived
+          ? h('a', { class: 'btn btn--primary', href: `#/projets/${id}/modifier`, 'data-action': 'edit' }, 'Modifier')
+          : null,
+        auth.can('projects.create')
+          ? button({
+              label: 'Dupliquer',
+              onClick: run(async () => {
+                const { project: copy } = await service.duplicate(id);
+                router.navigate(`/projets/${copy.id}`);
+              }, 'Projet dupliqué : complétez la copie.'),
+              attrs: { 'data-action': 'duplicate' },
+            })
+          : null,
+        auth.can('projects.archive', project) && isClosed(project.status) && !archived
+          ? button({
+              label: 'Archiver',
+              onClick: () =>
+                confirmDialog({
+                  title: 'Archiver le projet',
+                  message: `« ${project.name} » deviendra non modifiable et disparaîtra de la liste par défaut.`,
+                  confirmLabel: 'Archiver',
+                  onConfirm: async () => {
+                    await service.archive(id);
+                    notifier.notify({ level: 'success', message: 'Projet archivé.' });
+                    await load();
+                  },
+                }),
+              attrs: { 'data-action': 'archive' },
+            })
+          : null,
+        auth.can('projects.delete', project)
+          ? button({
+              label: 'Supprimer',
+              variant: 'danger',
+              onClick: () =>
+                confirmDialog({
+                  title: 'Supprimer le projet',
+                  message: `Suppression logique de « ${project.name} » : il disparaît des listes, l’historique est conservé.`,
+                  confirmLabel: 'Supprimer',
+                  danger: true,
+                  reasonLabel: 'Motif (facultatif)',
+                  onConfirm: async (reason) => {
+                    await service.remove(id, { reason });
+                    notifier.notify({ level: 'success', message: 'Projet supprimé.' });
+                    router.navigate('/projets');
+                  },
+                }),
+              attrs: { 'data-action': 'delete' },
+            })
+          : null,
+      );
+
+      const synthese = h(
+        'div',
+        { class: 'stack' },
+        kpiGrid(
+          [
+            kpiCard({ id: 'status', label: 'Statut', value: labelOf(STATUSES, project.status) }),
+            kpiCard({ id: 'progress', label: 'Avancement', value: `${project.progress ?? 0} %` }),
+            kpiCard({
+              id: 'due',
+              label: 'Échéance prévue',
+              value: formatDate(project.plannedEnd),
+              tone: late ? 'danger' : 'neutral',
+              hint: late ? 'En retard' : undefined,
+            }),
+            kpiCard({ id: 'planned', label: 'Budget prévu', value: money('planned') }),
+            kpiCard({ id: 'committed', label: 'Budget engagé', value: money('committed') }),
+            kpiCard({ id: 'spent', label: 'Budget consommé', value: money('spent') }),
+            kpiCard({
+              id: 'variance',
+              label: 'Écart budget',
+              value: formatMoney(variance),
+              tone: variance?.amountMinor < 0 ? 'danger' : 'neutral',
+            }),
+          ],
+          'Indicateurs du projet',
+        ),
+        h('progress', { max: 100, value: project.progress ?? 0, 'aria-label': 'Avancement du projet' }, `${project.progress ?? 0} %`),
+        h(
+          'dl',
+          { class: 'facts' },
+          h('dt', {}, 'Phase'),
+          h('dd', {}, project.phase ? labelOf(PHASES, project.phase) : '—'),
+          h('dt', {}, 'Visibilité'),
+          h('dd', {}, labelOf(VISIBILITIES, project.visibility ?? 'all')),
+          h('dt', {}, 'Chef de projet'),
+          h('dd', {}, name(project.managerId)),
+          h('dt', {}, 'Sponsor'),
+          h('dd', {}, project.sponsorId ? name(project.sponsorId) : '—'),
+          ...definitions
+            .filter((d) => d.active !== false || project.custom?.[d.key] !== undefined)
+            .flatMap((d) => [
+              h('dt', {}, d.label),
+              h('dd', {}, project.custom?.[d.key] === undefined || project.custom?.[d.key] === '' ? '—' : String(project.custom[d.key])),
+            ]),
+        ),
+        project.description ? h('p', {}, project.description) : null,
+        h(
+          'p',
+          { class: 'field__hint' },
+          `Éléments liés : ${related.tasks.length} tâche(s), ${related.risks.length} risque(s), ${related.decisions.length} décision(s), ${related.documents.length} document(s).`,
+        ),
+      );
+
+      const cadrage = h(
+        'div',
+        { class: 'stack' },
+        section('Objectifs', list(project.objectives)),
+        section('Bénéfices attendus', list(project.benefits)),
+        section('Périmètre', project.scope ? h('p', {}, project.scope) : h('p', { class: 'empty' }, 'Non renseigné.')),
+        section('Exclusions', list(project.exclusions)),
+        section(
+          'Livrables',
+          project.deliverables?.length
+            ? table({
+                caption: 'Livrables',
+                columns: [
+                  { key: 'name', label: 'Livrable' },
+                  { key: 'dueDate', label: 'Échéance', render: (d) => formatDate(d.dueDate) },
+                ],
+                rows: project.deliverables,
+              })
+            : h('p', { class: 'empty' }, 'Non renseigné.'),
+        ),
+        section('Critères d’acceptation', list(project.acceptanceCriteria?.map((c) => c.text))),
+      );
+
+      const planning = h(
+        'div',
+        { class: 'stack' },
+        table({
+          caption: 'Dates du projet',
+          columns: [
+            { key: 'kind', label: '' },
+            { key: 'start', label: 'Début' },
+            { key: 'end', label: 'Fin' },
+          ],
+          rows: [
+            { kind: 'Prévu', start: formatDate(project.plannedStart), end: formatDate(project.plannedEnd) },
+            { kind: 'Réel', start: formatDate(project.actualStart), end: formatDate(project.actualEnd) },
+          ],
+        }),
+        section(
+          'Jalons',
+          related.milestones.length
+            ? table({
+                caption: 'Jalons',
+                columns: [
+                  { key: 'name', label: 'Jalon' },
+                  { key: 'date', label: 'Date', render: (m) => formatDate(m.date) },
+                ],
+                rows: related.milestones,
+              })
+            : pending('Planning'),
+        ),
+      );
+
+      const budget = h(
+        'div',
+        { class: 'stack' },
+        table({
+          caption: 'Budget du projet',
+          columns: [
+            { key: 'label', label: 'Poste' },
+            { key: 'amount', label: 'Montant' },
+          ],
+          rows: [
+            { label: 'Prévu', amount: money('planned') },
+            { label: 'Engagé', amount: money('committed') },
+            { label: 'Consommé', amount: money('spent') },
+            { label: 'Écart (prévu − engagé)', amount: formatMoney(variance) },
+            {
+              label: 'Reste à consommer (engagé − consommé)',
+              amount: committed !== undefined && spent !== undefined ? formatMoney({ amountMinor: committed - spent, currency }) : '—',
+            },
+          ],
+        }),
+      );
+
+      const related_ = (rows, columns, module) => (rows.length ? table({ caption: module, columns, rows }) : pending(module));
+      const equipe = h(
+        'div',
+        { class: 'stack' },
+        h(
+          'dl',
+          { class: 'facts' },
+          h('dt', {}, 'Chef de projet'),
+          h('dd', {}, name(project.managerId)),
+          h('dt', {}, 'Sponsor'),
+          h('dd', {}, project.sponsorId ? name(project.sponsorId) : '—'),
+        ),
+        section(
+          'Membres',
+          project.team?.length
+            ? table({
+                caption: 'Équipe projet',
+                columns: [
+                  { key: 'resourceId', label: 'Nom', render: (m) => name(m.resourceId) },
+                  { key: 'role', label: 'Rôle', render: (m) => m.role || '—' },
+                ],
+                rows: project.team,
+              })
+            : h('p', { class: 'empty' }, 'Aucun membre.'),
+        ),
+      );
+
+      const historique = history
+        ? history.length
+          ? table({
+              caption: 'Historique des modifications',
+              columns: [
+                { key: 'at', label: 'Date', render: (e) => formatDateTime(e.at) },
+                { key: 'action', label: 'Action', render: (e) => ACTION_LABELS[e.action] ?? e.action },
+                { key: 'actorId', label: 'Auteur', render: (e) => e.actorId ?? '—' },
+                { key: 'changes', label: 'Détail', render: (e) => (e.newValue ? Object.keys(e.newValue).join(', ') : (e.reason ?? '')) },
+              ],
+              rows: history,
+            })
+          : h('p', { class: 'empty' }, 'Aucune modification journalisée.')
+        : alert({ level: 'info', message: 'L’historique est réservé aux gestionnaires et aux administrateurs.' });
+
+      return [
+        h('p', {}, h('a', { href: '#/projets' }, '← Retour à la liste')),
+        h(
+          'div',
+          { class: 'page-header' },
+          h(
+            'div',
+            {},
+            h('h1', {}, project.name),
+            h(
+              'p',
+              { class: 'project-card__code' },
+              project.code,
+              ' ',
+              statusBadge(project.status),
+              ' ',
+              priorityBadge(project.priority),
+              project.health ? [' ', healthBadge(project.health)] : null,
+            ),
+          ),
+        ),
+        archived ? alert({ level: 'info', message: 'Ce projet est archivé : il n’est plus modifiable.' }) : null,
+        actions,
+        tabs({
+          label: 'Fiche projet',
+          selected: TABS.some(([slug]) => slug === ctx.params.onglet) ? ctx.params.onglet : 'synthese',
+          items: [
+            { id: 'synthese', label: 'Synthèse', content: synthese },
+            { id: 'cadrage', label: 'Cadrage', content: cadrage },
+            { id: 'planning', label: 'Planning', content: planning },
+            {
+              id: 'taches',
+              label: 'Tâches',
+              content: related_(
+                related.tasks,
+                [
+                  { key: 'name', label: 'Tâche' },
+                  { key: 'status', label: 'Statut', render: (t) => t.status ?? '—' },
+                ],
+                'Tâches',
+              ),
+            },
+            { id: 'budget', label: 'Budget', content: budget },
+            {
+              id: 'risques',
+              label: 'Risques',
+              content: related_(
+                related.risks,
+                [
+                  { key: 'title', label: 'Risque', render: (r) => r.title ?? r.name ?? r.id },
+                  { key: 'criticality', label: 'Criticité', render: (r) => r.criticality ?? '—' },
+                ],
+                'Risques',
+              ),
+            },
+            { id: 'equipe', label: 'Équipe', content: equipe },
+            {
+              id: 'documents',
+              label: 'Documents',
+              content: related_(
+                related.documents,
+                [
+                  { key: 'title', label: 'Document', render: (d) => d.title ?? d.name ?? d.id },
+                  { key: 'status', label: 'Statut', render: (d) => d.status ?? '—' },
+                ],
+                'Documents',
+              ),
+            },
+            {
+              id: 'decisions',
+              label: 'Décisions',
+              content: related_(
+                related.decisions,
+                [
+                  { key: 'subject', label: 'Sujet', render: (d) => d.subject ?? d.title ?? d.id },
+                  { key: 'status', label: 'Statut', render: (d) => d.status ?? '—' },
+                ],
+                'Décisions',
+              ),
+            },
+            { id: 'historique', label: 'Historique', content: historique },
+          ],
+        }),
+      ];
+    }
+
+    const root = h('div', { class: 'stack' }, host);
+    const off = onDataChanged?.((domain) => {
+      if (!root.isConnected) return off();
+      if (['projects', 'resources', 'settings'].includes(domain)) load();
+    });
+    load();
+    return root;
+  };
+}
+
+const ACTION_LABELS = {
+  'project.create': 'Création',
+  'project.update': 'Modification',
+  'project.duplicate': 'Duplication',
+  'project.archive': 'Archivage',
+  'project.delete': 'Suppression',
+  'project.export': 'Export',
+};

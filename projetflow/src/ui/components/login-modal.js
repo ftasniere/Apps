@@ -30,7 +30,9 @@ export function formModal({ title, intro, fields, submitLabel, onSubmit, dismiss
         event.preventDefault();
         showError('');
         submitBtn.disabled = true;
-        const values = Object.fromEntries([...form.elements].filter((el) => el.name).map((el) => [el.name, el.value]));
+        const values = Object.fromEntries(
+          [...form.elements].filter((el) => el.name).map((el) => [el.name, el.type === 'checkbox' ? el.checked : el.value]),
+        );
         try {
           await onSubmit(values);
           clearPasswords();

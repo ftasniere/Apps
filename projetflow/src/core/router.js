@@ -81,6 +81,12 @@ export function createRouter({ routes, outlet, notFound, win = window }) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    /** Réaffiche la route courante (ex. après un changement de profil : droits et boutons à jour). */
+    refresh() {
+      if (!running || !currentRoute) return;
+      lastHash = null;
+      resolve();
+    },
     start() {
       if (running) return;
       running = true;

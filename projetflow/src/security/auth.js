@@ -63,17 +63,17 @@ export function createAuthService({ accountStore, accounts, session, lockout, au
     },
 
     /** Permission effective (synchrone). Sans effet de bord hors expiration de session. */
-    can(permission) {
+    can(permission, resource) {
       if (hasExpired()) return false;
       if (state.mustChangePassword && permission !== 'account.change-own-password') return false;
-      return can(state.profile, permission);
+      return can(state.profile, permission, resource);
     },
-    assertCan(permission) {
+    assertCan(permission, resource) {
       if (hasExpired()) throw new AppError('E_SESSION_EXPIRED', 'Votre session a expiré. Reconnectez-vous.');
       if (state.mustChangePassword && permission !== 'account.change-own-password') {
         throw new AppError('E_FORBIDDEN', 'Vous devez d’abord changer votre mot de passe.');
       }
-      assertCan(state.profile, permission);
+      assertCan(state.profile, permission, resource);
     },
     checkExpiry: hasExpired,
 

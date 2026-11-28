@@ -19,15 +19,21 @@ export const PERMISSIONS = Object.freeze({
   'settings.global.update': row(false, false, true),
   'audit.read': row(false, true, true),
   'account.change-own-password': row(false, true, true),
+  'projects.archive': row(false, true, true),
+  'projects.delete': row(false, false, true),
+  'projects.export': row(true, true, true),
 });
 
 /**
  * @param {string} role
  * @param {string} permission
- * @param {unknown} [_resource] point d'extension : autorisation par ressource (ex. projet autorisé)
+ * @param {{ visibility?: string }} [resource] ressource concernée (autorisation par projet)
  */
-export function can(role, permission, _resource) {
-  return Object.hasOwn(PERMISSIONS, permission) && PERMISSIONS[permission][role] === true;
+export function can(role, permission, resource) {
+  if (!(Object.hasOwn(PERMISSIONS, permission) && PERMISSIONS[permission][role] === true)) return false;
+  // Autorisation par projet : un projet réservé aux gestionnaires est invisible pour le profil Utilisateur.
+  if (resource?.visibility === 'managers' && permission.startsWith('projects.') && role === 'user') return false;
+  return true;
 }
 
 export function assertCan(role, permission, resource) {

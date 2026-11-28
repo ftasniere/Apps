@@ -5,7 +5,7 @@ import { installGlobalErrorHandlers, toUserMessage } from './core/errors.js';
 import { openLocalDb, localStores } from './core/idb.js';
 import { DEFAULT_ROLE } from './security/roles.js';
 import { PBKDF2_ITERATIONS } from './security/crypto.js';
-import { createAuditLog, createOutboxAuditSink } from './security/audit.js';
+import { createAuditLog, createForwardingAuditSink, createOutboxAuditSink } from './security/audit.js';
 import { createLockout } from './security/lockout.js';
 import { createSessionManager } from './security/session.js';
 import { createIdbAccountStore } from './security/account-store.js';
@@ -20,6 +20,13 @@ import { notFoundView } from './modules/not-found/not-found-view.js';
 import { createUsersView } from './modules/settings/users.js';
 import { createDataLocationView } from './modules/settings/data-location.js';
 import { createOneDrive } from './onedrive/index.js';
+import { createProjects, forwardToSharedAudit } from './composition/projects.js';
+import { createProjectListPage } from './ui/pages/project-list.js';
+import { createProjectDetailPage } from './ui/pages/project-detail.js';
+import { createProjectFormPage } from './ui/pages/project-form.js';
+import { createProjectDashboardPage } from './ui/pages/project-dashboard.js';
+import { createCustomFieldsView } from './modules/settings/custom-fields.js';
+import { downloadText } from './core/download.js';
 import { h } from './core/dom.js';
 import { openConnectModal } from './ui/components/onedrive-connect-modal.js';
 import { openConflictModal } from './ui/components/conflict-modal.js';
@@ -37,6 +44,8 @@ export function createApp({
   now = Date.now,
   accountStore,
   onedrive: onedriveOptions = {},
+  download = (file) => downloadText(win, file),
+  ui: uiOptions = {},
 }) {
   const store = createStore({ profile: DEFAULT_ROLE, user: null, mustChangePassword: false });
   const notifier = createNotifier();
@@ -49,7 +58,16 @@ export function createApp({
   });
   const kvs = localStores(db);
 
-  const audit = createAuditLog({ sink: createOutboxAuditSink(kvs.auditOutbox), now });
+  // Journal : file locale, et recopie des événements projets/ressources/champs vers audit.json (OneDrive) une fois le module prêt.
+  let sharedAuditSink = { append: async () => {} };
+  const audit = createAuditLog({
+    sink: createForwardingAuditSink({
+      local: createOutboxAuditSink(kvs.auditOutbox),
+      remote: { append: (entry) => sharedAuditSink.append(entry) },
+      shouldForward: forwardToSharedAudit,
+    }),
+    now,
+  });
   const lockout = createLockout({ kv: kvs.lockouts, now });
   const accounts_ = accountStore ?? createIdbAccountStore(kvs.accounts); // PROVISOIRE : voir security/account-store.js
   const accounts = createAccountService({ store: accounts_, audit, lockout, now, iterations });
@@ -76,6 +94,10 @@ export function createApp({
     pollMs: onedriveOptions.pollMs,
     win,
   });
+
+  const projects = createProjects({ engine: onedrive.engine, auth, audit, now });
+  sharedAuditSink = projects.sharedAuditSink;
+  const onDataChanged = (listener) => onedrive.engine.onRemoteChange(listener);
 
   const guardFor = (permission) => () => {
     if (auth.can(permission)) return undefined;
@@ -126,12 +148,61 @@ export function createApp({
     if (accessState === 'ready') attempt(() => onedrive.engine.refresh());
   });
 
+  const pageDeps = { service: projects.service, auth, notifier, onDataChanged, now, debounceMs: uiOptions.debounceMs };
+  const projectList = createProjectListPage({ ...pageDeps, download, router: { navigate: (path) => router.navigate(path) } });
+  const projectDashboard = createProjectDashboardPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
+  const projectDetail = createProjectDetailPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
+  const projectForm = createProjectFormPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
+  const customFieldsView = createCustomFieldsView({
+    customFields: projects.customFields,
+    notifier,
+    router: { navigate: (path) => router.navigate(path) },
+  });
+
   const outlet = win.document.createElement('main');
   const router = createRouter({
     win,
     outlet,
     routes: [
       { path: '/', title: 'Accueil', render: homeView },
+      // Routes statiques avant les routes à paramètres (/projets/:id) : l'ordre fait foi.
+      { path: '/projets', title: 'Projets', permission: 'projects.read', guard: guardFor('projects.read'), render: projectList },
+      {
+        path: '/projets/tableau-de-bord',
+        title: 'Tableau de bord des projets',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: projectDashboard,
+      },
+      {
+        path: '/projets/nouveau',
+        title: 'Nouveau projet',
+        permission: 'projects.create',
+        guard: guardFor('projects.create'),
+        render: projectForm,
+      },
+      {
+        path: '/projets/:id/modifier',
+        title: 'Modifier le projet',
+        permission: 'projects.update',
+        guard: guardFor('projects.update'),
+        render: projectForm,
+      },
+      {
+        path: '/projets/:id/:onglet',
+        title: 'Projet',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: projectDetail,
+      },
+      { path: '/projets/:id', title: 'Projet', permission: 'projects.read', guard: guardFor('projects.read'), render: projectDetail },
+      {
+        path: '/parametres/champs-personnalises',
+        title: 'Champs personnalisés',
+        permission: 'settings.global.update',
+        guard: guardFor('settings.global.update'),
+        render: customFieldsView,
+      },
       {
         path: '/parametres/utilisateurs',
         title: 'Utilisateurs',
@@ -188,8 +259,11 @@ export function createApp({
     outlet,
     navItems: [
       { path: '/', label: 'Accueil', icon: 'accueil' },
+      { path: '/projets', label: 'Projets', icon: 'projet', permission: 'projects.read' },
+      { path: '/projets/tableau-de-bord', label: 'Tableau de bord', icon: 'portefeuille', permission: 'projects.read' },
       { path: '/parametres/utilisateurs', label: 'Utilisateurs', icon: 'parametres', permission: 'users.manage' },
       { path: '/parametres/emplacement', label: 'Emplacement des données', icon: 'nuage', permission: 'onedrive.select-folder' },
+      { path: '/parametres/champs-personnalises', label: 'Champs personnalisés', icon: 'parametres', permission: 'settings.global.update' },
     ],
     profile: h(
       'div',
@@ -226,6 +300,7 @@ export function createApp({
     if (reason === 'login') notifier.notify({ level: 'success', message: `Connecté : ${state.user.displayName}.` });
     if (reason === 'logout') notifier.notify({ level: 'info', message: 'Vous êtes déconnecté.' });
     if (reason === 'expired') notifier.notify({ level: 'warning', message: 'Votre session a expiré. Reconnectez-vous.' });
+    if (['login', 'logout', 'expired'].includes(reason)) router.refresh(); // droits et actions de la page à jour
     // Page devenue interdite (déconnexion, expiration, changement de rôle) : retour à l'accueil.
     const route = router.current();
     if (route?.permission && !auth.can(route.permission)) router.navigate('/');
@@ -247,6 +322,7 @@ export function createApp({
     audit,
     session,
     onedrive,
+    projects,
     async start() {
       root.replaceChildren(shell.element);
       removeErrorHandlers = installGlobalErrorHandlers(win, notifier);

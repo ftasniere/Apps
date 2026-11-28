@@ -1,0 +1,313 @@
+/**
+ * Service projet : seule porte d'entrée de l'interface. Vérifie le droit (y compris la visibilité par projet),
+ * normalise et valide, écrit via les dépôts (jamais directement), puis journalise chaque modification.
+ */
+import { AppError } from '../../core/errors.js';
+import { newId } from '../../core/ids.js';
+import { validateProject } from './project-validator.js';
+import { filterProjects, sortProjects, paginate } from './project-filters.js';
+import { computeKpis } from './project-kpis.js';
+import { projectsToCsv, projectsToJson } from './project-export.js';
+import { diffProjects, findDuplicateCodes, isClosed, suggestCode } from './project-model.js';
+
+/** Champs modifiables par l'utilisateur ; tout le reste (id, archivage, suppression, audit) est géré par le service. */
+const EDITABLE = [
+  'code',
+  'name',
+  'description',
+  'status',
+  'phase',
+  'priority',
+  'health',
+  'progress',
+  'visibility',
+  'sponsorId',
+  'managerId',
+  'team',
+  'plannedStart',
+  'plannedEnd',
+  'actualStart',
+  'actualEnd',
+  'budget',
+  'objectives',
+  'benefits',
+  'scope',
+  'exclusions',
+  'deliverables',
+  'acceptanceCriteria',
+  'custom',
+];
+const OPTIONAL_TEXT = ['description', 'scope', 'sponsorId', 'phase', 'plannedStart', 'plannedEnd', 'actualStart', 'actualEnd'];
+
+const validationError = (errors) =>
+  new AppError('E_VALIDATION', `Le projet contient des erreurs : ${Object.values(errors).join(' ')}`, { details: { errors } });
+const locked = () => new AppError('E_LOCKED', 'Un projet archivé n’est plus modifiable.');
+const notFound = () => new AppError('E_NOT_FOUND', 'Projet introuvable.');
+
+const compact = (object) => Object.fromEntries(Object.entries(object).filter(([, v]) => v !== undefined));
+const trimmed = (value) => (typeof value === 'string' ? value.trim() : value);
+const lines = (value) => (Array.isArray(value) ? value.map(trimmed).filter((x) => x !== '') : value);
+
+function normalize(input) {
+  const out = {};
+  for (const key of EDITABLE) if (input[key] !== undefined) out[key] = trimmed(input[key]);
+  // Champ vidé : on garde la clé à `undefined` pour pouvoir le retirer du projet lors d'une modification.
+  for (const key of OPTIONAL_TEXT) if (key in out && (out[key] === '' || out[key] === null)) out[key] = undefined;
+  for (const key of ['objectives', 'benefits', 'exclusions']) if (key in out) out[key] = lines(out[key]);
+  if (Array.isArray(out.deliverables))
+    out.deliverables = out.deliverables
+      .map((d) => ({ ...d, id: d.id ?? newId('dlv'), name: trimmed(d.name), ...(d.dueDate ? { dueDate: d.dueDate } : {}) }))
+      .map(({ dueDate, ...rest }) => (dueDate ? { ...rest, dueDate } : rest));
+  if (Array.isArray(out.acceptanceCriteria))
+    out.acceptanceCriteria = out.acceptanceCriteria.map((c) => ({ ...c, id: c.id ?? newId('acc'), text: trimmed(c.text) }));
+  return out;
+}
+
+export function createProjectService({ repos, customFields, auth, audit, engine, now = Date.now }) {
+  const today = () => new Date(now()).toISOString().slice(0, 10);
+  const actorId = () => auth.state().user?.id ?? null;
+  const log = (action, objectId, extra = {}) => audit.record({ action, actorId: actorId(), objectType: 'project', objectId, ...extra });
+  const visible = (project) => auth.can('projects.read', project);
+
+  async function loadAll() {
+    const all = await repos.projects.list({ includeDeleted: true });
+    return all.filter((p) => !p.deletedAt && visible(p));
+  }
+  async function resourceMap() {
+    return new Map((await repos.resources.list()).map((r) => [r.id, r]));
+  }
+  async function context(projects, excludeId) {
+    return {
+      resourceIds: new Set((await resourceMap()).keys()),
+      customFields: await customFields.list(),
+      otherCodes: projects.filter((p) => p.id !== excludeId).map((p) => p.code),
+    };
+  }
+  async function find(id) {
+    const project = (await loadAll()).find((p) => p.id === id);
+    if (!project) throw notFound(); // identique pour « inexistant » et « non visible » : pas de fuite d'information
+    return project;
+  }
+  async function readCollection(domain, name) {
+    try {
+      return ((await engine.read(domain)).envelope[name] ?? []).filter((e) => !e.deletedAt);
+    } catch {
+      return []; // fichier absent ou illisible : indicateur à zéro plutôt qu'erreur bloquante
+    }
+  }
+  const check = (candidate, ctx) => {
+    const { valid, errors } = validateProject(candidate, ctx);
+    if (!valid) throw validationError(errors);
+  };
+  const withCodeError = async (task) => {
+    try {
+      return await task();
+    } catch (error) {
+      if (error.code === 'E_DUPLICATE_CODE') throw validationError({ code: error.userMessage });
+      throw error;
+    }
+  };
+
+  async function select(criteria = {}, sort) {
+    const [projects, resources] = await Promise.all([loadAll(), resourceMap()]);
+    const name = (id) => resources.get(id)?.displayName ?? '';
+    const matched = filterProjects(projects, criteria, { today: today() });
+    return { sorted: sortProjects(matched, sort, { managerName: name }), resources, name, all: projects };
+  }
+
+  return {
+    suggestCode: async () => suggestCode(await repos.projects.list({ includeDeleted: true }), new Date(now()).getUTCFullYear()),
+
+    async list(criteria = {}, { page = 1, size = 20, sort = { key: 'name', direction: 'asc' } } = {}) {
+      const { sorted, resources, all } = await select(criteria, sort);
+      return {
+        ...paginate(sorted, { page, size }),
+        page,
+        size,
+        resources: Object.fromEntries([...resources].map(([id, r]) => [id, r.displayName])),
+        // Codes en double (deux postes ont créé le même code en parallèle) : à corriger par un Gestionnaire.
+        duplicateCodes: findDuplicateCodes(all),
+      };
+    },
+
+    get: find,
+
+    async create(input) {
+      auth.assertCan('projects.create');
+      const all = await repos.projects.list({ includeDeleted: true });
+      const candidate = { visibility: 'all', progress: 0, health: 'green', custom: {}, ...normalize(input) };
+      check(candidate, await context(all.filter((p) => !p.deletedAt)));
+      const { entity, status } = await withCodeError(() => repos.projects.create(compact(candidate)));
+      await log('project.create', entity.id, {
+        newValue: { code: entity.code, name: entity.name, status: entity.status, priority: entity.priority, managerId: entity.managerId },
+      });
+      return { project: entity, status };
+    },
+
+    async update(id, patch) {
+      const existing = await find(id);
+      auth.assertCan('projects.update', existing);
+      if (existing.status === 'archived') throw locked();
+      const changes = normalize(patch);
+      // Une liste/un objet vide équivaut à « absent » : ne pas journaliser une modification fantôme.
+      const empty = (v) =>
+        v === undefined || (Array.isArray(v) && !v.length) || (v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
+      for (const [key, value] of Object.entries(changes)) if (empty(value) && empty(existing[key])) delete changes[key];
+      if (changes.status === 'archived') throw validationError({ status: 'Utilisez l’action « Archiver » pour archiver un projet.' });
+      const candidate = { ...existing, ...changes };
+      for (const [key, value] of Object.entries(changes)) if (value === undefined) delete candidate[key];
+      check(candidate, await context(await loadAll(), id));
+      const { entity, previous, status } = await withCodeError(() => repos.projects.update(id, changes));
+      const { oldValue, newValue } = diffProjects(previous, entity);
+      if (Object.keys(newValue).length + Object.keys(oldValue).length) await log('project.update', id, { oldValue, newValue });
+      return { project: entity, status };
+    },
+
+    /** Copie le cadrage et la structure ; repart de « Idée », sans dates ni dépenses, avec un nouveau code. */
+    async duplicate(id) {
+      auth.assertCan('projects.create');
+      const source = await find(id);
+      const all = await repos.projects.list({ includeDeleted: true });
+      const zero = (money) => (money ? { amountMinor: 0, currency: money.currency } : undefined);
+      const budget = source.budget?.planned
+        ? { planned: source.budget.planned, committed: zero(source.budget.planned), spent: zero(source.budget.planned) }
+        : undefined;
+      const copy = {
+        code: suggestCode(all, new Date(now()).getUTCFullYear()),
+        name: `${source.name} (copie)`.slice(0, 120),
+        description: source.description,
+        status: 'idea',
+        phase: 'start',
+        priority: source.priority,
+        health: 'green',
+        progress: 0,
+        visibility: source.visibility ?? 'all',
+        sponsorId: source.sponsorId,
+        managerId: source.managerId,
+        team: source.team,
+        budget,
+        objectives: source.objectives,
+        benefits: source.benefits,
+        scope: source.scope,
+        exclusions: source.exclusions,
+        deliverables: source.deliverables?.map(({ name, description }) => ({
+          id: newId('dlv'),
+          name,
+          ...(description ? { description } : {}),
+        })),
+        acceptanceCriteria: source.acceptanceCriteria?.map(({ text }) => ({ id: newId('acc'), text })),
+        custom: source.custom ?? {},
+      };
+      const candidate = { ...normalize(copy), duplicatedFrom: source.id };
+      check(candidate, await context(all.filter((p) => !p.deletedAt)));
+      const { entity, status } = await withCodeError(() => repos.projects.create(compact(candidate)));
+      await log('project.duplicate', entity.id, { newValue: { duplicatedFrom: source.id, code: entity.code } });
+      return { project: entity, status };
+    },
+
+    /** Archivage : réservé aux projets clôturés ou annulés (PRINCE2 : on clôt avant d'archiver). */
+    async archive(id) {
+      const existing = await find(id);
+      auth.assertCan('projects.archive', existing);
+      if (existing.status === 'archived') throw locked();
+      if (!isClosed(existing.status)) throw validationError({ status: 'Seul un projet clôturé ou annulé peut être archivé.' });
+      const { entity, status } = await repos.projects.update(
+        id,
+        { status: 'archived', archivedAt: new Date(now()).toISOString() },
+        { permission: 'projects.archive' },
+      );
+      await log('project.archive', id, { oldValue: { status: existing.status }, newValue: { status: 'archived' } });
+      return { project: entity, status };
+    },
+
+    /** Suppression logique (Administrateur) : le projet disparaît des listes, l'historique reste. */
+    async remove(id, { reason } = {}) {
+      const existing = await find(id);
+      auth.assertCan('projects.delete', existing);
+      const { status } = await repos.projects.remove(id, { reason });
+      await log('project.delete', id, {
+        oldValue: { code: existing.code, name: existing.name, status: existing.status },
+        ...(reason ? { reason } : {}),
+      });
+      return { status };
+    },
+
+    async kpis() {
+      const [projects, risks, decisions] = await Promise.all([
+        loadAll(),
+        readCollection('risks', 'risks'),
+        readCollection('decisions', 'decisions'),
+      ]);
+      return computeKpis({ projects, risks, decisions, today: today() });
+    },
+
+    async exportAs(format, criteria = {}, sort) {
+      auth.assertCan('projects.export');
+      if (!['json', 'csv'].includes(format)) throw new AppError('E_VALIDATION', 'Format d’export inconnu.');
+      const { sorted, name } = await select(criteria, sort);
+      const exportedAt = new Date(now()).toISOString();
+      await log('project.export', 'liste', { newValue: { format, count: sorted.length } });
+      return format === 'json'
+        ? {
+            filename: `projets-${today()}.json`,
+            mime: 'application/json;charset=utf-8',
+            text: projectsToJson(sorted, { exportedAt }),
+            count: sorted.length,
+          }
+        : {
+            filename: `projets-${today()}.csv`,
+            mime: 'text/csv;charset=utf-8',
+            text: projectsToCsv(sorted, { resourceName: name }),
+            count: sorted.length,
+          };
+    },
+
+    /** Historique d'un projet (journal d'audit partagé). */
+    async history(id) {
+      await find(id);
+      return repos.audit.listFor('project', id);
+    },
+
+    /** Éléments liés (lecture seule : ces modules arrivent dans leurs propres lots). */
+    async related(id) {
+      await find(id);
+      const [tasks, milestones, risks, documents, decisions] = await Promise.all([
+        readCollection('tasks', 'tasks'),
+        readCollection('tasks', 'milestones'),
+        readCollection('risks', 'risks'),
+        readCollection('documents', 'documents'),
+        readCollection('decisions', 'decisions'),
+      ]);
+      const mine = (list) => list.filter((e) => e.projectId === id);
+      return {
+        tasks: mine(tasks),
+        milestones: mine(milestones),
+        risks: mine(risks),
+        documents: mine(documents),
+        decisions: mine(decisions),
+      };
+    },
+
+    listResources: () => repos.resources.list().then((all) => all.sort((a, b) => a.displayName.localeCompare(b.displayName, 'fr'))),
+
+    async createResource({ displayName, title }) {
+      auth.assertCan('resources.manage');
+      const name = String(displayName ?? '').trim();
+      const role = String(title ?? '').trim();
+      if (!name) throw validationError({ displayName: 'Le nom est obligatoire.' });
+      if (name.length > 80 || role.length > 80)
+        throw validationError({ displayName: 'Le nom et la fonction ne doivent pas dépasser 80 caractères.' });
+      const { entity, status } = await repos.resources.create({ displayName: name, ...(role ? { title: role } : {}) });
+      await audit.record({
+        action: 'resource.create',
+        actorId: actorId(),
+        objectType: 'resource',
+        objectId: entity.id,
+        newValue: { displayName: name },
+      });
+      return { resource: entity, status };
+    },
+
+    listCustomFields: (options) => customFields.list(options),
+  };
+}

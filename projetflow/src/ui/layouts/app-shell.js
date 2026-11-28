@@ -28,10 +28,13 @@ export function appShell({ store, router, notifier, outlet, navItems, profile })
   outlet.id = 'contenu';
   outlet.tabIndex = -1;
 
-  const markActive = (route) =>
-    links.forEach((a) =>
-      a.getAttribute('data-path') === route.location ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'),
-    );
+  // Lien actif : le plus précis (le plus long) qui correspond à la route (/projets/xyz → « Projets »).
+  const markActive = (route) => {
+    const path = route.location;
+    const matching = links.filter((a) => a.dataset.path === path || (a.dataset.path !== '/' && path.startsWith(`${a.dataset.path}/`)));
+    const best = matching.sort((a, b) => b.dataset.path.length - a.dataset.path.length)[0];
+    links.forEach((a) => (a === best ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  };
   router.onChange(markActive);
 
   const element = h(

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/projects.schema.json",
+  "title": "Fichier projects.json",
+  "description": "Documentation du modèle (la validation d'exécution est faite par src/modules/projects/project-validator.js ; cohérence vérifiée par test).",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "updatedAt", "projects"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "revision": { "type": "integer", "minimum": 0 },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "updatedBy": { "type": ["string", "null"] },
+    "contentHash": { "type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$" },
+    "projects": { "type": "array", "items": { "$ref": "#/$defs/project" } }
+  },
+  "$defs": {
+    "isoDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "money": {
+      "type": "object",
+      "required": ["amountMinor", "currency"],
+      "additionalProperties": false,
+      "properties": {
+        "amountMinor": { "type": "integer", "minimum": 0, "description": "Montant en centimes." },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+      }
+    },
+    "project": {
+      "type": "object",
+      "required": ["id", "code", "name", "status", "priority", "managerId"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^prj_[0-9A-HJKMNP-TV-Z]{26}$" },
+        "code": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "status": {
+          "enum": ["idea", "study", "validation", "launched", "in_progress", "paused", "at_risk", "closed", "cancelled", "archived"]
+        },
+        "phase": { "enum": ["start", "initiation", "execution", "closing"] },
+        "priority": { "enum": ["low", "medium", "high", "critical"] },
+        "health": { "enum": ["green", "amber", "red"] },
+        "progress": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "visibility": { "enum": ["all", "managers"] },
+        "sponsorId": { "type": "string", "pattern": "^res_" },
+        "managerId": { "type": "string", "pattern": "^res_" },
+        "team": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["resourceId"],
+            "properties": { "resourceId": { "type": "string", "pattern": "^res_" }, "role": { "type": "string", "maxLength": 60 } }
+          }
+        },
+        "plannedStart": { "$ref": "#/$defs/isoDate" },
+        "plannedEnd": { "$ref": "#/$defs/isoDate" },
+        "actualStart": { "$ref": "#/$defs/isoDate" },
+        "actualEnd": { "$ref": "#/$defs/isoDate" },
+        "budget": {
+          "type": "object",
+          "properties": {
+            "planned": { "$ref": "#/$defs/money" },
+            "committed": { "$ref": "#/$defs/money" },
+            "spent": { "$ref": "#/$defs/money" }
+          }
+        },
+        "objectives": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+        "benefits": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+        "scope": { "type": "string", "maxLength": 5000 },
+        "exclusions": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+        "deliverables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string", "minLength": 1 },
+              "dueDate": { "$ref": "#/$defs/isoDate" }
+            }
+          }
+        },
+        "acceptanceCriteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "text"],
+            "properties": { "id": { "type": "string" }, "text": { "type": "string", "minLength": 1 } }
+          }
+        },
+        "custom": {
+          "type": "object",
+          "description": "Valeurs des champs personnalisés (définitions dans settings.json › customFields).",
+          "additionalProperties": true
+        },
+        "duplicatedFrom": { "type": "string" },
+        "archivedAt": { "type": "string", "format": "date-time" },
+        "deletedAt": { "type": "string", "format": "date-time" },
+        "deletedBy": { "type": ["string", "null"] },
+        "deletionReason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": ["string", "null"] },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

@@ -12,9 +12,11 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 
 | Dossier                   | Responsabilité                                                                                                 |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `src/ui/pages`            | Pages (liste, fiche, formulaire, tableau de bord) ; `src/ui/components` : composants réutilisables             |
+| `src/composition`         | Racine de composition : assemble dépôts et services (seul endroit hors `data/` qui importe les dépôts)         |
 | `src/ui/components`       | Composants UI réutilisables (fonctions retournant du DOM)                                                      |
 | `src/ui/layouts`, `icons` | Coquille applicative ; bibliothèque d'icônes SVG inline                                                        |
-| `src/modules`             | Modules métier (une vue/fonctionnalité par sous-dossier)                                                       |
+| `src/modules`             | Modules métier : `service` (droits + validation + audit), `validator`, filtres, indicateurs, export            |
 | `src/core`                | Routeur (hash), store, notifications, erreurs, profils                                                         |
 | `src/data/schemas`        | Schémas JSON versionnés                                                                                        |
 | `src/data/migrations`     | Migrations de schéma                                                                                           |
@@ -37,6 +39,7 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 
 ## Conventions de code
 
+- Un module métier expose un **service** : l'UI ne passe que par lui ; le service vérifie le droit (`auth.assertCan(permission, ressource)`), valide, écrit via un **dépôt** (`data/repositories`), puis journalise (`audit.record`). Les actions `project.*`, `resource.*`, `customfield.*` sont aussi recopiées dans `audit.json`.
 - JavaScript ES modules, sans dépendance runtime ni framework.
 - DOM créé avec `h()` (`src/core/dom.js`) ; jamais d'`innerHTML` avec du contenu non statique.
 - Messages d'interface en **français** ; code, identifiants et commentaires techniques en anglais.

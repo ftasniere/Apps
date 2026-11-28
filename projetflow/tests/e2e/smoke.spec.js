@@ -122,3 +122,56 @@ test('OneDrive (dossier synchronisé) : sélection, consentement, écriture rée
   await expect(second.getByRole('dialog')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test('Projets (vrai navigateur) : création, liste, recherche, fiche à onglets et export, sans erreur console', async ({ context }) => {
+  await context.addInitScript(() => {
+    window.showDirectoryPicker = async () => navigator.storage.getDirectory();
+  });
+  const problems = [];
+  const page = await context.newPage();
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(m.text()));
+  page.on('pageerror', (e) => problems.push(e.message));
+  const secret = `${crypto.randomUUID()}-Aa1`;
+
+  await page.goto(httpUrl);
+  await page.getByRole('button', { name: 'Profil' }).click();
+  await page.getByRole('menuitemradio', { name: 'Administrateur' }).click();
+  const setup = page.getByRole('dialog', { name: /Première configuration/ });
+  await setup.getByLabel('Identifiant').fill('admin.e2e');
+  await setup.getByLabel('Nom affiché').fill('Administrateur (e2e)');
+  await setup.getByLabel(/^Mot de passe/).fill(secret);
+  await setup.getByLabel('Confirmer le mot de passe').fill(secret);
+  await setup.getByRole('button', { name: 'Créer le compte' }).click();
+  await page.getByRole('link', { name: 'Emplacement des données' }).click();
+  await page.getByRole('button', { name: /Choisir le dossier OneDrive/ }).click();
+  await expect(page.locator('[data-role="sync-status"]')).toContainText('À jour');
+
+  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await page.getByRole('link', { name: 'Nouveau projet' }).click();
+  await page.getByRole('button', { name: 'Ajouter une personne' }).click();
+  const person = page.getByRole('dialog', { name: 'Ajouter une personne' });
+  await person.getByLabel(/^Nom affiché/).fill('Alex Exemple');
+  await person.getByRole('button', { name: 'Ajouter' }).click();
+  await expect(person).toBeHidden(); // la modale rend la page inerte tant qu'elle est ouverte
+  await page.getByLabel(/^Nom du projet/).fill('Refonte du portail');
+  await page.getByLabel(/^Chef de projet/).selectOption({ label: 'Alex Exemple' });
+  await page.getByLabel('Budget prévu').fill('12 500,00');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Refonte du portail' })).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(10);
+  await page.getByRole('tab', { name: 'Budget' }).click();
+  await expect(page.getByRole('tabpanel', { name: 'Budget' })).toContainText('12');
+
+  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await expect(page.getByRole('row', { name: /Refonte du portail/ })).toBeVisible();
+  await page.getByLabel(/^Rechercher/).fill('inexistant');
+  await expect(page.getByText('Aucun projet ne correspond')).toBeVisible();
+  await page.getByLabel(/^Rechercher/).fill('refonte');
+  await expect(page.getByRole('row', { name: /Refonte du portail/ })).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter en CSV' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^projets-\d{4}-\d{2}-\d{2}\.csv$/);
+  expect(problems).toEqual([]);
+});

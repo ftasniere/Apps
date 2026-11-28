@@ -30,6 +30,16 @@ export const AUDIT_ACTIONS = Object.freeze([
   'onedrive.conflict.detected',
   'onedrive.conflict.resolved',
   'onedrive.queue.replay',
+  // Projets, personnes et champs personnalisés (transmis aussi à audit.json).
+  'project.create',
+  'project.update',
+  'project.duplicate',
+  'project.archive',
+  'project.delete',
+  'project.export',
+  'resource.create',
+  'customfield.create',
+  'customfield.update',
 ]);
 
 const SENSITIVE_KEY = /password|passwd|hash|salt|token|secret/i;
@@ -88,5 +98,24 @@ export function createOutboxAuditSink(store, { max = 500 } = {}) {
       for (const key of keys.slice(0, Math.max(0, keys.length - max))) await store.delete(key);
     },
     listAsync: () => store.values(),
+  };
+}
+
+/**
+ * Journal local + transmission d'une partie des entrées vers un second puits (audit.json sur OneDrive).
+ * La transmission est « au mieux » : une erreur ne bloque jamais l'action auditée (l'entrée reste dans la file locale).
+ */
+export function createForwardingAuditSink({ local, remote, shouldForward }) {
+  return {
+    async append(entry) {
+      await local.append(entry);
+      if (!shouldForward(entry)) return;
+      try {
+        await remote.append(entry);
+      } catch {
+        /* OneDrive indisponible : l'entrée locale subsiste */
+      }
+    },
+    listAsync: () => local.listAsync(),
   };
 }
