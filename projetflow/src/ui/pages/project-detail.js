@@ -1,4 +1,4 @@
-import { h } from '../../core/dom.js';
+import { h, replace } from '../../core/dom.js';
 import { toUserMessage } from '../../core/errors.js';
 import { alert } from '../components/alert.js';
 import { button } from '../components/button.js';
@@ -47,7 +47,7 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
           auth.can('audit.read') ? service.history(id) : Promise.resolve(null),
         ]);
         const names = new Map(resources.map((r) => [r.id, r.displayName]));
-        host.replaceChildren(...build(project, { names, definitions, related, history }));
+        replace(host, build(project, { names, definitions, related, history }));
       } catch (error) {
         host.replaceChildren(
           error.code === 'E_NOT_FOUND'
@@ -209,9 +209,29 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
         section('Critères d’acceptation', list(project.acceptanceCriteria?.map((c) => c.text))),
       );
 
+      const planningLinks = () =>
+        h(
+          'p',
+          { class: 'toolbar', 'data-role': 'planning-links' },
+          ...[
+            ['gantt', 'Gantt'],
+            ['kanban', 'Kanban'],
+            ['pert', 'PERT'],
+            ['calendrier', 'Calendrier'],
+            ['tableau', 'Tableau des tâches'],
+            ['baseline', 'Baseline'],
+          ].map(([slug, label]) =>
+            h(
+              'a',
+              { class: slug === 'gantt' ? 'btn btn--primary' : 'btn btn--secondary', href: `#/projets/${id}/planning/${slug}` },
+              label,
+            ),
+          ),
+        );
       const planning = h(
         'div',
         { class: 'stack' },
+        planningLinks(),
         table({
           caption: 'Dates du projet',
           columns: [
@@ -336,13 +356,18 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
             {
               id: 'taches',
               label: 'Tâches',
-              content: related_(
-                related.tasks,
-                [
-                  { key: 'name', label: 'Tâche' },
-                  { key: 'status', label: 'Statut', render: (t) => t.status ?? '—' },
-                ],
-                'Tâches',
+              content: h(
+                'div',
+                { class: 'stack' },
+                planningLinks(),
+                related_(
+                  related.tasks,
+                  [
+                    { key: 'name', label: 'Tâche' },
+                    { key: 'status', label: 'Statut', render: (t) => t.status ?? '—' },
+                  ],
+                  'Tâches',
+                ),
               ),
             },
             { id: 'budget', label: 'Budget', content: budget },

@@ -302,3 +302,15 @@ test('champs personnalisés : définis par l’Administrateur, saisis dans le fo
   clickEl(env.root.querySelector('[data-role="sync-status"]'));
   env.app.stop();
 });
+
+test('aucun texte « null » parasite dans la fiche projet ni dans la liste', async () => {
+  const env = await adminWithData();
+  const { project } = await seed(env);
+  env.app.router.navigate(`/projets/${project.id}`);
+  await until(() => page(env).querySelector('[role="tablist"]'));
+  assert.doesNotMatch(page(env).textContent, /null/);
+  env.app.router.navigate('/projets');
+  await until(() => page(env).querySelector('tr[data-project-id]'));
+  assert.doesNotMatch(page(env).textContent, /null/);
+  env.app.stop();
+});

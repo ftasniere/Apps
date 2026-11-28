@@ -175,3 +175,94 @@ test('Projets (vrai navigateur) : création, liste, recherche, fiche à onglets 
   expect((await download).suggestedFilename()).toMatch(/^projets-\d{4}-\d{2}-\d{2}\.csv$/);
   expect(problems).toEqual([]);
 });
+
+test('Planning (vrai navigateur) : tâches, dépendance, Gantt au clavier, Kanban par glisser-déposer, PERT', async ({ context }) => {
+  await context.addInitScript(() => {
+    window.showDirectoryPicker = async () => navigator.storage.getDirectory();
+  });
+  const problems = [];
+  const page = await context.newPage();
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(m.text()));
+  page.on('pageerror', (e) => problems.push(e.message));
+  const secret = `${crypto.randomUUID()}-Aa1`;
+
+  // Administrateur, dossier de données, une personne et un projet
+  await page.goto(httpUrl);
+  await page.getByRole('button', { name: 'Profil' }).click();
+  await page.getByRole('menuitemradio', { name: 'Administrateur' }).click();
+  const setup = page.getByRole('dialog', { name: /Première configuration/ });
+  await setup.getByLabel('Identifiant').fill('admin.e2e');
+  await setup.getByLabel('Nom affiché').fill('Administrateur (e2e)');
+  await setup.getByLabel(/^Mot de passe/).fill(secret);
+  await setup.getByLabel('Confirmer le mot de passe').fill(secret);
+  await setup.getByRole('button', { name: 'Créer le compte' }).click();
+  await page.getByRole('link', { name: 'Emplacement des données' }).click();
+  await page.getByRole('button', { name: /Choisir le dossier OneDrive/ }).click();
+  await expect(page.locator('[data-role="sync-status"]')).toContainText('À jour');
+  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await page.getByRole('link', { name: 'Nouveau projet' }).click();
+  await page.getByRole('button', { name: 'Ajouter une personne' }).click();
+  const person = page.getByRole('dialog', { name: 'Ajouter une personne' });
+  await person.getByLabel(/^Nom affiché/).fill('Alex Exemple');
+  await person.getByRole('button', { name: 'Ajouter' }).click();
+  await expect(person).toBeHidden();
+  await page.getByLabel(/^Nom du projet/).fill('Projet planning');
+  await page.getByLabel(/^Chef de projet/).selectOption({ label: 'Alex Exemple' });
+  await page.getByLabel('Début prévu').fill('2026-03-02');
+  await page.getByLabel('Fin prévue').fill('2026-12-31');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Projet planning' })).toBeVisible();
+
+  // Planning : tableau → deux tâches, la seconde dépend de la première
+  await page.getByRole('tab', { name: 'Planning' }).click();
+  await page.getByRole('link', { name: 'Tableau des tâches' }).click();
+  const addTask = async (name, duration, predecessor) => {
+    await page.getByRole('button', { name: 'Nouvelle tâche' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Nouvelle tâche' });
+    await dlg.getByLabel(/^Nom/).fill(name);
+    await dlg.getByLabel(/^Durée/).fill(String(duration));
+    if (predecessor) {
+      await dlg.getByRole('button', { name: 'Ajouter une dépendance' }).click();
+      await dlg.getByLabel('Prédécesseur').selectOption({ label: `Tâche : ${predecessor}` });
+    }
+    await dlg.getByRole('button', { name: 'Créer' }).click();
+    await expect(dlg).toBeHidden();
+  };
+  await addTask('Analyse', 3);
+  await addTask('Conception', 2, 'Analyse');
+  await expect(page.getByRole('row', { name: /Conception/ })).toContainText('05/03/2026');
+  await expect(page.getByRole('row', { name: /Analyse/ })).toContainText('critique');
+
+  // Gantt : barres, dépendance, chemin critique, déplacement au clavier
+  await page.getByRole('link', { name: 'Gantt', exact: true }).click();
+  await expect(page.locator('.gantt-bar')).toHaveCount(2);
+  await expect(page.locator('path.gantt-dep')).toHaveCount(1);
+  await expect(page.locator('.gantt-bar--critical')).toHaveCount(2);
+  const analysis = page.locator('.gantt-bar[aria-label*="Analyse"]');
+  await analysis.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.gantt-bar[aria-label*="Conception"]')).toHaveAttribute('aria-label', /6 mars 2026/);
+
+  // Kanban : vrai glisser-déposer HTML5
+  await page.getByRole('link', { name: 'Kanban', exact: true }).click();
+  // Fenêtre assez haute pour que le geste n'entraîne aucun défilement entre l'appui et le déplacement (artefact d'automatisation).
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await expect(page.locator('.kanban-card')).toHaveCount(2);
+  const card = page.locator('.kanban-card', { hasText: 'Analyse' });
+  // On saisit la carte par sa marge (un <select> ne démarre pas un glisser-déposer natif).
+  await card.dragTo(page.locator('.kanban-column[data-status="in_progress"]'), { sourcePosition: { x: 6, y: 6 } });
+  await expect(page.locator('.kanban-column[data-status="in_progress"] .kanban-card', { hasText: 'Analyse' })).toBeVisible();
+  await expect(page.locator('.kanban-column[data-status="in_progress"] [data-role="count"]')).toHaveText('1');
+
+  // PERT et calendrier
+  await page.getByRole('link', { name: 'PERT', exact: true }).click();
+  await expect(page.locator('.pert-node')).toHaveCount(2);
+  await page.getByRole('link', { name: 'Calendrier', exact: true }).click();
+  // Le calendrier s'ouvre sur le mois courant : on revient au mois des tâches (mars 2026).
+  for (let i = 0; i < 36 && !(await page.locator('.calendar__title').innerText()).includes('mars 2026'); i += 1)
+    await page.getByRole('button', { name: 'Mois précédent' }).click();
+  await expect(page.locator('.calendar__title')).toContainText('mars 2026');
+  await expect(page.locator('.calendar__item').first()).toBeVisible();
+  expect(problems).toEqual([]);
+});

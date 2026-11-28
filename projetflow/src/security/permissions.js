@@ -22,6 +22,7 @@ export const PERMISSIONS = Object.freeze({
   'projects.archive': row(false, true, true),
   'projects.delete': row(false, false, true),
   'projects.export': row(true, true, true),
+  'tasks.manage': row(false, true, true),
 });
 
 /**

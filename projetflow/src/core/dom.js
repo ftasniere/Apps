@@ -61,3 +61,8 @@ export function bind(host, store, select, render) {
     paint(next);
   });
 }
+
+/** `parent.replaceChildren(...)` qui ignore null/undefined/false (sinon le navigateur les affiche comme le texte « null »). */
+export function replace(parent, ...children) {
+  parent.replaceChildren(...children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false));
+}

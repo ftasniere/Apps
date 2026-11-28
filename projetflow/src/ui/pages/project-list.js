@@ -1,4 +1,4 @@
-import { h } from '../../core/dom.js';
+import { h, replace } from '../../core/dom.js';
 import { toUserMessage } from '../../core/errors.js';
 import { alert } from '../components/alert.js';
 import { button } from '../components/button.js';
@@ -172,7 +172,8 @@ export function createProjectListPage({ service, auth, notifier, download, route
                 h('tbody', {}, ...data.items.map((p) => row(p, names))),
               ),
             );
-      results.replaceChildren(
+      replace(
+        results,
         data.duplicateCodes.length
           ? alert({
               level: 'warning',

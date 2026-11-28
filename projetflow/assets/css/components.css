@@ -597,3 +597,348 @@ textarea.input {
     grid-template-columns: 1fr;
   }
 }
+
+/* Planning : Gantt, PERT, Kanban, calendrier */
+.view-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.filters-bar {
+  align-items: end;
+}
+.issues {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.issues summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.gantt {
+  position: relative;
+  height: min(70vh, 40rem);
+  overflow: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.gantt__inner {
+  position: relative;
+  min-width: 100%;
+}
+.gantt__head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  height: 48px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.gantt__corner {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  flex: none;
+  width: 240px;
+  padding: var(--space-3);
+  font-weight: 700;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+.gantt__header {
+  flex: none;
+}
+.gantt__rows {
+  position: relative;
+}
+.gantt__labels {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  width: 240px;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+.gantt__label {
+  position: absolute;
+  box-sizing: border-box;
+  width: 240px;
+  height: 30px;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: 30px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gantt__label--phase {
+  font-weight: 700;
+}
+.gantt__cp {
+  color: var(--color-danger);
+  font-weight: 700;
+  text-decoration: none;
+}
+.gantt__body {
+  position: absolute;
+  top: 0;
+  left: 240px;
+}
+.gantt__tooltip {
+  position: absolute;
+  z-index: 6;
+  max-width: 22rem;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+}
+.gantt-axis-top {
+  fill: var(--color-bg);
+  stroke: var(--color-border);
+}
+.gantt-axis-bottom {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+}
+.gantt-weekend {
+  fill: var(--color-bg);
+}
+.gantt-axis-text {
+  font-size: 11px;
+  fill: var(--color-text);
+}
+.gantt-band {
+  fill: var(--color-bg);
+  opacity: 0.6;
+}
+.gantt-gridline {
+  stroke: var(--color-border);
+  stroke-width: 0.5;
+}
+.gantt-today {
+  stroke: var(--color-danger);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.gantt-task {
+  fill: var(--color-info-bg);
+  stroke: var(--color-primary);
+  stroke-width: 1;
+  cursor: grab;
+}
+.gantt-progress {
+  fill: var(--color-primary);
+  opacity: 0.55;
+}
+.gantt-handle {
+  fill: var(--color-primary);
+  cursor: ew-resize;
+}
+.gantt-phase,
+.gantt-diamond {
+  fill: var(--color-text);
+}
+.gantt-bar--critical .gantt-task {
+  stroke: var(--color-danger);
+  stroke-width: 3;
+}
+.gantt-bar--critical .gantt-diamond {
+  fill: var(--color-danger);
+}
+.gantt-bar:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.gantt-bar__label {
+  font-size: 11px;
+  fill: var(--color-text);
+}
+.gantt-dep {
+  stroke: var(--color-text-muted);
+  stroke-width: 1.2;
+}
+.gantt-dep--critical {
+  stroke: var(--color-danger);
+  stroke-width: 2;
+}
+.gantt-arrow,
+.pert-arrow {
+  fill: var(--color-text-muted);
+}
+.pert {
+  overflow: auto;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.pert-node rect {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+.pert-node--critical rect {
+  stroke: var(--color-danger);
+  stroke-width: 3;
+}
+.pert-node text {
+  font-size: 12px;
+  fill: var(--color-text);
+}
+.pert-title {
+  font-weight: 700;
+}
+.pert-cp {
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--color-danger);
+}
+.pert-node:focus-visible {
+  outline: 3px solid var(--color-primary);
+}
+.pert-edge {
+  stroke: var(--color-text-muted);
+  stroke-width: 1.2;
+}
+.pert-edge--critical {
+  stroke: var(--color-danger);
+  stroke-width: 2.5;
+}
+.kanban {
+  display: grid;
+  grid-auto-columns: minmax(16rem, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-3);
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+}
+.kanban-column {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.kanban-column--target {
+  outline: 3px dashed var(--color-primary);
+}
+.kanban-column--over {
+  border-color: var(--color-danger);
+}
+.kanban-column__title {
+  font-size: var(--text-md);
+}
+.kanban-column__cards {
+  display: grid;
+  gap: var(--space-2);
+}
+.kanban-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.kanban-card[draggable='true'] {
+  cursor: grab;
+}
+.kanban-card__title,
+.kanban-card__badges {
+  margin: 0;
+}
+.kanban-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.kanban-card__label {
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+.kanban-card__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.kanban-card__facts dd {
+  margin: 0;
+}
+.kanban-card__progress {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+.calendar {
+  table-layout: fixed;
+}
+.calendar__day {
+  height: 6rem;
+  vertical-align: top;
+  border: 1px solid var(--color-border);
+}
+.calendar__day--outside {
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+}
+.calendar__day--today {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.calendar__day:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -3px;
+}
+.calendar__num {
+  display: block;
+  font-weight: 700;
+}
+.calendar__item {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  padding: 2px var(--space-1);
+  overflow: hidden;
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--color-info-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.calendar__item--late {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+.workflow-row {
+  grid-template-columns: 1fr 1.5fr 1fr 5rem auto;
+}
+@media (max-width: 40rem) {
+  .gantt__corner,
+  .gantt__labels,
+  .gantt__label {
+    width: 140px;
+  }
+  .gantt__body {
+    left: 140px;
+  }
+}

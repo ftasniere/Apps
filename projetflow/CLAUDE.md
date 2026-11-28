@@ -10,20 +10,20 @@ Le répertoire du projet est `projetflow/` (sous-dossier du dépôt `Apps`) : la
 
 Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` → `onedrive` ; `security` est transverse. `src/app.js` assemble l'application, `src/main.js` est le point d'entrée.
 
-| Dossier                   | Responsabilité                                                                                                 |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `src/ui/pages`            | Pages (liste, fiche, formulaire, tableau de bord) ; `src/ui/components` : composants réutilisables             |
-| `src/composition`         | Racine de composition : assemble dépôts et services (seul endroit hors `data/` qui importe les dépôts)         |
-| `src/ui/components`       | Composants UI réutilisables (fonctions retournant du DOM)                                                      |
-| `src/ui/layouts`, `icons` | Coquille applicative ; bibliothèque d'icônes SVG inline                                                        |
-| `src/modules`             | Modules métier : `service` (droits + validation + audit), `validator`, filtres, indicateurs, export            |
-| `src/core`                | Routeur (hash), store, notifications, erreurs, profils                                                         |
-| `src/data/schemas`        | Schémas JSON versionnés                                                                                        |
-| `src/data/migrations`     | Migrations de schéma                                                                                           |
-| `src/data/repositories`   | Accès aux données métier, uniquement via `file-store.js`                                                       |
-| `src/onedrive`            | Dossier OneDrive synchronisé (File System Access API) ; `file-store.js` = **seule** couche de lecture/écriture |
-| `src/security`            | Authentification et contrôle d'accès                                                                           |
-| `tests/`                  | `unit`, `integration`, `e2e`, `helpers`                                                                        |
+| Dossier                   | Responsabilité                                                                                                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/ui/pages`            | Pages (liste, fiche, formulaire, tableau de bord) ; `src/ui/components` : composants réutilisables                                                                                                              |
+| `src/composition`         | Racine de composition : assemble dépôts et services (seul endroit hors `data/` qui importe les dépôts)                                                                                                          |
+| `src/ui/components`       | Composants UI réutilisables (fonctions retournant du DOM)                                                                                                                                                       |
+| `src/ui/layouts`, `icons` | Coquille applicative ; bibliothèque d'icônes SVG inline                                                                                                                                                         |
+| `src/modules`             | Modules métier : `projects/` (service, validator, filtres, indicateurs, export) et `planning/` (calendrier ouvré, dépendances, CPM, planification, baseline, Kanban : fonctions **pures**, plus `task-service`) |
+| `src/core`                | Routeur (hash), store, notifications, erreurs, profils                                                                                                                                                          |
+| `src/data/schemas`        | Schémas JSON versionnés                                                                                                                                                                                         |
+| `src/data/migrations`     | Migrations de schéma                                                                                                                                                                                            |
+| `src/data/repositories`   | Accès aux données métier, uniquement via `file-store.js`                                                                                                                                                        |
+| `src/onedrive`            | Dossier OneDrive synchronisé (File System Access API) ; `file-store.js` = **seule** couche de lecture/écriture                                                                                                  |
+| `src/security`            | Authentification et contrôle d'accès                                                                                                                                                                            |
+| `tests/`                  | `unit`, `integration`, `e2e`, `helpers`                                                                                                                                                                         |
 
 `ui`, `modules` et `core` ne peuvent pas importer `onedrive/` ni `data/repositories/` (règle ESLint). Thème : jetons dans `assets/css/tokens.css`.
 
@@ -39,6 +39,9 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 
 ## Conventions de code
 
+- Planning : les modifications du planning sont des **transactions** (`task-repository.transact`) : modification, contrôle des dépendances (cycles), recalcul des dates, une seule écriture. Détails : `docs/planning.md`.
+- Dates du planning en **jours ouvrés** (`planning/calendar.js`, jours d'époque UTC) ; ne jamais manipuler de `Date` locale dans les algorithmes.
+- Un nœud DOM ne peut avoir qu'un seul parent : ne pas réutiliser le même élément dans deux conteneurs (utiliser une fabrique) ; utiliser `replace(parent, …)` (`core/dom.js`) plutôt que `replaceChildren(null)` qui affiche « null ».
 - Un module métier expose un **service** : l'UI ne passe que par lui ; le service vérifie le droit (`auth.assertCan(permission, ressource)`), valide, écrit via un **dépôt** (`data/repositories`), puis journalise (`audit.record`). Les actions `project.*`, `resource.*`, `customfield.*` sont aussi recopiées dans `audit.json`.
 - JavaScript ES modules, sans dépendance runtime ni framework.
 - DOM créé avec `h()` (`src/core/dom.js`) ; jamais d'`innerHTML` avec du contenu non statique.

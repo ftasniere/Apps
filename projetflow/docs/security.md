@@ -28,6 +28,7 @@ Matrice définie en code (`src/security/permissions.js`), figée, refus par déf
 | `projects.archive` Archiver un projet     |      ✘      |      ✔       |       ✔        |
 | `projects.delete` Suppression logique     |      ✘      |      ✘       |       ✔        |
 | `projects.export` Exporter les projets    |      ✔      |      ✔       |       ✔        |
+| `tasks.manage` Piloter le planning        |      ✘      |      ✔       |       ✔        |
 
 « Projet autorisé » : un projet de visibilité `managers` est masqué au profil Utilisateur (`can(role, permission, projet)`), voir `docs/projects.md`.
 

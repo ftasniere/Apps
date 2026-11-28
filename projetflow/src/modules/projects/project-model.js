@@ -1,4 +1,5 @@
 import { normalizeText } from '../../core/text.js';
+import { diffObjects } from '../../core/diff.js';
 
 /** Modèle projet : listes de référence, montants, codes, comparaison. Aucune donnée métier codée en dur hors énumérations. */
 
@@ -78,23 +79,8 @@ export function suggestCode(projects, year = new Date().getFullYear()) {
   return `PRJ-${year}-${String(max + 1).padStart(3, '0')}`;
 }
 
-const META = new Set(['updatedAt', 'updatedBy']);
-const canon = (value) =>
-  JSON.stringify(value, (_k, v) =>
-    v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v,
-  );
-
 /** Différence entre deux versions : seuls les champs modifiés (métadonnées de mise à jour ignorées). */
-export function diffProjects(previous, next) {
-  const oldValue = {};
-  const newValue = {};
-  for (const key of new Set([...Object.keys(previous), ...Object.keys(next)])) {
-    if (META.has(key) || canon(previous[key]) === canon(next[key])) continue;
-    if (previous[key] !== undefined) oldValue[key] = previous[key];
-    if (next[key] !== undefined) newValue[key] = next[key];
-  }
-  return { oldValue, newValue };
-}
+export const diffProjects = diffObjects;
 
 /** Codes présents plusieurs fois (insensible à la casse, hors projets supprimés) : conflit entre postes à signaler. */
 export function findDuplicateCodes(projects) {

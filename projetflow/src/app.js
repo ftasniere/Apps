@@ -20,6 +20,9 @@ import { notFoundView } from './modules/not-found/not-found-view.js';
 import { createUsersView } from './modules/settings/users.js';
 import { createDataLocationView } from './modules/settings/data-location.js';
 import { createOneDrive } from './onedrive/index.js';
+import { createPlanning } from './composition/planning.js';
+import { createPlanningPage } from './ui/pages/planning.js';
+import { createPlanningSettingsView } from './modules/settings/planning-settings.js';
 import { createProjects, forwardToSharedAudit } from './composition/projects.js';
 import { createProjectListPage } from './ui/pages/project-list.js';
 import { createProjectDetailPage } from './ui/pages/project-detail.js';
@@ -97,6 +100,7 @@ export function createApp({
 
   const projects = createProjects({ engine: onedrive.engine, auth, audit, now });
   sharedAuditSink = projects.sharedAuditSink;
+  const planning = createPlanning({ engine: onedrive.engine, auth, audit, projectService: projects.service, now });
   const onDataChanged = (listener) => onedrive.engine.onRemoteChange(listener);
 
   const guardFor = (permission) => () => {
@@ -153,6 +157,16 @@ export function createApp({
   const projectDashboard = createProjectDashboardPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
   const projectDetail = createProjectDetailPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
   const projectForm = createProjectFormPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
+  const planningPage = createPlanningPage({
+    ...pageDeps,
+    service: planning.service,
+    router: { navigate: (path) => router.navigate(path) },
+  });
+  const planningSettingsView = createPlanningSettingsView({
+    settings: planning.settings,
+    notifier,
+    router: { navigate: (path) => router.navigate(path) },
+  });
   const customFieldsView = createCustomFieldsView({
     customFields: projects.customFields,
     notifier,
@@ -182,6 +196,13 @@ export function createApp({
         render: projectForm,
       },
       {
+        path: '/projets/:id/planning/:vue',
+        title: 'Planning',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: planningPage,
+      },
+      {
         path: '/projets/:id/modifier',
         title: 'Modifier le projet',
         permission: 'projects.update',
@@ -196,6 +217,13 @@ export function createApp({
         render: projectDetail,
       },
       { path: '/projets/:id', title: 'Projet', permission: 'projects.read', guard: guardFor('projects.read'), render: projectDetail },
+      {
+        path: '/parametres/planning',
+        title: 'Réglages du planning',
+        permission: 'settings.global.update',
+        guard: guardFor('settings.global.update'),
+        render: planningSettingsView,
+      },
       {
         path: '/parametres/champs-personnalises',
         title: 'Champs personnalisés',
@@ -263,6 +291,7 @@ export function createApp({
       { path: '/projets/tableau-de-bord', label: 'Tableau de bord', icon: 'portefeuille', permission: 'projects.read' },
       { path: '/parametres/utilisateurs', label: 'Utilisateurs', icon: 'parametres', permission: 'users.manage' },
       { path: '/parametres/emplacement', label: 'Emplacement des données', icon: 'nuage', permission: 'onedrive.select-folder' },
+      { path: '/parametres/planning', label: 'Réglages du planning', icon: 'planning', permission: 'settings.global.update' },
       { path: '/parametres/champs-personnalises', label: 'Champs personnalisés', icon: 'parametres', permission: 'settings.global.update' },
     ],
     profile: h(
@@ -323,6 +352,7 @@ export function createApp({
     session,
     onedrive,
     projects,
+    planning,
     async start() {
       root.replaceChildren(shell.element);
       removeErrorHandlers = installGlobalErrorHandlers(win, notifier);

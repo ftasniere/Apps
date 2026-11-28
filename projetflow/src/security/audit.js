@@ -40,6 +40,19 @@ export const AUDIT_ACTIONS = Object.freeze([
   'resource.create',
   'customfield.create',
   'customfield.update',
+  // Planning
+  'task.create',
+  'task.update',
+  'task.delete',
+  'task.duplicate',
+  'milestone.create',
+  'milestone.update',
+  'milestone.delete',
+  'baseline.create',
+  'schedule.recompute',
+  'workflow.update',
+  'holiday.create',
+  'holiday.delete',
 ]);
 
 const SENSITIVE_KEY = /password|passwd|hash|salt|token|secret/i;
