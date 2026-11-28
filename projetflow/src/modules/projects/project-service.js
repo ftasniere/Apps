@@ -7,6 +7,7 @@ import { newId } from '../../core/ids.js';
 import { validateProject } from './project-validator.js';
 import { filterProjects, sortProjects, paginate } from './project-filters.js';
 import { computeKpis } from './project-kpis.js';
+import { criticalThreshold, MATRIX_ID } from '../governance/risk-matrix.js';
 import { projectsToCsv, projectsToJson } from './project-export.js';
 import { diffProjects, findDuplicateCodes, isClosed, suggestCode } from './project-model.js';
 
@@ -233,12 +234,14 @@ export function createProjectService({ repos, customFields, auth, audit, engine,
     },
 
     async kpis() {
-      const [projects, risks, decisions] = await Promise.all([
+      const [projects, risks, decisions, governance] = await Promise.all([
         loadAll(),
         readCollection('risks', 'risks'),
         readCollection('decisions', 'decisions'),
+        readCollection('settings', 'governance'),
       ]);
-      return computeKpis({ projects, risks, decisions, today: today() });
+      const matrix = governance.find((g) => g.id === MATRIX_ID);
+      return computeKpis({ projects, risks, decisions, today: today(), riskThreshold: criticalThreshold(matrix) });
     },
 
     async exportAs(format, criteria = {}, sort) {

@@ -23,6 +23,9 @@ export const PERMISSIONS = Object.freeze({
   'projects.delete': row(false, false, true),
   'projects.export': row(true, true, true),
   'tasks.manage': row(false, true, true),
+  'decisions.manage': row(false, true, true),
+  'decisions.decide': row(false, true, true),
+  'alerts.acknowledge': row(false, true, true),
 });
 
 /**

@@ -942,3 +942,38 @@ textarea.input {
     left: 140px;
   }
 }
+
+/* Gouvernance : matrice des risques (le niveau est toujours écrit en texte dans la cellule) */
+.risk-matrix__cell {
+  vertical-align: top;
+  min-width: 7rem;
+}
+.risk-matrix__cell ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1rem;
+  font-size: 0.85em;
+}
+.risk-matrix__cell--success {
+  background: var(--color-success-bg);
+}
+.risk-matrix__cell--info {
+  background: var(--color-info-bg);
+}
+.risk-matrix__cell--warning {
+  background: var(--color-warning-bg);
+}
+.risk-matrix__cell--danger {
+  background: var(--color-danger-bg);
+}
+.meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+.meta dt {
+  color: var(--color-text-muted);
+}
+.meta dd {
+  margin: 0;
+}

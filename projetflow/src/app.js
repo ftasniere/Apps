@@ -21,6 +21,15 @@ import { createUsersView } from './modules/settings/users.js';
 import { createDataLocationView } from './modules/settings/data-location.js';
 import { createOneDrive } from './onedrive/index.js';
 import { createPlanning } from './composition/planning.js';
+import { createGovernance } from './composition/governance.js';
+import { createGovernanceShell } from './ui/pages/governance-shell.js';
+import { createRisksView, createMatrixView, createActionsView } from './ui/pages/risks.js';
+import { createDecisionsView } from './ui/pages/decisions.js';
+import { createChangeRequestsView } from './ui/pages/change-requests.js';
+import { createSteeringCommitteeView } from './ui/pages/steering-committee.js';
+import { createGovernanceAuditView } from './ui/pages/governance-audit.js';
+import { createAlertsPage } from './ui/pages/alerts.js';
+import { createGovernanceSettingsView } from './modules/settings/governance-settings.js';
 import { createPlanningPage } from './ui/pages/planning.js';
 import { createPlanningSettingsView } from './modules/settings/planning-settings.js';
 import { createProjects, forwardToSharedAudit } from './composition/projects.js';
@@ -101,7 +110,33 @@ export function createApp({
   const projects = createProjects({ engine: onedrive.engine, auth, audit, now });
   sharedAuditSink = projects.sharedAuditSink;
   const planning = createPlanning({ engine: onedrive.engine, auth, audit, projectService: projects.service, now });
+  const governance = createGovernance({
+    engine: onedrive.engine,
+    auth,
+    audit,
+    projectService: projects.service,
+    auditRepo: projects.repos.audit,
+    now,
+  });
   const onDataChanged = (listener) => onedrive.engine.onRemoteChange(listener);
+
+  // Alertes critiques : notification quand leur nombre augmente (connexion, données modifiées par un autre poste).
+  let knownCritical = null;
+  const checkAlerts = async () => {
+    if (onedrive.access.state() !== 'ready') return; // jamais de lecture tant que le dossier n'est pas prêt
+    try {
+      const { critical } = await governance.alerts.count();
+      if (knownCritical !== null && critical > knownCritical) {
+        notifier.notify({ level: 'warning', message: `${critical} alerte(s) critique(s) à traiter : voir la page Alertes.` });
+      }
+      knownCritical = critical;
+    } catch {
+      /* données indisponibles : aucune notification */
+    }
+  };
+  onedrive.engine.onRemoteChange((domain) => {
+    if (['risks', 'projects', 'decisions', 'settings', 'tasks'].includes(domain)) checkAlerts();
+  });
 
   const guardFor = (permission) => () => {
     if (auth.can(permission)) return undefined;
@@ -167,6 +202,37 @@ export function createApp({
     notifier,
     router: { navigate: (path) => router.navigate(path) },
   });
+  const governanceShell = createGovernanceShell({
+    views: {
+      risques: createRisksView({ risks: governance.risks }),
+      matrice: createMatrixView({ risks: governance.risks }),
+      actions: createActionsView({ risks: governance.risks }),
+      decisions: createDecisionsView({ decisions: governance.decisions }),
+      changements: createChangeRequestsView({ changes: governance.changes }),
+      comite: createSteeringCommitteeView({ meetings: governance.meetings }),
+      historique: createGovernanceAuditView({ history: governance.history }),
+    },
+    getProject: governance.getProject,
+    listResources: governance.listResources,
+    auth,
+    notifier,
+    router: { navigate: (path) => router.navigate(path) },
+    onDataChanged,
+    now,
+  });
+  const alertsPage = createAlertsPage({
+    alerts: governance.alerts,
+    listProjects: governance.listProjects,
+    auth,
+    notifier,
+    router: { navigate: (path) => router.navigate(path) },
+    onDataChanged,
+  });
+  const governanceSettingsView = createGovernanceSettingsView({
+    settings: governance.settings,
+    notifier,
+    router: { navigate: (path) => router.navigate(path) },
+  });
   const customFieldsView = createCustomFieldsView({
     customFields: projects.customFields,
     notifier,
@@ -203,6 +269,14 @@ export function createApp({
         render: planningPage,
       },
       {
+        path: '/projets/:id/gouvernance/:vue',
+        title: 'Gouvernance',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: governanceShell,
+      },
+      { path: '/alertes', title: 'Alertes', permission: 'projects.read', guard: guardFor('projects.read'), render: alertsPage },
+      {
         path: '/projets/:id/modifier',
         title: 'Modifier le projet',
         permission: 'projects.update',
@@ -223,6 +297,13 @@ export function createApp({
         permission: 'settings.global.update',
         guard: guardFor('settings.global.update'),
         render: planningSettingsView,
+      },
+      {
+        path: '/parametres/gouvernance',
+        title: 'Réglages de la gouvernance',
+        permission: 'settings.global.update',
+        guard: guardFor('settings.global.update'),
+        render: governanceSettingsView,
       },
       {
         path: '/parametres/champs-personnalises',
@@ -289,9 +370,11 @@ export function createApp({
       { path: '/', label: 'Accueil', icon: 'accueil' },
       { path: '/projets', label: 'Projets', icon: 'projet', permission: 'projects.read' },
       { path: '/projets/tableau-de-bord', label: 'Tableau de bord', icon: 'portefeuille', permission: 'projects.read' },
+      { path: '/alertes', label: 'Alertes', icon: 'risque', permission: 'projects.read' },
       { path: '/parametres/utilisateurs', label: 'Utilisateurs', icon: 'parametres', permission: 'users.manage' },
       { path: '/parametres/emplacement', label: 'Emplacement des données', icon: 'nuage', permission: 'onedrive.select-folder' },
       { path: '/parametres/planning', label: 'Réglages du planning', icon: 'planning', permission: 'settings.global.update' },
+      { path: '/parametres/gouvernance', label: 'Réglages de la gouvernance', icon: 'risque', permission: 'settings.global.update' },
       { path: '/parametres/champs-personnalises', label: 'Champs personnalisés', icon: 'parametres', permission: 'settings.global.update' },
     ],
     profile: h(
@@ -326,7 +409,11 @@ export function createApp({
 
   auth.onChange((state, { reason }) => {
     store.setState({ profile: state.profile, user: state.user, mustChangePassword: state.mustChangePassword });
-    if (reason === 'login') notifier.notify({ level: 'success', message: `Connecté : ${state.user.displayName}.` });
+    if (reason === 'login') {
+      notifier.notify({ level: 'success', message: `Connecté : ${state.user.displayName}.` });
+      knownCritical = null;
+      checkAlerts();
+    }
     if (reason === 'logout') notifier.notify({ level: 'info', message: 'Vous êtes déconnecté.' });
     if (reason === 'expired') notifier.notify({ level: 'warning', message: 'Votre session a expiré. Reconnectez-vous.' });
     if (['login', 'logout', 'expired'].includes(reason)) router.refresh(); // droits et actions de la page à jour
@@ -353,6 +440,7 @@ export function createApp({
     onedrive,
     projects,
     planning,
+    governance,
     async start() {
       root.replaceChildren(shell.element);
       removeErrorHandlers = installGlobalErrorHandlers(win, notifier);

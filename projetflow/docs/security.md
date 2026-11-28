@@ -13,22 +13,25 @@ ProjetFlow n'a pas de serveur : l'authentification s'exécute dans le navigateur
 
 Matrice définie en code (`src/security/permissions.js`), figée, refus par défaut. Tout nouveau module y déclare ses permissions.
 
-| Permission                                | Utilisateur | Gestionnaire | Administrateur |
-| ----------------------------------------- | :---------: | :----------: | :------------: |
-| `projects.read` Consulter un projet       |      ✔      |      ✔       |       ✔        |
-| `projects.create` Créer un projet         |      ✘      |      ✔       |       ✔        |
-| `projects.update` Modifier un projet      |      ✘      |      ✔       |       ✔        |
-| `risks.manage` Gérer les risques          |      ✘      |      ✔       |       ✔        |
-| `resources.manage` Gérer les ressources   |      ✘      |      ✔       |       ✔        |
-| `users.manage` Gérer les utilisateurs     |      ✘      |      ✘       |       ✔        |
-| `onedrive.select-folder` Dossier OneDrive |      ✘      |      ✘       |       ✔        |
-| `settings.global.update` Paramétrage      |      ✘      |      ✘       |       ✔        |
-| `audit.read` Consulter l'audit            |      ✘      |      ✔       |       ✔        |
-| `account.change-own-password`             |      ✘      |      ✔       |       ✔        |
-| `projects.archive` Archiver un projet     |      ✘      |      ✔       |       ✔        |
-| `projects.delete` Suppression logique     |      ✘      |      ✘       |       ✔        |
-| `projects.export` Exporter les projets    |      ✔      |      ✔       |       ✔        |
-| `tasks.manage` Piloter le planning        |      ✘      |      ✔       |       ✔        |
+| Permission                                              | Utilisateur | Gestionnaire | Administrateur |
+| ------------------------------------------------------- | :---------: | :----------: | :------------: |
+| `projects.read` Consulter un projet                     |      ✔      |      ✔       |       ✔        |
+| `projects.create` Créer un projet                       |      ✘      |      ✔       |       ✔        |
+| `projects.update` Modifier un projet                    |      ✘      |      ✔       |       ✔        |
+| `risks.manage` Gérer les risques                        |      ✘      |      ✔       |       ✔        |
+| `resources.manage` Gérer les ressources                 |      ✘      |      ✔       |       ✔        |
+| `users.manage` Gérer les utilisateurs                   |      ✘      |      ✘       |       ✔        |
+| `onedrive.select-folder` Dossier OneDrive               |      ✘      |      ✘       |       ✔        |
+| `settings.global.update` Paramétrage                    |      ✘      |      ✘       |       ✔        |
+| `audit.read` Consulter l'audit                          |      ✘      |      ✔       |       ✔        |
+| `account.change-own-password`                           |      ✘      |      ✔       |       ✔        |
+| `projects.archive` Archiver un projet                   |      ✘      |      ✔       |       ✔        |
+| `projects.delete` Suppression logique                   |      ✘      |      ✘       |       ✔        |
+| `projects.export` Exporter les projets                  |      ✔      |      ✔       |       ✔        |
+| `tasks.manage` Piloter le planning                      |      ✘      |      ✔       |       ✔        |
+| `decisions.manage` Décisions, changements, comités      |      ✘      |      ✔       |       ✔        |
+| `decisions.decide` Trancher une décision ou une demande |      ✘      |      ✔       |       ✔        |
+| `alerts.acknowledge` Acquitter une alerte               |      ✘      |      ✔       |       ✔        |
 
 « Projet autorisé » : un projet de visibilité `managers` est masqué au profil Utilisateur (`can(role, permission, projet)`), voir `docs/projects.md`.
 

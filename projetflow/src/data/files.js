@@ -13,9 +13,9 @@ export const DATA_FILES = Object.freeze({
   risks: define('risks.json', ['risks']),
   resources: define('resources.json', ['resources', 'skills', 'assignments']),
   documents: define('documents.json', ['documents']),
-  decisions: define('decisions.json', ['decisions', 'changeRequests']),
+  decisions: define('decisions.json', ['decisions', 'changeRequests', 'meetings', 'alertAcks']),
   portfolio: define('portfolio.json', ['programs', 'directions', 'strategicObjectives', 'portfolioEntries']),
-  settings: define('settings.json', ['customFields', 'workflows', 'holidays', 'projectTemplates']),
+  settings: define('settings.json', ['customFields', 'workflows', 'holidays', 'projectTemplates', 'governance']),
   audit: define('audit.json', ['entries']),
 });
 

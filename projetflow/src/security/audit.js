@@ -53,6 +53,31 @@ export const AUDIT_ACTIONS = Object.freeze([
   'workflow.update',
   'holiday.create',
   'holiday.delete',
+  // Gouvernance (transmises aussi à audit.json)
+  'risk.create',
+  'risk.update',
+  'risk.close',
+  'risk.reopen',
+  'risk.delete',
+  'riskaction.create',
+  'riskaction.update',
+  'decision.create',
+  'decision.update',
+  'decision.decide',
+  'decision.version',
+  'decision.delete',
+  'change.create',
+  'change.update',
+  'change.submit',
+  'change.evaluate',
+  'change.decide',
+  'change.cancel',
+  'meeting.create',
+  'meeting.update',
+  'meeting.close',
+  'meeting.delete',
+  'governance.settings.update',
+  'alert.acknowledge',
 ]);
 
 const SENSITIVE_KEY = /password|passwd|hash|salt|token|secret/i;
@@ -71,7 +96,7 @@ function scrub(value) {
 
 export function createAuditLog({ sink, now = Date.now }) {
   return {
-    async record({ action, actorId = null, objectType, objectId, oldValue, newValue, reason }) {
+    async record({ action, actorId = null, objectType, objectId, oldValue, newValue, reason, projectId }) {
       if (!AUDIT_ACTIONS.includes(action)) throw new AppError('E_AUDIT', `Action d’audit inconnue : ${action}`);
       const entry = {
         id: newId('aud', { now: now() }),
@@ -80,6 +105,7 @@ export function createAuditLog({ sink, now = Date.now }) {
         action,
         objectType,
         objectId,
+        ...(projectId === undefined ? {} : { projectId }),
         ...(oldValue === undefined ? {} : { oldValue: scrub(oldValue) }),
         ...(newValue === undefined ? {} : { newValue: scrub(newValue) }),
         ...(reason === undefined ? {} : { reason }),

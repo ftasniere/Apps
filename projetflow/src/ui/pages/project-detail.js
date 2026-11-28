@@ -281,7 +281,14 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
         }),
       );
 
-      const related_ = (rows, columns, module) => (rows.length ? table({ caption: module, columns, rows }) : pending(module));
+      const related_ = (rows, columns, module, empty) =>
+        rows.length ? table({ caption: module, columns, rows }) : empty ? h('p', { class: 'empty' }, empty) : pending(module);
+      const governanceLinks = (links) =>
+        h(
+          'p',
+          { class: 'toolbar', 'data-role': 'governance-links' },
+          ...links.map(([slug, label]) => h('a', { class: 'btn btn--secondary', href: `#/projets/${id}/gouvernance/${slug}` }, label)),
+        );
       const equipe = h(
         'div',
         { class: 'stack' },
@@ -374,13 +381,23 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
             {
               id: 'risques',
               label: 'Risques',
-              content: related_(
-                related.risks,
-                [
-                  { key: 'title', label: 'Risque', render: (r) => r.title ?? r.name ?? r.id },
-                  { key: 'criticality', label: 'Criticité', render: (r) => r.criticality ?? '—' },
-                ],
-                'Risques',
+              content: h(
+                'div',
+                { class: 'stack' },
+                governanceLinks([
+                  ['risques', 'Registre des risques'],
+                  ['matrice', 'Matrice'],
+                  ['actions', 'Plan d’actions'],
+                ]),
+                related_(
+                  related.risks,
+                  [
+                    { key: 'title', label: 'Risque', render: (r) => r.title ?? r.name ?? r.id },
+                    { key: 'criticality', label: 'Criticité', render: (r) => r.criticality ?? '—' },
+                  ],
+                  'Risques',
+                  'Aucun risque enregistré.',
+                ),
               ),
             },
             { id: 'equipe', label: 'Équipe', content: equipe },
@@ -399,13 +416,24 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
             {
               id: 'decisions',
               label: 'Décisions',
-              content: related_(
-                related.decisions,
-                [
-                  { key: 'subject', label: 'Sujet', render: (d) => d.subject ?? d.title ?? d.id },
-                  { key: 'status', label: 'Statut', render: (d) => d.status ?? '—' },
-                ],
-                'Décisions',
+              content: h(
+                'div',
+                { class: 'stack' },
+                governanceLinks([
+                  ['decisions', 'Registre des décisions'],
+                  ['changements', 'Demandes de changement'],
+                  ['comite', 'Comités de pilotage'],
+                  ['historique', 'Historique de gouvernance'],
+                ]),
+                related_(
+                  related.decisions,
+                  [
+                    { key: 'subject', label: 'Sujet', render: (d) => d.subject ?? d.title ?? d.id },
+                    { key: 'status', label: 'Statut', render: (d) => d.status ?? '—' },
+                  ],
+                  'Décisions',
+                  'Aucune décision enregistrée.',
+                ),
               ),
             },
             { id: 'historique', label: 'Historique', content: historique },

@@ -19,6 +19,9 @@ const MATRIX = [
   ['projects.delete', false, false, true],
   ['projects.export', true, true, true],
   ['tasks.manage', false, true, true],
+  ['decisions.manage', false, true, true],
+  ['decisions.decide', false, true, true],
+  ['alerts.acknowledge', false, true, true],
 ];
 
 test('la matrice correspond exactement à la spécification', () => {
