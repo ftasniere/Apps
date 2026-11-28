@@ -1,41 +1,84 @@
 # ProjetFlow
 
-Application web locale (HTML5 + JS ES modules, sans serveur applicatif, sans framework) de gestion de projets et de portefeuille (PMBOK / PRINCE2). Données = fichiers JSON dans un dossier OneDrive, strictement séparés de l'application. Profils : Utilisateur (défaut), Gestionnaire, Administrateur.
+## Objectif
+
+Application HTML de gestion de projets et de portefeuille (inspirée PMBOK / PRINCE2), **sans serveur applicatif**. Les données sont des fichiers JSON dans un dossier OneDrive, strictement séparés du code. IndexedDB ne contient que la configuration locale, la session, les brouillons et la référence du répertoire OneDrive. Trois rôles : Utilisateur (défaut), Gestionnaire, Administrateur.
+
+Le répertoire du projet est `projetflow/` (sous-dossier du dépôt `Apps`) : lancer les commandes depuis ce dossier.
+
+## Architecture
+
+Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` → `onedrive` ; `security` est transverse. `src/app.js` assemble l'application, `src/main.js` est le point d'entrée.
+
+| Dossier                   | Responsabilité                                                  |
+| ------------------------- | --------------------------------------------------------------- |
+| `src/ui/components`       | Composants UI réutilisables (fonctions retournant du DOM)       |
+| `src/ui/layouts`, `icons` | Coquille applicative ; bibliothèque d'icônes SVG inline         |
+| `src/modules`             | Modules métier (une vue/fonctionnalité par sous-dossier)        |
+| `src/core`                | Routeur (hash), store, notifications, erreurs, profils          |
+| `src/data/schemas`        | Schémas JSON versionnés                                         |
+| `src/data/migrations`     | Migrations de schéma                                            |
+| `src/data/repositories`   | Accès aux données métier, uniquement via `file-store.js`        |
+| `src/onedrive`            | Microsoft Graph ; `file-store.js` = **seule** couche d'écriture |
+| `src/security`            | Authentification et contrôle d'accès                            |
+| `tests/`                  | `unit`, `integration`, `e2e`, `helpers`                         |
+
+`ui`, `modules` et `core` ne peuvent pas importer `onedrive/` ni `data/repositories/` (règle ESLint). Thème : jetons dans `assets/css/tokens.css`.
 
 ## Commandes
 
-- `npm run dev` : serveur statique de dev (http://localhost:5173) — outil de dev uniquement
-- `npm test` : unitaires + intégration (`node:test` + jsdom) ; `test:unit`, `test:integration`
-- `npm run test:e2e` : build puis Playwright sur `dist/projetflow.html` (`PLAYWRIGHT_CHROMIUM_PATH` pour un Chromium préinstallé)
-- `npm run lint` / `npm run format` (`format:check` pour vérifier)
-- `npm run build` : `dist/projetflow.html` mono-fichier, ouvrable en `file://` (les modules ES externes y sont bloqués par CORS)
+À exécuter depuis `projetflow/` :
 
-## Architecture (couches, dépendances vers le bas uniquement)
+- `npm run dev` : serveur statique sur http://localhost:5173/index.html (développement uniquement).
+- `npm test` : unitaires + intégration. Séparément : `npm run test:unit`, `npm run test:integration`.
+- `npm run test:e2e` : build puis Playwright sur `dist/projetflow.html`. Avec le Chromium préinstallé, définir `PLAYWRIGHT_CHROMIUM_PATH` vers son exécutable.
+- `npm run lint` ; `npm run format` (écrit) ; `npm run format:check` (vérifie).
+- `npm run build` : produit `dist/projetflow.html`, fichier unique ouvrable en `file://` (les modules ES externes y sont bloqués par CORS ; ne pas tester l'app source en `file://`).
 
-`src/ui` (composants, layouts, icônes) → `src/modules` (vues/fonctionnalités) → `src/core` (router hash, store, notifications, erreurs) → `src/data` (schémas, migrations, repositories) → `src/onedrive` (accès Graph) ; `src/security` transverse. `src/app.js` assemble tout ; `src/main.js` est le point d'entrée.
+## Conventions de code
 
-- `ui`, `modules` et `core` n'importent jamais `onedrive/` ni `data/repositories/` (règle ESLint).
-- Pictogrammes : SVG inline via `icon(name, { title? })` ; décoratif par défaut (`aria-hidden`), `title` ⇒ `role="img"`.
-- Design system : jetons dans `assets/css/tokens.css` ; composants dans `components.css`.
+- JavaScript ES modules, sans dépendance runtime ni framework.
+- DOM créé avec `h()` (`src/core/dom.js`) ; jamais d'`innerHTML` avec du contenu non statique.
+- Messages d'interface en **français** ; code, identifiants et commentaires techniques en anglais.
+- Icônes : SVG inline via `icon(name, { title? })` ; ajouter toute nouvelle icône dans `src/ui/icons/icons.js` avec son test.
+- Pas de style en dur dans les composants : variables CSS de `tokens.css`.
+- Aucune donnée métier codée en dur dans les sources.
 
-## Conventions
+## Règles de données JSON
 
-- Code et identifiants en anglais ; interface et docs en français. ES modules, pas de dépendance runtime.
-- Une fonction de création par composant (`button()`, `card()`…), DOM via `h()` ; jamais `innerHTML` avec du contenu non statique.
-- Tests écrits avant l'implémentation. Commits conventionnels (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
+- **Toute écriture OneDrive passe par `src/onedrive/file-store.js`**, jamais par un appel Graph direct.
+- Chaque fichier JSON porte un champ de version de schéma ; chaque schéma est dans `src/data/schemas`.
+- Toute modification de schéma exige une **migration versionnée** dans `src/data/migrations` (avec test).
+- Les écritures concurrentes ne doivent jamais écraser silencieusement : contrôle de version (ETag) et détection de conflit, résolution explicite par l'utilisateur.
+- Les données restent utilisables hors connexion : brouillons en IndexedDB, resynchronisation ensuite.
 
-## Sécurité et données
+## Sécurité
 
-- Aucun secret, jeton ou mot de passe en clair dans le code, les tests ou Git (`.env*` ignorés).
-- Aucune donnée métier codée en dur.
-- **Toute écriture OneDrive passe par `src/onedrive/file-store.js`** (ETag, détection de conflit : jamais d'écrasement silencieux ; file hors-ligne).
-- Schémas JSON versionnés ; tout changement de schéma = migration dans `src/data/migrations/`.
-- IndexedDB : configuration locale, session, brouillons, référence du répertoire OneDrive.
+- Identifiants et mots de passe : jamais stockés en clair (hachage salé uniquement).
+- Jetons Microsoft : jamais stockés en clair, jamais dans le dépôt, les tests, les logs ni les messages d'erreur.
+- Aucun secret dans le code ni dans Git ; `.env*`, `*.pem`, `*.key` sont ignorés.
+- Les profils Gestionnaire et Administrateur exigent une authentification ; sélection du répertoire OneDrive réservée à l'Administrateur.
+- Les erreurs inconnues n'exposent aucun détail technique à l'utilisateur (`toUserMessage`).
 
-## État actuel
+## Tests
 
-Squelette seulement : routeur, store, notifications, design system, icônes, modale Profil (sans authentification). Non implémenté : auth des profils, accès OneDrive/Graph, IndexedDB, schémas, `file-store.js`.
+- Dans `tests/` : `unit/` (logique, composants), `integration/` (assemblage jsdom), `e2e/` (Playwright sur le build).
+- Écrire les tests avant l'implémentation ; les exécuter avant toute validation ou commit.
+- Les tests n'utilisent ni vrais jetons, ni vrais mots de passe, ni vrai OneDrive.
+
+## Accessibilité
+
+Obligatoire : navigation clavier complète, focus visible, libellés ARIA (champs, boutons-icônes, régions), contrastes suffisants (clair et sombre), information jamais portée par la couleur seule. Icônes décoratives en `aria-hidden`, icônes porteuses de sens avec `title`.
 
 ## Définition de terminé
 
-Tests écrits et verts (`npm test`), `npm run lint` et `npm run build` sans erreur, aucune erreur console au chargement (e2e), aucun secret ajouté, docs et `CLAUDE.md` à jour, commit conventionnel.
+1. Tests écrits et `npm test` vert ; `npm run test:e2e` vert si l'interface change.
+2. `npm run lint`, `npm run format:check` et `npm run build` sans erreur.
+3. Aucune erreur console au chargement.
+4. Migration + test pour tout changement de schéma.
+5. Aucun secret ajouté ; `CLAUDE.md` et `docs/` à jour si l'architecture change.
+6. Commit conventionnel.
+
+## Format des commits
+
+Conventional Commits : `type(portée optionnelle): description` à l'impératif, en minuscules. Types : `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`, `build`, `ci`, `perf`. Changement incompatible : `!` après le type.
