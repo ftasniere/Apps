@@ -5,7 +5,18 @@ import { EVENTS, DEFAULT_RULES, validateRules, recipientsFor, isVisibleTo } from
 test('événements notifiables et règles par défaut valides', () => {
   assert.deepEqual(
     EVENTS.map((e) => e.code),
-    ['approval.requested', 'approval.decided', 'project.transition', 'template.applied', 'alert.critical'],
+    [
+      'approval.requested',
+      'approval.decided',
+      'project.transition',
+      'template.applied',
+      'alert.critical',
+      'document.review.requested',
+      'document.review.completed',
+      'document.validation.requested',
+      'document.validated',
+      'document.published',
+    ],
   );
   assert.deepEqual(validateRules(DEFAULT_RULES), {});
 });
@@ -30,8 +41,34 @@ test('destinataires : rôles de la règle, demandeur, règles désactivées igno
     { id: 'b', event: 'approval.decided', roles: ['admin'], enabled: true },
     { id: 'c', event: 'approval.decided', roles: ['manager'], enabled: false },
   ];
-  assert.deepEqual(recipientsFor(rules, 'approval.decided', { requesterId: 'usr_1' }), { roles: ['admin'], userIds: ['usr_1'] });
-  assert.deepEqual(recipientsFor(rules, 'project.transition', {}), { roles: [], userIds: [] });
+  assert.deepEqual(recipientsFor(rules, 'approval.decided', { requesterId: 'usr_1' }), {
+    roles: ['admin'],
+    userIds: ['usr_1'],
+    logins: [],
+  });
+  assert.deepEqual(recipientsFor(rules, 'project.transition', {}), { roles: [], userIds: [], logins: [] });
+});
+
+test('documents : destinataires désignés par l’action (comptes, identifiants de connexion, rôles de repli)', () => {
+  const rules = [{ id: 'd', event: 'document.published', roles: [], toInvolved: true, enabled: true }];
+  const recipients = recipientsFor(rules, 'document.published', {
+    involvedUserIds: ['usr_1'],
+    involvedLogins: ['alex'],
+    involvedRoles: ['manager'],
+  });
+  assert.deepEqual(recipients, { roles: ['manager'], userIds: ['usr_1'], logins: ['alex'] });
+  assert.deepEqual(recipientsFor([{ ...rules[0], enabled: false }], 'document.published', { involvedLogins: ['alex'] }), {
+    roles: [],
+    userIds: [],
+    logins: [],
+  });
+  assert.deepEqual(validateRules(rules), {}, 'une règle « personnes concernées » est valide sans rôle');
+});
+
+test('visibilité d’une notification par identifiant de connexion', () => {
+  const n = { recipients: { roles: [], userIds: [], logins: ['alex'] } };
+  assert.equal(isVisibleTo(n, { role: 'manager', userId: 'usr_1', login: 'alex' }), true);
+  assert.equal(isVisibleTo(n, { role: 'manager', userId: 'usr_1', login: 'sam' }), false);
 });
 
 test('visibilité d’une notification : par rôle ou par personne', () => {

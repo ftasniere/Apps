@@ -14,6 +14,11 @@ export const EVENTS = Object.freeze(
     { code: 'project.transition', label: 'Changement de statut d’un projet' },
     { code: 'template.applied', label: 'Modèle de projet appliqué' },
     { code: 'alert.critical', label: 'Alerte critique' },
+    { code: 'document.review.requested', label: 'Demande de revue d’un document' },
+    { code: 'document.review.completed', label: 'Revue d’un document terminée' },
+    { code: 'document.validation.requested', label: 'Document à valider' },
+    { code: 'document.validated', label: 'Décision de validation d’un document' },
+    { code: 'document.published', label: 'Publication d’un document' },
   ].map((e) => Object.freeze(e)),
 );
 const ROLES = ['manager', 'admin'];
@@ -26,6 +31,18 @@ export const DEFAULT_RULES = Object.freeze([
   Object.freeze({ id: 'rule-project-transition', event: 'project.transition', roles: ['admin'], enabled: false }),
   Object.freeze({ id: 'rule-template-applied', event: 'template.applied', roles: ['admin'], enabled: false }),
   Object.freeze({ id: 'rule-alert-critical', event: 'alert.critical', roles: ['manager', 'admin'], enabled: false }),
+  // Documentation projet : destinataires désignés par l'action (relecteurs, validateur, liste de diffusion).
+  Object.freeze({ id: 'rule-document-review-requested', event: 'document.review.requested', roles: [], toInvolved: true, enabled: true }),
+  Object.freeze({ id: 'rule-document-review-completed', event: 'document.review.completed', roles: [], toInvolved: true, enabled: true }),
+  Object.freeze({
+    id: 'rule-document-validation-requested',
+    event: 'document.validation.requested',
+    roles: [],
+    toInvolved: true,
+    enabled: true,
+  }),
+  Object.freeze({ id: 'rule-document-validated', event: 'document.validated', roles: [], toInvolved: true, enabled: true }),
+  Object.freeze({ id: 'rule-document-published', event: 'document.published', roles: [], toInvolved: true, enabled: true }),
 ]);
 
 export function validateRules(rules) {
@@ -38,32 +55,49 @@ export function validateRules(rules) {
     if (typeof r.enabled !== 'boolean') errors[`${i}.enabled`] = 'Activation oui/non attendue.';
     const roles = r.roles ?? [];
     if (!Array.isArray(roles) || roles.some((x) => !ROLES.includes(x))) errors[`${i}.roles`] = 'Rôle destinataire inconnu.';
-    else if (!roles.length && !r.toRequester && !r.toApprovers) errors[`${i}.roles`] = 'Choisissez au moins un destinataire.';
+    else if (!roles.length && !r.toRequester && !r.toApprovers && !r.toInvolved)
+      errors[`${i}.roles`] = 'Choisissez au moins un destinataire.';
   });
   return errors;
 }
 
 /** Destinataires d'un événement : rôles + personnes (demandeur), règles désactivées ignorées. */
-export function recipientsFor(rules, event, { requesterId, approverRoles = [] } = {}) {
+export function recipientsFor(
+  rules,
+  event,
+  { requesterId, approverRoles = [], involvedUserIds = [], involvedLogins = [], involvedRoles = [] } = {},
+) {
   const roles = new Set();
   const userIds = new Set();
+  const logins = new Set();
   for (const rule of rules.filter((r) => r.enabled && r.event === event)) {
     (rule.roles ?? []).forEach((r) => roles.add(r));
     if (rule.toApprovers) approverRoles.forEach((r) => roles.add(r));
     if (rule.toRequester && requesterId) userIds.add(requesterId);
+    if (rule.toInvolved) {
+      involvedUserIds.forEach((id) => userIds.add(id));
+      involvedLogins.forEach((login) => logins.add(login));
+      involvedRoles.forEach((r) => roles.add(r));
+    }
   }
-  return { roles: [...roles], userIds: [...userIds] };
+  return { roles: [...roles], userIds: [...userIds], logins: [...logins] };
 }
 
-export const isVisibleTo = (notification, { role, userId }) =>
-  notification.recipients.roles.includes(role) || (Boolean(userId) && notification.recipients.userIds.includes(userId));
+export const isVisibleTo = (notification, { role, userId, login }) =>
+  notification.recipients.roles.includes(role) ||
+  (Boolean(userId) && notification.recipients.userIds.includes(userId)) ||
+  (Boolean(login) && (notification.recipients.logins ?? []).includes(login));
 
 export function createNotificationsService({ repo, auth, audit, now = Date.now }) {
-  const me = () => ({ role: auth.state().profile, userId: auth.state().user?.id ?? null });
+  const me = () => ({ role: auth.state().profile, userId: auth.state().user?.id ?? null, login: auth.state().user?.login ?? null });
 
   async function rules() {
     const { notificationRules } = await repo.snapshot();
-    return notificationRules.find((r) => r.id === RULES_ID)?.rules ?? DEFAULT_RULES.map((r) => ({ ...r }));
+    const stored = notificationRules.find((r) => r.id === RULES_ID)?.rules;
+    if (!stored) return DEFAULT_RULES.map((r) => ({ ...r }));
+    // Une règle par défaut introduite après l'enregistrement des règles reste active (jamais d'événement sans règle).
+    const known = new Set(stored.map((r) => r.id));
+    return [...stored, ...DEFAULT_RULES.filter((r) => !known.has(r.id)).map((r) => ({ ...r }))];
   }
 
   return {
@@ -92,10 +126,16 @@ export function createNotificationsService({ repo, auth, audit, now = Date.now }
     },
 
     /** Produit une notification selon les règles ; ne lève jamais d'erreur (la notification est accessoire). */
-    async emit(event, { projectId, message, requesterId, approverRoles } = {}) {
+    async emit(event, { projectId, message, requesterId, approverRoles, involvedUserIds, involvedLogins, involvedRoles } = {}) {
       try {
-        const recipients = recipientsFor(await rules(), event, { requesterId, approverRoles });
-        if (!recipients.roles.length && !recipients.userIds.length) return null;
+        const recipients = recipientsFor(await rules(), event, {
+          requesterId,
+          approverRoles,
+          involvedUserIds,
+          involvedLogins,
+          involvedRoles,
+        });
+        if (!recipients.roles.length && !recipients.userIds.length && !recipients.logins.length) return null;
         const item = {
           id: newId('ntf', { now: now() }),
           event,

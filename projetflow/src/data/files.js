@@ -43,7 +43,7 @@ export const DATA_FILES = Object.freeze({
   tasks: define('tasks.json', ['tasks', 'milestones', 'baselines']),
   risks: define('risks.json', ['risks']),
   resources: define('resources.json', ['resources', 'skills', 'assignments']),
-  documents: define('documents.json', ['documents']),
+  documents: define('documents.json', ['documents', 'templates', 'documentSettings']),
   decisions: define('decisions.json', ['decisions', 'changeRequests', 'meetings', 'alertAcks']),
   portfolio: define('portfolio.json', PORTFOLIO_COLLECTIONS),
   settings: define('settings.json', SETTINGS_COLLECTIONS),
@@ -53,7 +53,7 @@ export const DATA_FILES = Object.freeze({
 export const DOMAINS = Object.freeze(Object.keys(DATA_FILES));
 export const SCHEMA_VERSION = 1;
 /** Version de schéma cible par fichier (1 par défaut) ; toute évolution exige une migration dans `data/migrations`. */
-export const SCHEMA_VERSIONS = Object.freeze({ settings: 2, portfolio: 2, decisions: 2 });
+export const SCHEMA_VERSIONS = Object.freeze({ settings: 2, portfolio: 2, decisions: 2, documents: 2, resources: 2 });
 export const schemaVersionOf = (domain) => SCHEMA_VERSIONS[domain] ?? SCHEMA_VERSION;
 
 export const fileNameOf = (domain) => {

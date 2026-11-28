@@ -24,6 +24,17 @@ const MATRIX = [
   ['alerts.acknowledge', false, true, true],
   ['settings.limited', false, true, true],
   ['portfolio.manage', false, true, true],
+  // Documentation projet
+  ['documents.read', true, true, true],
+  ['documents.create', false, true, true],
+  ['documents.update', false, true, true],
+  ['documents.comment', false, true, true],
+  ['documents.review', false, true, true],
+  ['documents.validate', false, true, true],
+  ['documents.publish', false, true, true],
+  ['documents.delete', false, false, true],
+  ['documents.templates', false, true, true],
+  ['documents.confidentiality', false, true, true],
 ];
 
 test('la matrice correspond exactement à la spécification', () => {

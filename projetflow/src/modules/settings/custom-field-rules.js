@@ -14,6 +14,7 @@ export const ENTITIES = freeze([
   { code: 'risk', label: 'Risques' },
   { code: 'resource', label: 'Ressources' },
   { code: 'decision', label: 'Décisions' },
+  { code: 'document', label: 'Documents' },
 ]);
 export const FIELD_TYPES = freeze([
   { code: 'text', label: 'Texte' },

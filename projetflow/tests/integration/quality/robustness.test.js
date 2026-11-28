@@ -121,21 +121,34 @@ test('M10 : une écriture en attente garde l’état « hors ligne » même si l
   assert.equal(disk(env).tasks.length, 1);
 });
 
-test('R8 : un conflit non résolu n’empêche pas une lecture réussie d’effacer l’état transitoire (« hors ligne », « autorisation requise »)', async () => {
+test('R8 : un conflit non résolu n’empêche pas une lecture réussie d’effacer l’état « autorisation requise »', async () => {
   const env = await readyEnv();
   const { engine, queue } = env.onedrive;
-  env.mockFs.fail({ op: 'any', name: 'tasks.json', error: 'InvalidStateError', times: 1000 });
-  await engine.update('tasks', addTask('t1')); // mis en file : fichier verrouillé ⇒ « hors ligne »
-  env.mockFs.clearFailures();
+  env.mockFs.setPermission(env.root, 'prompt');
+  await engine.update('tasks', addTask('t1')); // mis en file : autorisation retirée ⇒ « autorisation requise »
+  assert.equal(engine.state().status, 'permission');
+  env.mockFs.setPermission(env.root, 'granted');
   const [entry] = await queue.list();
   // L'écriture devient un conflit (état terminal tant que l'utilisateur ne l'a pas résolu) : elle n'attend plus d'être écrite.
   await queue.update(entry.id, { status: 'conflict', conflict: { reason: 'test', base: null, mine: null, theirs: null, conflicts: [] } });
   await engine.notify();
-  env.mockFs.setPermission(env.root, 'prompt');
-  await engine.read('settings'); // accès refusé : repli sur la copie locale
-  env.mockFs.setPermission(env.root, 'granted');
   await engine.read('settings'); // lecture réussie : plus aucune écriture ordinaire n'attend
   await queue.remove(entry.id); // le conflit est résolu
   await engine.notify();
-  assert.equal(engine.state().status, 'synced', 'aucun état « hors ligne » ou « autorisation requise » fantôme');
+  assert.equal(engine.state().status, 'synced', 'plus d’état « autorisation requise » fantôme');
+});
+
+test('R8 bis : un fichier verrouillé reste signalé « hors ligne » tant qu’il n’est pas relu, même si les autres fichiers se lisent bien', async () => {
+  const env = await readyEnv();
+  const { engine } = env.onedrive;
+  await engine.update('tasks', addTask('t1'));
+  env.mockFs.fail({ op: 'read', name: 'tasks.json', error: 'NotReadableError', times: 1000 });
+  const shown = await engine.read('tasks'); // repli sur la copie locale
+  assert.equal(shown.fromCache, true);
+  assert.equal(engine.state().status, 'offline');
+  await engine.read('settings'); // un autre fichier se lit : ne prouve pas que tasks.json l'est
+  assert.equal(engine.state().status, 'offline');
+  env.mockFs.clearFailures();
+  await engine.refresh(); // le contrôle périodique relit tasks.json
+  assert.equal(engine.state().status, 'synced');
 });

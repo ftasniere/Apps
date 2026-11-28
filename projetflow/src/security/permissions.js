@@ -29,6 +29,17 @@ export const PERMISSIONS = Object.freeze({
   // Droits limités du Gestionnaire (modèles, listes de valeurs) : effectifs seulement si l'Administrateur les ouvre (réglage « managerRights »).
   'portfolio.manage': row(false, true, true),
   'settings.limited': row(false, true, true),
+  // Documentation projet (métadonnées et références : les fichiers restent dans OneDrive, SharePoint ou Teams).
+  'documents.read': row(true, true, true),
+  'documents.create': row(false, true, true),
+  'documents.update': row(false, true, true),
+  'documents.comment': row(false, true, true),
+  'documents.review': row(false, true, true),
+  'documents.validate': row(false, true, true),
+  'documents.publish': row(false, true, true),
+  'documents.delete': row(false, false, true),
+  'documents.templates': row(false, true, true),
+  'documents.confidentiality': row(false, true, true),
 });
 
 /**

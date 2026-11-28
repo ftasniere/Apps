@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://projetflow.local/schemas/resources.schema.json",
-  "title": "resources.json (schéma v1)",
+  "title": "resources.json (schéma v2)",
   "description": "Personnes (sponsor, chef de projet, membres), compétences et affectations.",
   "type": "object",
   "required": ["schemaVersion", "revision", "resources", "skills", "assignments"],
   "properties": {
     "schemaVersion": {
-      "const": 1
+      "const": 2
     },
     "revision": {
       "type": "integer",
@@ -47,6 +47,10 @@
           },
           "createdBy": {
             "type": "string"
+          },
+          "accountLogin": {
+            "type": ["string", "null"],
+            "description": "Identifiant de connexion lié à la personne (notifications et « mes revues »)."
           }
         }
       }

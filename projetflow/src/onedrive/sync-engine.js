@@ -27,6 +27,8 @@ export function createSyncEngine({
   let pending = 0;
   /** Fichiers illisibles dont on affiche la dernière copie saine : suivis PAR fichier (une lecture réussie d'un autre fichier ne les efface pas). */
   const degraded = new Map();
+  /** Fichiers affichés depuis la copie locale (hors ligne, autorisation retirée…) : l'état n'est effacé que lorsqu'ils se relisent. */
+  const fallbacks = new Map();
   let queueConflicts = [];
   let copyConflicts = [];
   let chain = Promise.resolve();
@@ -98,6 +100,10 @@ export function createSyncEngine({
     await location?.recordSync({ status: 'error', code: error.code }).catch(() => {});
   }
   const clearTransient = () => {
+    if (fallbacks.size) {
+      flags.lastError = degraded.size ? [...degraded.values()][0] : flags.lastError;
+      return; // un autre fichier est encore affiché depuis la copie locale : ne pas annoncer « À jour »
+    }
     flags.permission = false;
     flags.offline = false;
     flags.lastError = degraded.size ? [...degraded.values()][0] : null;
@@ -112,6 +118,8 @@ export function createSyncEngine({
     if (entry) return { envelope: entry.proposed, fromCache: true, local: true, entry };
     try {
       const result = await fileStore.read(domain);
+      // Seuls les fichiers verrouillés ou illisibles (propres à un fichier) sont suivis : une autorisation retirée concerne tout le dossier.
+      if (result.fromCache && RETRYABLE.has(result.reason)) fallbacks.set(domain, result.reason);
       if (result.fromCache)
         await noteFailure(
           new AppError(
@@ -124,6 +132,7 @@ export function createSyncEngine({
         );
       else {
         degraded.delete(domain);
+        fallbacks.delete(domain);
         // Lire un fichier ne prouve pas que les écritures en attente passeront : tant qu'une écriture attend,
         // l'état « hors ligne / autorisation requise » est conservé (jamais « À jour » avec des données en attente). Une entrée en
         // conflit n'est pas « en attente d'écriture » : elle ne doit pas figer l'état (elle a sa propre mention).
@@ -217,6 +226,10 @@ export function createSyncEngine({
     await archive.set(newId('cfl', { now: now() }), { kind, at: new Date(now()).toISOString(), ...record });
   }
 
+  /** Relit les fichiers affichés depuis la copie locale : l'état « hors ligne » disparaît dès qu'ils sont de nouveau lisibles. */
+  async function recheckFallbacks() {
+    for (const domain of [...fallbacks.keys()]) await readThrough(domain).catch(() => {});
+  }
   const RETRYABLE = new Set(['E_FS_LOCKED', 'E_FS_UNREADABLE']);
   /** Reprises en arrière-plan (attente progressive) tant qu'une écriture attend à cause d'un fichier verrouillé ou illisible. */
   function scheduleRetry(step = 0) {
@@ -255,7 +268,8 @@ export function createSyncEngine({
     conflicts: () => [...queueConflicts, ...copyConflicts],
 
     read: async (domain) => {
-      const { entry: _entry, ...result } = await readThrough(domain);
+      // Lecture demandée par l'interface : un seul essai, repli immédiat sur la copie locale (la reprise se fait en arrière-plan).
+      const { entry: _entry, ...result } = await fileStore.withAttempts(1, () => readThrough(domain));
       return result;
     },
 
@@ -285,6 +299,8 @@ export function createSyncEngine({
     flush: () =>
       serial(async () => {
         const { byDomain: _byDomain, ...summary } = await flushInternal();
+        await recheckFallbacks();
+        summary.remaining = pending;
         return summary;
       }),
 
@@ -293,6 +309,7 @@ export function createSyncEngine({
         if (!fileStore.isAttached()) return;
         await refreshCounts();
         if (pending > 0) await flushInternal();
+        await recheckFallbacks();
         const queued = new Set((await queue.list()).map((e) => e.domain));
         for (const domain of DOMAINS) {
           const { changed } = await fileStore.checkExternal(domain);

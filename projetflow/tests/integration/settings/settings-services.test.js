@@ -51,7 +51,13 @@ test('permissions : lecture pour tous, écriture réservée à l’Administrateu
 
 test('modules : activation et désactivation, noyau protégé, journalisé', async () => {
   const env = await settingsEnv();
-  assert.deepEqual(await env.usr.settings.getModules(), { projects: true, planning: true, governance: true, settings: true });
+  assert.deepEqual(await env.usr.settings.getModules(), {
+    projects: true,
+    planning: true,
+    governance: true,
+    documents: true,
+    settings: true,
+  });
   await env.admin_.settings.setModule('governance', false);
   assert.equal(await env.usr.settings.isEnabled('governance'), false);
   assert.equal(await env.usr.settings.isEnabled('planning'), true);

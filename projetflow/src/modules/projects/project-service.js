@@ -330,6 +330,29 @@ export function createProjectService({ repos, customFields, lifecycle, auth, aud
       return { resource: entity, status };
     },
 
+    /** Associe (ou dissocie avec `null`) une personne à un identifiant de connexion : notifications ciblées et « mes revues ». */
+    async linkResourceAccount(resourceId, login) {
+      auth.assertCan('users.manage');
+      const value = login === null || login === undefined || String(login).trim() === '' ? null : String(login).trim().toLowerCase();
+      if (value !== null && !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(value))
+        throw validationError({ accountLogin: 'Identifiant invalide : 3 à 64 caractères (lettres, chiffres, point, tiret).' });
+      const all = await repos.resources.list();
+      const target = all.find((r) => r.id === resourceId);
+      if (!target) throw new AppError('E_NOT_FOUND', 'Personne introuvable.');
+      if (value && all.some((r) => r.id !== resourceId && r.accountLogin === value))
+        throw validationError({ accountLogin: 'Cet identifiant est déjà associé à une autre personne.' });
+      await repos.resources.update(resourceId, { accountLogin: value });
+      await audit.record({
+        action: 'resource.link-account',
+        actorId: actorId(),
+        objectType: 'resource',
+        objectId: resourceId,
+        oldValue: { accountLogin: target.accountLogin ?? null },
+        newValue: { accountLogin: value },
+      });
+      return { ...target, accountLogin: value };
+    },
+
     listCustomFields: (options) => customFields.list({ entity: 'project', ...options }),
     listValueLists: () => customFields.listValueLists(),
 

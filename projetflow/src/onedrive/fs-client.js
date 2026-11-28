@@ -34,7 +34,8 @@ export function createFsClient({
   maxDelayMs = 5000,
 } = {}) {
   let current = api;
-  let attemptsOverride = null; // tentatives imposées le temps d'une opération (voir withAttempts)
+  let fastCalls = 0; // nombre d'opérations interactives en cours (voir withAttempts)
+  let fastAttempts = 1;
 
   async function withRetry(operation) {
     for (let attempt = 1; ; attempt += 1) {
@@ -42,7 +43,7 @@ export function createFsClient({
         return await operation();
       } catch (raw) {
         const error = toFsError(raw);
-        if (!RETRYABLE.has(error.code) || attempt >= (attemptsOverride ?? maxAttempts)) throw error;
+        if (!RETRYABLE.has(error.code) || attempt >= (fastCalls > 0 ? Math.min(fastAttempts, maxAttempts) : maxAttempts)) throw error;
         const delay = Math.min(maxDelayMs, baseDelayMs * 2 ** (attempt - 1));
         await sleep(delay + random() * delay * 0.25);
       }
@@ -59,12 +60,13 @@ export function createFsClient({
      * sérialisées, un seul réglage actif à la fois suffit.
      */
     async withAttempts(attempts, task) {
-      const previous = attemptsOverride;
-      attemptsOverride = attempts;
+      // Compteur (et non une valeur à restaurer) : des opérations interactives qui se chevauchent ne laissent jamais le réglage bloqué.
+      fastCalls += 1;
+      fastAttempts = attempts;
       try {
         return await task();
       } finally {
-        attemptsOverride = previous;
+        fastCalls -= 1;
       }
     },
     isSupported: () => typeof current?.showDirectoryPicker === 'function',

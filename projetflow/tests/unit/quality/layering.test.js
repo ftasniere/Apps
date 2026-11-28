@@ -36,3 +36,15 @@ test('R12 : src/modules n’importe ni src/ui ni core/dom.js (aucune vue dans la
 test('R12 : core, security, data et onedrive ne dépendent pas de src/ui', () => {
   for (const dir of ['core', 'security', 'data', 'onedrive']) assert.deepEqual(violations(dir, inUi), [], dir);
 });
+
+test('R12 : data, onedrive et core ne dépendent pas de src/modules (dépendances vers le bas uniquement)', () => {
+  const inModules = (target) => target.startsWith(`${root}/modules/`);
+  // Dette connue (antérieure) : la valeur par défaut de la matrice de risques vit dans modules/governance. Ne pas en ajouter.
+  const KNOWN = new Set(['src/data/repositories/governance-settings-repository.js → src/modules/governance/risk-matrix.js']);
+  for (const dir of ['data', 'onedrive', 'core'])
+    assert.deepEqual(
+      violations(dir, inModules).filter((v) => !KNOWN.has(v)),
+      [],
+      dir,
+    );
+});

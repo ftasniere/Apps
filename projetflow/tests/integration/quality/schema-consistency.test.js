@@ -138,3 +138,45 @@ test('R2 : documents créés par un modèle de projet', async () => {
   const documents = env.disk('documents.json').documents;
   assert.deepEqual(check('documents', 'documents', documents), []);
 });
+
+test('R2 : documents (cycle de vie complet : verrou, commentaires, revue, validation, publication, versions, archivage) et réglages', async () => {
+  const { documentsEnv } = await import('../../helpers/documents-env.js');
+  const env = await documentsEnv();
+  const doc = await env.mgr.service.create(
+    env.input({
+      description: 'Description',
+      category: 'management',
+      phase: 'initiation',
+      reviewers: [env.sponsor.id],
+      validatorId: env.sponsor.id,
+      tags: ['a'],
+      keywords: ['b'],
+      expiresAt: '2027-01-01',
+      retentionYears: 5,
+      sourceType: 'sharepoint',
+      sourceUrl: 'https://contoso.sharepoint.com/sites/x/doc.docx',
+      fileName: 'charte.docx',
+      fileSize: 1200,
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      checksum: `sha256:${'a'.repeat(64)}`,
+      indexedText: 'texte',
+      distribution: { listIds: [env.manager.id] },
+    }),
+  );
+  await env.mgr.service.lock(doc.id);
+  await env.mgr.service.addComment(doc.id, { text: 'Commentaire' });
+  await env.mgr.links.link(doc.id, { type: 'project', id: env.project.id });
+  await env.mgr.reviews.requestReview(doc.id, { reviewerIds: [env.sponsor.id], message: 'Merci' });
+  await env.adm.reviews.respond(doc.id, { decision: 'accepted', comment: 'OK', reviewerId: env.sponsor.id });
+  await env.mgr.reviews.validate(doc.id, { decision: 'approved', comment: 'Conforme' });
+  await env.mgr.reviews.publish(doc.id, { note: 'Diffusion' });
+  await env.mgr.versions.createVersion(doc.id, { reason: 'Évolution' });
+  const other = await env.mgr.service.create(env.input({ title: 'À archiver' }));
+  await env.mgr.service.archive(other.id, 'Fin');
+  const third = await env.mgr.service.create(env.input({ title: 'À supprimer' }));
+  await env.adm.service.remove(third.id, 'Erreur');
+  await env.adm.service.saveSettings({ consultationLog: true });
+  const file = env.disk('documents.json');
+  const problems = [...check('documents', 'documents', file.documents), ...check('documents', 'documentSettings', file.documentSettings)];
+  assert.deepEqual(problems, [], 'propriétés écrites mais absentes du schéma documents');
+});
