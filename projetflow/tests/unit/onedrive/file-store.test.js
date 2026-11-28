@@ -24,7 +24,7 @@ test('initialisation : fichiers manquants créés, valides, avec marqueur de jeu
     'app-settings',
   ]) {
     const env = parseEnvelope(mockFs.getFileText(root, `${f}.json`));
-    assert.equal(env.schemaVersion, f === 'settings' ? 2 : 1);
+    assert.equal(env.schemaVersion, ['settings', 'portfolio'].includes(f) ? 2 : 1);
     assert.equal(env.revision, 1);
     assert.match(env.contentHash, /^sha256:/);
   }

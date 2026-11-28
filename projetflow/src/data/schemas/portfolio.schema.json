@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/portfolio.schema.json",
+  "title": "portfolio.json (schéma v2)",
+  "description": "Portefeuilles, programmes, initiatives, directions, objectifs stratégiques, rattachements de projets (un par projet : aucune donnée projet dupliquée), scoring, vues enregistrées et situations figées. v1 → v2 : migration src/data/migrations/portfolio-v1-to-v2.js.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "revision",
+    "programs",
+    "directions",
+    "strategicObjectives",
+    "portfolioEntries",
+    "portfolios",
+    "initiatives",
+    "scoring",
+    "savedViews",
+    "snapshots"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "revision": { "type": "integer", "minimum": 0 },
+    "updatedAt": { "type": "string" },
+    "updatedBy": { "type": ["string", "null"] },
+    "contentHash": { "type": ["string", "null"] },
+    "portfolios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string", "maxLength": 80 },
+          "description": { "type": "string" },
+          "ownerId": { "type": "string" },
+          "year": { "type": "integer" },
+          "status": { "enum": ["active", "archived"] }
+        }
+      }
+    },
+    "programs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string" },
+          "portfolioId": { "type": "string" },
+          "name": { "type": "string" },
+          "ownerId": { "type": "string" }
+        }
+      }
+    },
+    "initiatives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "programId"],
+        "properties": { "id": { "type": "string" }, "programId": { "type": "string" }, "name": { "type": "string" } }
+      }
+    },
+    "directions": { "type": "array", "items": { "type": "object", "required": ["id", "name"] } },
+    "strategicObjectives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "weight"],
+        "properties": { "weight": { "type": "integer", "minimum": 1, "maximum": 10 } }
+      }
+    },
+    "portfolioEntries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "projectId", "portfolioId"],
+        "properties": {
+          "id": { "type": "string" },
+          "projectId": { "type": "string" },
+          "portfolioId": { "type": "string" },
+          "programId": { "type": "string" },
+          "initiativeId": { "type": "string" },
+          "directionId": { "type": "string" },
+          "objectiveIds": { "type": "array", "items": { "type": "string" } },
+          "scores": {
+            "type": "object",
+            "properties": {
+              "value": { "type": "integer", "minimum": 1, "maximum": 5 },
+              "complexity": { "type": "integer", "minimum": 1, "maximum": 5 },
+              "urgency": { "type": "integer", "minimum": 1, "maximum": 5 }
+            }
+          }
+        }
+      }
+    },
+    "scoring": { "type": "array", "maxItems": 1 },
+    "savedViews": { "type": "array" },
+    "snapshots": { "type": "array", "maxItems": 60 }
+  }
+}

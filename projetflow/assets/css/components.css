@@ -1009,3 +1009,86 @@ textarea.input {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Portefeuille et rapports : graphiques SVG accessibles */
+.chart {
+  margin: 0;
+}
+.chart__title {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.chart__svg {
+  width: 100%;
+  height: auto;
+  max-width: 44rem;
+}
+.chart__label,
+.chart__value {
+  font-size: 12px;
+  fill: var(--color-text);
+}
+.chart__rect {
+  fill: var(--color-primary);
+}
+.chart__rect--b {
+  fill: var(--color-info);
+  opacity: 0.75;
+}
+.chart__rect--c {
+  fill: var(--color-warning);
+}
+.chart__bar:focus,
+.matrix__bubble:focus {
+  outline: none;
+}
+.chart__bar:focus .chart__rect,
+.matrix__bubble:focus .matrix__circle {
+  stroke: var(--color-text);
+  stroke-width: 3;
+}
+.chart__description,
+.chart__data {
+  font-size: 0.9em;
+  color: var(--color-text-muted);
+}
+.chart-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+}
+.matrix__frame,
+.matrix__axis {
+  stroke: var(--color-border);
+}
+.matrix__circle {
+  fill: var(--color-primary);
+  fill-opacity: 0.55;
+  stroke: var(--color-primary);
+  stroke-width: 1;
+}
+.matrix__bubble--risk3 .matrix__circle {
+  stroke-width: 2;
+}
+.matrix__bubble--risk4 .matrix__circle,
+.matrix__bubble--risk5 .matrix__circle {
+  stroke: var(--color-danger);
+  stroke-width: 4;
+}
+.matrix__rank {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--color-text);
+}
+.map-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+}
+@media print {
+  .app-header,
+  .toolbar,
+  .filters {
+    display: none;
+  }
+}

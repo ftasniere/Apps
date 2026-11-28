@@ -23,6 +23,7 @@ const MATRIX = [
   ['decisions.decide', false, true, true],
   ['alerts.acknowledge', false, true, true],
   ['settings.limited', false, true, true],
+  ['portfolio.manage', false, true, true],
 ];
 
 test('la matrice correspond exactement à la spécification', () => {

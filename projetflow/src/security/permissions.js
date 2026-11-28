@@ -27,6 +27,7 @@ export const PERMISSIONS = Object.freeze({
   'decisions.decide': row(false, true, true),
   'alerts.acknowledge': row(false, true, true),
   // Droits limités du Gestionnaire (modèles, listes de valeurs) : effectifs seulement si l'Administrateur les ouvre (réglage « managerRights »).
+  'portfolio.manage': row(false, true, true),
   'settings.limited': row(false, true, true),
 });
 

@@ -38,6 +38,11 @@ import { createProjectDetailPage } from './ui/pages/project-detail.js';
 import { createProjectFormPage } from './ui/pages/project-form.js';
 import { createProjectDashboardPage } from './ui/pages/project-dashboard.js';
 import { createSettings } from './composition/settings.js';
+import { createPortfolio } from './composition/portfolio.js';
+import { createPortfolioDashboardPage, createPrioritizationPage, createMappingPage } from './ui/pages/portfolio-dashboard.js';
+import { createPortfolioListPage } from './ui/pages/portfolio-list.js';
+import { createPortfolioDetailPage } from './ui/pages/portfolio-detail.js';
+import { createReportsPage, createExportCenterPage } from './ui/pages/reports.js';
 import { createCustomFieldsPage, createValueListsPage } from './ui/pages/custom-fields.js';
 import { createWorkflowsPage } from './ui/pages/workflows.js';
 import { createTemplatesPage } from './ui/pages/templates.js';
@@ -138,6 +143,16 @@ export function createApp({
   });
   const configuration = createSettings({ engine: onedrive.engine, auth, audit, projects, planning, governance, now });
   config.settings = configuration.settings;
+  const portfolioModule = createPortfolio({
+    engine: onedrive.engine,
+    auth,
+    audit,
+    projects,
+    planning,
+    governance,
+    getOrg: () => config.settings.getOrg(),
+    now,
+  });
 
   // Configuration appliquée à l'interface : modules actifs, identité visuelle, formats d'affichage.
   let modulesState = {};
@@ -266,6 +281,23 @@ export function createApp({
     router: { navigate: (path) => router.navigate(path) },
   });
   const nav = { navigate: (path) => router.navigate(path) };
+  const pfDeps = { service: portfolioModule.portfolio, auth, notifier, router: nav, onDataChanged };
+  const portfolioDashboard = createPortfolioDashboardPage(pfDeps);
+  const prioritizationPage = createPrioritizationPage(pfDeps);
+  const mappingPage = createMappingPage(pfDeps);
+  const portfolioListPage = createPortfolioListPage({ ...pfDeps, listResources: projects.service.listResources });
+  const portfolioDetailPage = createPortfolioDetailPage(pfDeps);
+  const reportsDeps = {
+    service: portfolioModule.portfolio,
+    reports: portfolioModule.reports,
+    exports: portfolioModule.exports,
+    download,
+    auth,
+    notifier,
+    router: nav,
+  };
+  const reportsPage = createReportsPage(reportsDeps);
+  const exportCenterPage = createExportCenterPage(reportsDeps);
   const onConfigChanged = () => refreshConfig();
   const customFieldsPage = createCustomFieldsPage({ fields: configuration.fields, notifier, router: nav, onConfigChanged });
   const valueListsPage = createValueListsPage({ fields: configuration.fields, notifier, router: nav });
@@ -330,6 +362,49 @@ export function createApp({
         permission: 'projects.read',
         guard: guardFor('projects.read', 'governance'),
         render: governanceShell,
+      },
+      {
+        path: '/portefeuille',
+        title: 'Portefeuille',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: portfolioDashboard,
+      },
+      {
+        path: '/portefeuille/liste',
+        title: 'Portefeuilles',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: portfolioListPage,
+      },
+      {
+        path: '/portefeuille/priorisation',
+        title: 'Priorisation',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: prioritizationPage,
+      },
+      {
+        path: '/portefeuille/cartographie',
+        title: 'Cartographie',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: mappingPage,
+      },
+      {
+        path: '/portefeuille/:id',
+        title: 'Portefeuille',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: portfolioDetailPage,
+      },
+      { path: '/rapports', title: 'Rapports', permission: 'projects.read', guard: guardFor('projects.read'), render: reportsPage },
+      {
+        path: '/rapports/exports',
+        title: 'Centre d’export',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: exportCenterPage,
       },
       {
         path: '/alertes',
@@ -467,6 +542,8 @@ export function createApp({
       { path: '/', label: 'Accueil', icon: 'accueil' },
       { path: '/projets', label: 'Projets', icon: 'projet', permission: 'projects.read' },
       { path: '/projets/tableau-de-bord', label: 'Tableau de bord', icon: 'portefeuille', permission: 'projects.read' },
+      { path: '/portefeuille', label: 'Portefeuille', icon: 'portefeuille', permission: 'projects.read' },
+      { path: '/rapports', label: 'Rapports', icon: 'documents', permission: 'projects.read' },
       { path: '/alertes', label: 'Alertes', icon: 'risque', permission: 'projects.read', module: 'governance' },
       { path: '/parametres/modeles', label: 'Modèles de projet', icon: 'projet', permission: 'projects.read' },
       { path: '/notifications', label: 'Notifications', icon: 'accueil', permission: 'projects.read' },
@@ -592,6 +669,7 @@ export function createApp({
     planning,
     governance,
     configuration,
+    portfolio: portfolioModule,
     async start() {
       root.replaceChildren(shell.element);
       removeErrorHandlers = installGlobalErrorHandlers(win, notifier);

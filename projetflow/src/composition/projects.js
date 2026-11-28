@@ -10,7 +10,7 @@ import { createProjectService } from '../modules/projects/project-service.js';
 
 /** Entrées d'audit recopiées dans audit.json (OneDrive). Les événements de sécurité et de synchronisation restent locaux. */
 export const forwardToSharedAudit = (entry) =>
-  /^(project|resource|customfield|task|milestone|baseline|schedule|workflow|holiday|risk|riskaction|decision|change|meeting|governance|alert|settings|approval)\./.test(
+  /^(project|resource|customfield|task|milestone|baseline|schedule|workflow|holiday|risk|riskaction|decision|change|meeting|governance|alert|settings|approval|portfolio|program|initiative|direction|objective|scoring|view|snapshot|report)\./.test(
     entry.action,
   );
 
