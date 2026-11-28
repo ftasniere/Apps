@@ -1,11 +1,13 @@
 /* Jetons de design : surchargeables sans développement (variables CSS). */
 :root {
-  --color-primary: #1f5fbf;
-  --color-primary-hover: #184c99;
+  /* Marque : --brand-* est publiée par l'application (paramétrage) et ne vaut QUE pour le thème clair, où son contraste est contrôlé. */
+  --color-primary: var(--brand-primary, #1f5fbf);
+  --color-primary-hover: var(--brand-primary-hover, #184c99);
   --color-on-primary: #fff;
   --color-bg: #f6f7f9;
   --color-surface: #fff;
   --color-border: #d5d9e0;
+  --color-input-border: #7b8596; /* ≥ 3 : 1 sur la surface et le fond (WCAG 1.4.11) */
   --color-text: #1b2330;
   --color-text-muted: #546074;
   --color-info: #1f5fbf;
@@ -46,6 +48,7 @@
     --color-bg: #0f141c;
     --color-surface: #19202b;
     --color-border: #313b4b;
+    --color-input-border: #7d8a9f;
     --color-text: #e8ecf2;
     --color-text-muted: #a2adbf;
     --color-info: #8db6f7;

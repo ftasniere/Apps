@@ -610,9 +610,10 @@ export function createApp({
   /** Identité visuelle de l'organisation : couleurs, nom et logo (le nom « ProjetFlow » reste tant que rien n'est personnalisé). */
   function applyBranding(org) {
     const style = win.document.documentElement.style;
-    style.setProperty('--color-primary', org.colors.primary);
-    style.setProperty('--color-primary-hover', darken(org.colors.primary));
-    style.setProperty('--color-accent', org.colors.accent);
+    // Variables de MARQUE (thème clair seulement, voir tokens.css) : le thème sombre garde ses couleurs contrastées.
+    style.setProperty('--brand-primary', org.colors.primary);
+    style.setProperty('--brand-primary-hover', darken(org.colors.primary));
+    style.setProperty('--brand-accent', org.colors.accent);
     const brand = shell.element.querySelector('.brand');
     if (!brand) return;
     brand.replaceChildren(

@@ -89,12 +89,9 @@ export function createProjectService({ repos, customFields, lifecycle, auth, aud
     if (!project) throw notFound(); // identique pour « inexistant » et « non visible » : pas de fuite d'information
     return project;
   }
+  /** Lecture d'une collection liée. Les erreurs sont PROPAGÉES : jamais de « 0 » silencieux quand un fichier est illisible. */
   async function readCollection(domain, name) {
-    try {
-      return ((await engine.read(domain)).envelope[name] ?? []).filter((e) => !e.deletedAt);
-    } catch {
-      return []; // fichier absent ou illisible : indicateur à zéro plutôt qu'erreur bloquante
-    }
+    return ((await engine.read(domain)).envelope[name] ?? []).filter((e) => !e.deletedAt);
   }
   const check = (candidate, ctx) => {
     const { valid, errors } = validateProject(candidate, ctx);
@@ -287,21 +284,25 @@ export function createProjectService({ repos, customFields, lifecycle, auth, aud
     /** Éléments liés (lecture seule : ces modules arrivent dans leurs propres lots). */
     async related(id) {
       await find(id);
-      const [tasks, milestones, risks, documents, decisions] = await Promise.all([
-        readCollection('tasks', 'tasks'),
-        readCollection('tasks', 'milestones'),
-        readCollection('risks', 'risks'),
-        readCollection('documents', 'documents'),
-        readCollection('decisions', 'decisions'),
-      ]);
+      // Une collection illisible n'empêche pas d'afficher les autres : elle est signalée dans `unavailable`.
+      const sources = [
+        ['tasks', 'tasks', 'tasks'],
+        ['milestones', 'tasks', 'milestones'],
+        ['risks', 'risks', 'risks'],
+        ['documents', 'documents', 'documents'],
+        ['decisions', 'decisions', 'decisions'],
+      ];
+      const settled = await Promise.allSettled(sources.map(([, domain, name]) => readCollection(domain, name)));
       const mine = (list) => list.filter((e) => e.projectId === id);
-      return {
-        tasks: mine(tasks),
-        milestones: mine(milestones),
-        risks: mine(risks),
-        documents: mine(documents),
-        decisions: mine(decisions),
-      };
+      const out = { unavailable: [] };
+      sources.forEach(([key], i) => {
+        if (settled[i].status === 'fulfilled') out[key] = mine(settled[i].value);
+        else {
+          out[key] = [];
+          out.unavailable.push(key);
+        }
+      });
+      return out;
     },
 
     listResources: () => repos.resources.list().then((all) => all.sort((a, b) => a.displayName.localeCompare(b.displayName, 'fr'))),

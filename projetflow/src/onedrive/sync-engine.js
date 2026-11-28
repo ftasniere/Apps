@@ -23,6 +23,8 @@ export function createSyncEngine({
 }) {
   const flags = { permission: false, offline: false, readOnly: false, syncing: false, lastError: null, lastSyncAt: null };
   let pending = 0;
+  /** Fichiers illisibles dont on affiche la dernière copie saine : suivis PAR fichier (une lecture réussie d'un autre fichier ne les efface pas). */
+  const degraded = new Map();
   let queueConflicts = [];
   let copyConflicts = [];
   let chain = Promise.resolve();
@@ -85,6 +87,7 @@ export function createSyncEngine({
 
   async function noteFailure(error, domain) {
     flags.lastError = { code: error.code, message: error.userMessage ?? error.message };
+    if (error.code === 'E_DATA_CORRUPT' && domain) degraded.set(domain, flags.lastError);
     if (error.code === 'E_FS_PERMISSION') flags.permission = true;
     if (error.code === 'E_FS_READONLY') flags.readOnly = true;
     if (error.code === 'E_FS_LOCKED' || error.code === 'E_FS_UNREADABLE') flags.offline = true;
@@ -94,18 +97,33 @@ export function createSyncEngine({
   const clearTransient = () => {
     flags.permission = false;
     flags.offline = false;
-    flags.lastError = null;
+    flags.lastError = degraded.size ? [...degraded.values()][0] : null;
   };
   const asAppError = (error) =>
     error instanceof AppError ? error : new AppError('E_FS_UNKNOWN', 'Erreur d’accès au dossier OneDrive.', { cause: error });
 
   async function readThrough(domain) {
-    const entry = (await queue.list()).find((e) => e.domain === domain);
+    const queued = await queue.list();
+    const entry = queued.find((e) => e.domain === domain);
     if (entry) return { envelope: entry.proposed, fromCache: true, local: true, entry };
     try {
       const result = await fileStore.read(domain);
-      if (result.fromCache) await noteFailure(new AppError(result.reason, 'Données affichées depuis la copie locale.'), domain);
-      else clearTransient();
+      if (result.fromCache)
+        await noteFailure(
+          new AppError(
+            result.reason,
+            result.reason === 'E_DATA_CORRUPT'
+              ? `${result.message} Dernière copie saine affichée.`
+              : 'Données affichées depuis la copie locale.',
+          ),
+          domain,
+        );
+      else {
+        degraded.delete(domain);
+        // Lire un fichier ne prouve pas que les écritures en attente passeront : tant que la file n'est pas vide,
+        // l'état « hors ligne / autorisation requise » est conservé (jamais « À jour » avec des données en attente).
+        if (!queued.length) clearTransient();
+      }
       emit();
       return { envelope: result.envelope, fromCache: result.fromCache, local: false, hash: result.hash };
     } catch (raw) {
@@ -115,8 +133,9 @@ export function createSyncEngine({
     }
   }
 
-  async function flushInternal({ only } = {}) {
-    const entries = (await queue.list()).filter((e) => e.status === 'pending' && (!only || e.domain === only));
+  /** `given` : entrées à rejouer connues de l'appelant (évite de relire — donc de cloner — de gros fichiers dans la file). */
+  async function flushInternal({ only, given } = {}) {
+    const entries = given ?? (await queue.list()).filter((e) => e.status === 'pending' && (!only || e.domain === only));
     const byDomain = {};
     let written = 0;
     if (!entries.length) return { written, remaining: pending, conflicts: queueConflicts.length, byDomain };
@@ -124,7 +143,7 @@ export function createSyncEngine({
     emit();
     for (const entry of entries) {
       try {
-        const result = await fileStore.write(entry.domain, { base: entry.base, proposed: entry.proposed });
+        const result = await fileStore.write(entry.domain, { base: entry.base, baseHash: entry.baseHash, proposed: entry.proposed });
         if (result.status === 'conflict') {
           const { reason, conflict } = result;
           await queue.update(entry.id, {
@@ -136,6 +155,7 @@ export function createSyncEngine({
         }
         await queue.remove(entry.id);
         if (result.status !== 'unchanged') written += 1;
+        degraded.delete(entry.domain);
         clearTransient();
         flags.readOnly = false;
         flags.lastSyncAt = new Date(now()).toISOString();
@@ -221,15 +241,16 @@ export function createSyncEngine({
       serial(async () => {
         const read = await readThrough(domain);
         const base = read.entry ? read.entry.base : read.envelope;
+        const baseHash = read.entry ? read.entry.baseHash : read.hash;
         const draft = structuredClone(read.envelope);
         const returned = await mutator(draft);
         // Le mutateur modifie le brouillon ; il peut aussi retourner un objet de remplacement (toute autre valeur est ignorée).
         const next = returned && typeof returned === 'object' && !Array.isArray(returned) ? returned : draft;
         const proposed = await sealEnvelope(next, { now: now(), updatedBy: actorId() });
-        await queue.enqueue({ domain, base, proposed });
-        await refreshCounts();
+        const entry = await queue.enqueue({ domain, base, baseHash, proposed });
+        pending = Math.max(pending, 1); // estimation immédiate ; recomptée exactement à la fin de l'écriture
         emit();
-        const { byDomain } = await flushInternal({ only: domain });
+        const { byDomain } = await flushInternal({ only: domain, given: [entry] });
         const outcome = byDomain[domain] ?? { status: 'queued' };
         if (outcome.error) throw outcome.error;
         return outcome;

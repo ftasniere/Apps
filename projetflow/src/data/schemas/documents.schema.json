@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/documents.schema.json",
+  "title": "documents.json (schéma v1)",
+  "description": "Documents liés aux projets (références, créés notamment par l'application d'un modèle).",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "documents"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "projectId", "title"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "fromTemplate": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

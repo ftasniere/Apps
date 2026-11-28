@@ -430,6 +430,13 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
           ),
         ),
         archived ? alert({ level: 'info', message: 'Ce projet est archivé : il n’est plus modifiable.' }) : null,
+        related.unavailable?.length
+          ? alert({
+              level: 'warning',
+              title: 'Données indisponibles',
+              message: `Certaines données liées sont illisibles pour le moment (${related.unavailable.join(', ')}) : elles ne sont pas affichées. Réessayez après la fin de la synchronisation OneDrive.`,
+            })
+          : null,
         actions,
         lifecycle && !archived ? lifecycleBlock(project, lifecycle) : null,
         tabs({

@@ -3,6 +3,7 @@
  * aucun fichier n'est copié dans les données). Un comité clos devient consultable seulement.
  */
 import { newId } from '../../core/ids.js';
+import { isSafeLink } from '../../core/safe-link.js';
 import { diffObjects } from '../../core/diff.js';
 import { clone, lockedProject, notFound, pick, strip, trimmed, validationError } from './common.js';
 import { validateAction, isIsoDate } from './risk-model.js';
@@ -16,14 +17,7 @@ export const MEETING_STATUSES = Object.freeze(
   ].map((s) => Object.freeze(s)),
 );
 
-/** Lien d'une pièce jointe : http(s) uniquement (jamais de schéma exécutable de type javascript:). */
-export const isSafeLink = (link) => {
-  try {
-    return ['http:', 'https:'].includes(new URL(link).protocol);
-  } catch {
-    return false;
-  }
-};
+export { isSafeLink };
 
 export function validateMeeting(meeting, ctx = {}) {
   const errors = {};

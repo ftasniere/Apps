@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/resources.schema.json",
+  "title": "resources.json (schéma v1)",
+  "description": "Personnes (sponsor, chef de projet, membres), compétences et affectations.",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "resources", "skills", "assignments"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "displayName"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "title": {
+            "type": "string"
+          },
+          "custom": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"]
+      }
+    },
+    "assignments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"]
+      }
+    }
+  }
+}

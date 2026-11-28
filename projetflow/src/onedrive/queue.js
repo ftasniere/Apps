@@ -14,7 +14,7 @@ export function createWriteQueue({ kv, now = Date.now }) {
     count: async () => (await kv.keys()).length,
     get: (id) => kv.get(id),
 
-    async enqueue({ domain, base, proposed }) {
+    async enqueue({ domain, base, baseHash, proposed }) {
       const existing = (await kv.values()).find((e) => e.domain === domain);
       if (existing) {
         const { conflict: _dropped, ...rest } = existing;
@@ -26,6 +26,7 @@ export function createWriteQueue({ kv, now = Date.now }) {
         id: newId('wq', { now: now() }),
         domain,
         base,
+        baseHash,
         proposed,
         status: 'pending',
         attempts: 0,

@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/risks.schema.json",
+  "title": "risks.json (schéma v1)",
+  "description": "Risques et opportunités ; actions intégrées. criticality = probabilité × impact.",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "risks"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "projectId", "title"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": ["risk", "opportunity"]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "probability": {
+            "type": "integer"
+          },
+          "impact": {
+            "type": "integer"
+          },
+          "criticality": {
+            "type": "integer"
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["open", "in_progress", "occurred", "closed"]
+          },
+          "reviewDate": {
+            "type": "string"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "title", "ownerId", "dueDate", "status"]
+            }
+          },
+          "custom": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

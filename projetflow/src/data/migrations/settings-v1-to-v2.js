@@ -6,7 +6,8 @@ import { SETTINGS_COLLECTIONS } from '../files.js';
  */
 export function migrateSettingsV1ToV2(envelope) {
   const next = structuredClone(envelope);
-  for (const name of SETTINGS_COLLECTIONS) if (!Array.isArray(next[name])) next[name] = [];
-  next.customFields = next.customFields.map((field) => (field.entity ? field : { ...field, entity: 'project' }));
+  for (const name of SETTINGS_COLLECTIONS) if (!(name in next)) next[name] = [];
+  if (Array.isArray(next.customFields))
+    next.customFields = next.customFields.map((field) => (field?.entity ? field : { ...field, entity: 'project' }));
   return next;
 }

@@ -1,3 +1,4 @@
+import { safeHref } from '../../core/safe-link.js';
 import { h } from '../../core/dom.js';
 import { badge } from '../components/badge.js';
 import { button } from '../components/button.js';
@@ -98,7 +99,15 @@ export function createSteeringCommitteeView({ meetings }) {
             ? h(
                 'ul',
                 { 'aria-label': 'Pièces jointes' },
-                ...m.attachments.map((a) => h('li', {}, h('a', { href: a.link, target: '_blank', rel: 'noopener noreferrer' }, a.name))),
+                ...m.attachments.map((a) =>
+                  h(
+                    'li',
+                    {},
+                    safeHref(a.link)
+                      ? h('a', { href: safeHref(a.link), target: '_blank', rel: 'noopener noreferrer' }, a.name)
+                      : h('span', {}, `${a.name} (lien non autorisé : ${String(a.link).slice(0, 60)})`),
+                  ),
+                ),
               )
             : null,
           m.minutes ? h('p', {}, h('strong', {}, 'Compte rendu : '), m.minutes) : null,

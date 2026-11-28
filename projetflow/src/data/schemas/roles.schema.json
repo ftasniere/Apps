@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/roles.schema.json",
+  "title": "roles.json (schéma v1)",
+  "description": "Rôles : la matrice des permissions est figée dans le code (security/permissions.js), jamais lue depuis ce fichier.",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "roles"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"]
+      }
+    }
+  }
+}

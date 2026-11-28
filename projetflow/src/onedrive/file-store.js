@@ -10,12 +10,13 @@ import { AppError } from '../core/errors.js';
 import { newId } from '../core/ids.js';
 import { DOMAINS, fileNameOf } from '../data/files.js';
 import { migrateEnvelope } from '../data/migrations/index.js';
-import { computeContentHash, createEmptyEnvelope, parseEnvelope, sealEnvelope, serializeEnvelope } from '../data/envelope.js';
+import { assertShape, computeContentHash, createEmptyEnvelope, parseEnvelope, sealEnvelope, serializeEnvelope } from '../data/envelope.js';
 import { mergeEnvelopes } from './conflict-resolver.js';
 
 const MARKER = '.projetflow-dataset';
 const CONFLICTS_DIR = 'conflicts';
-const FALLBACK_CODES = new Set(['E_FS_PERMISSION', 'E_FS_UNREADABLE', 'E_FS_LOCKED']);
+// Repli sur la dernière copie saine : accès perdu, fichier verrouillé ou fichier temporairement illisible (synchronisation partielle).
+const FALLBACK_CODES = new Set(['E_FS_PERMISSION', 'E_FS_UNREADABLE', 'E_FS_LOCKED', 'E_DATA_CORRUPT']);
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const copyPattern = (domain) => new RegExp(`^${escapeRegex(fileNameOf(domain).replace(/\.json$/, ''))}(?:-[^.\\s]+| \\(\\d+\\))\\.json$`);
 
@@ -33,24 +34,62 @@ export function createFileStore({ fs, cache, audit, now = Date.now, actorId = ()
     }
   }
 
+  // Compteurs de diagnostic (tests et mesures de performance).
+  const stats = { reads: 0, hashes: 0, cacheWrites: 0 };
+  /**
+   * Cache d'empreinte par fichier : si le texte lu est IDENTIQUE à celui dont l'empreinte est connue (dernière lecture ou
+   * dernière écriture), l'empreinte n'est pas recalculée. Comparaison du contenu complet : jamais de donnée périmée.
+   */
+  const hashCache = new Map();
+  const MAX_CACHED_TEXT = 12_000_000;
+  const hashOf = async (envelope) => {
+    stats.hashes += 1;
+    return computeContentHash(envelope);
+  };
+  const rememberHash = (name, text, hash) => {
+    if (text.length <= MAX_CACHED_TEXT) hashCache.set(name, { text, hash });
+    else hashCache.delete(name);
+  };
+
   async function readRaw(domain) {
-    const { text, lastModified } = await fs.readFile(need(), fileNameOf(domain));
-    const original = parseEnvelope(text);
-    const originalHash = await computeContentHash(original);
+    const name = fileNameOf(domain);
+    const { text, lastModified } = await fs.readFile(need(), name);
+    stats.reads += 1;
+    const original = parseEnvelope(text, name);
+    const known = hashCache.get(name);
+    const originalHash = known && known.text === text ? known.hash : await hashOf(original);
+    rememberHash(name, text, originalHash);
     // Migration en mémoire (le fichier n'est réécrit en version cible qu'à la prochaine écriture) ; l'intégrité
     // se juge sur le fichier tel qu'il est sur le disque.
+    assertShape(domain, original); // avant migration : une migration ne doit jamais masquer une structure invalide
     const envelope = migrateEnvelope(domain, original);
-    const hash = envelope === original ? originalHash : await computeContentHash(envelope);
-    return { envelope, hash, lastModified, integrity: original.contentHash === originalHash };
+    assertShape(domain, envelope);
+    const hash = envelope === original ? originalHash : await hashOf(envelope);
+    return { envelope, hash, lastModified, integrity: original.contentHash === originalHash, text };
   }
-  const remember = (domain, { envelope, hash, lastModified }) =>
-    cache.set(domain, { domain, envelope, hash, lastModified, cachedAt: new Date(now()).toISOString() });
+  const remembered = new Map(); // domaine → empreinte de la copie locale déjà enregistrée
+  async function remember(domain, { envelope, hash, lastModified }) {
+    if (remembered.get(domain) === hash) return; // copie locale déjà à jour : pas de réécriture (coûteuse sur gros fichiers)
+    stats.cacheWrites += 1;
+    await cache.set(domain, { domain, envelope, hash, lastModified, cachedAt: new Date(now()).toISOString() });
+    remembered.set(domain, hash);
+  }
 
   async function commit(domain, envelope, { base, proposed, status }) {
     const name = fileNameOf(domain);
-    await fs.writeFile(need(), name, serializeEnvelope(envelope));
-    const expected = await computeContentHash(envelope);
-    const after = await readRaw(domain); // relecture de contrôle
+    const written = serializeEnvelope(envelope);
+    await fs.writeFile(need(), name, written);
+    const expected = envelope.contentHash ?? (await hashOf(envelope)); // l'enveloppe est scellée : empreinte déjà calculée
+    const back = await fs.readFile(need(), name);
+    if (back.text === written) {
+      // Relecture de contrôle identique à ce qui vient d'être écrit : aucune modification concurrente.
+      rememberHash(name, written, expected);
+      const verified = { envelope, hash: expected, lastModified: back.lastModified };
+      await remember(domain, verified);
+      await log('onedrive.write', name, { newValue: { revision: envelope.revision, status } });
+      return { status, envelope };
+    }
+    const after = await readRaw(domain); // contenu différent : analyse complète
     if (after.hash !== expected) {
       const { conflicts } = mergeEnvelopes(base, proposed, after.envelope);
       await log('onedrive.conflict.detected', name, { reason: 'modification concurrente pendant l’enregistrement' });
@@ -62,6 +101,8 @@ export function createFileStore({ fs, cache, audit, now = Date.now, actorId = ()
   }
 
   return {
+    /** Compteurs de diagnostic : lectures, empreintes calculées, écritures de la copie locale. */
+    metrics: () => ({ ...stats }),
     attach(handle) {
       dir = handle;
     },
@@ -129,6 +170,7 @@ export function createFileStore({ fs, cache, audit, now = Date.now, actorId = ()
           integrity: true,
           fromCache: true,
           reason: error.code,
+          message: error.userMessage,
         };
       }
     },
@@ -138,7 +180,7 @@ export function createFileStore({ fs, cache, audit, now = Date.now, actorId = ()
      * @param {{ base: object|null, proposed: object }} change `proposed` est déjà scellé
      * @returns {Promise<{ status: 'written'|'merged'|'unchanged'|'conflict', envelope?: object, conflict?: object, reason?: string }>}
      */
-    async write(domain, { base, proposed }) {
+    async write(domain, { base, baseHash: knownBaseHash, proposed }) {
       const name = fileNameOf(domain);
       let current = null;
       try {
@@ -146,7 +188,7 @@ export function createFileStore({ fs, cache, audit, now = Date.now, actorId = ()
       } catch (error) {
         if (error.code !== 'E_FS_NOT_FOUND') throw error;
       }
-      const baseHash = base ? await computeContentHash(base) : null;
+      const baseHash = base ? (knownBaseHash ?? (await hashOf(base))) : null;
 
       if (!current) {
         if (base) {
@@ -165,7 +207,7 @@ export function createFileStore({ fs, cache, audit, now = Date.now, actorId = ()
         }
         return commit(domain, proposed, { base, proposed, status: 'written' });
       }
-      if (current.hash === (await computeContentHash(proposed))) {
+      if (current.hash === (proposed.contentHash ?? (await hashOf(proposed)))) {
         await remember(domain, current);
         return { status: 'unchanged', envelope: current.envelope };
       }

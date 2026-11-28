@@ -33,7 +33,7 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 
 - `npm run dev` : serveur statique sur http://localhost:5173/index.html (développement uniquement).
 - `npm test` : unitaires + intégration. Séparément : `npm run test:unit`, `npm run test:integration`.
-- `npm run test:e2e` : build puis Playwright sur `dist/projetflow.html` ; le test OneDrive sert le build en `http://127.0.0.1` (OPFS est interdit en `file://`). Avec le Chromium préinstallé, définir `PLAYWRIGHT_CHROMIUM_PATH` vers son exécutable.
+- `npm run test:e2e` : build puis Playwright sur `dist/projetflow.html` ; les tests OneDrive servent le build en `http://127.0.0.1` (OPFS est interdit en `file://`, voir `tests/e2e/helpers.js`). Avec le Chromium préinstallé, définir `PLAYWRIGHT_CHROMIUM_PATH` vers son exécutable. Parcours : `smoke.spec.js` (modules), `journeys.spec.js` (rôles, hors ligne, conflit), `responsive.spec.js` (360 px).
 - `npm run lint` ; `npm run format` (écrit) ; `npm run format:check` (vérifie).
 - `npm run build` : produit `dist/projetflow.html`, fichier unique ouvrable en `file://` (les modules ES externes y sont bloqués par CORS ; ne pas tester l'app source en `file://`).
 
@@ -61,6 +61,18 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 - Toute modification de schéma exige une **migration versionnée** dans `src/data/migrations` (avec test).
 - Les écritures concurrentes ne doivent jamais écraser silencieusement : contrôle de version (ETag) et détection de conflit, résolution explicite par l'utilisateur.
 - Les données restent utilisables hors connexion : brouillons en IndexedDB, resynchronisation ensuite.
+
+## Qualité (audit)
+
+Rapport et corrections : `docs/quality-audit.md` ; cas limites : `docs/edge-cases.md`.
+
+- **CSP** : générée au build par empreintes (`scripts/build-lib.js`) ; ne jamais ajouter de script ou de style en ligne non couvert, ni `connect-src` : l'application n'a aucun accès réseau.
+- Tout lien venant des données passe par `core/safe-link.js` (`safeHref`) à l'affichage, pas seulement à la saisie.
+- Un fichier de données est validé en forme (`assertShape`) **avant** migration ; un fichier illisible n'est jamais réécrit (dernière copie saine en lecture, écriture en file).
+- L'état de synchronisation ne repasse à « À jour » que file vide : une lecture réussie n'efface pas « hors ligne » tant qu'une écriture attend.
+- Marque personnalisée : variables `--brand-*` (thème clair uniquement) ; les jetons du thème sombre ne sont jamais surchargés. Bordure de champ : `--color-input-border` (≥ 3 : 1).
+- Mise en page : une grille ne doit jamais être élargie par son contenu (`min-width: 0`, `minmax(0, 1fr)`) ; test e2e à 360 px.
+- Budgets de performance et balayage d'accessibilité sont des tests permanents (`tests/integration/quality/`).
 
 ## Sécurité
 

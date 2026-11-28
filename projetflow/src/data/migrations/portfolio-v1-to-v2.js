@@ -10,13 +10,16 @@ export const MIGRATED_PORTFOLIO_ID = 'pfl_MIGRATED0000000000000000';
  */
 export function migratePortfolioV1ToV2(envelope) {
   const next = structuredClone(envelope);
-  for (const name of PORTFOLIO_COLLECTIONS) if (!Array.isArray(next[name])) next[name] = [];
-  const orphans = next.programs.some((p) => !p.portfolioId) || next.portfolioEntries.some((e) => !e.portfolioId);
+  for (const name of PORTFOLIO_COLLECTIONS) if (!(name in next)) next[name] = [];
+  const list = (value) => (Array.isArray(value) ? value : []);
+  const orphans = list(next.programs).some((p) => !p?.portfolioId) || list(next.portfolioEntries).some((e) => !e?.portfolioId);
   if (orphans) {
-    if (!next.portfolios.some((p) => p.id === MIGRATED_PORTFOLIO_ID))
+    if (Array.isArray(next.portfolios) && !next.portfolios.some((p) => p.id === MIGRATED_PORTFOLIO_ID))
       next.portfolios.push({ id: MIGRATED_PORTFOLIO_ID, name: 'Portefeuille principal', status: 'active' });
-    next.programs = next.programs.map((p) => (p.portfolioId ? p : { ...p, portfolioId: MIGRATED_PORTFOLIO_ID }));
-    next.portfolioEntries = next.portfolioEntries.map((e) => (e.portfolioId ? e : { ...e, portfolioId: MIGRATED_PORTFOLIO_ID }));
+    if (Array.isArray(next.programs))
+      next.programs = next.programs.map((p) => (p?.portfolioId ? p : { ...p, portfolioId: MIGRATED_PORTFOLIO_ID }));
+    if (Array.isArray(next.portfolioEntries))
+      next.portfolioEntries = next.portfolioEntries.map((e) => (e?.portfolioId ? e : { ...e, portfolioId: MIGRATED_PORTFOLIO_ID }));
   }
   return next;
 }

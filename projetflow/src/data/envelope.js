@@ -51,17 +51,41 @@ export async function sealEnvelope(envelope, { now = Date.now(), updatedBy = nul
   return sealed;
 }
 
-const corrupt = (cause) => new AppError('E_DATA_CORRUPT', 'Fichier de données illisible ou invalide : il n’a pas été modifié.', { cause });
+const corrupt = (cause, file) =>
+  new AppError(
+    'E_DATA_CORRUPT',
+    file
+      ? `Le fichier « ${file} » est illisible ou invalide : il n’a pas été modifié.`
+      : 'Fichier de données illisible ou invalide : il n’a pas été modifié.',
+    { cause, details: file ? { file } : undefined },
+  );
 
-export function parseEnvelope(text) {
+export function parseEnvelope(text, file) {
   let value;
   try {
     value = JSON.parse(text);
   } catch (error) {
-    throw corrupt(error);
+    throw corrupt(error, file);
   }
-  if (!value || typeof value !== 'object' || Array.isArray(value) || !Number.isInteger(value.schemaVersion)) throw corrupt();
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !Number.isInteger(value.schemaVersion)) throw corrupt(undefined, file);
   return value;
+}
+
+/**
+ * Contrôle de structure d'un fichier lu : chaque collection connue doit être un tableau d'objets. Un fichier modifié à la main
+ * ou synchronisé partiellement produit alors une erreur explicite (E_DATA_CORRUPT, nom du fichier) et non un `TypeError` opaque.
+ */
+export function assertShape(domain, envelope) {
+  if (!Object.hasOwn(DATA_FILES, domain)) return;
+  const file = DATA_FILES[domain].file;
+  for (const name of DATA_FILES[domain].collections) {
+    if (!(name in envelope)) continue;
+    const items = envelope[name];
+    if (!Array.isArray(items)) throw corrupt(new Error(`collection « ${name} » : tableau attendu`), file);
+    for (const item of items)
+      if (item === null || typeof item !== 'object' || Array.isArray(item))
+        throw corrupt(new Error(`collection « ${name} » : objet attendu`), file);
+  }
 }
 
 export const serializeEnvelope = (envelope) => `${JSON.stringify(envelope, null, 2)}\n`;

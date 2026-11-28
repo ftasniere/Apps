@@ -7,10 +7,12 @@ import { AppError } from '../../core/errors.js';
 import { schemaVersionOf } from '../files.js';
 import { migrateSettingsV1ToV2 } from './settings-v1-to-v2.js';
 import { migratePortfolioV1ToV2 } from './portfolio-v1-to-v2.js';
+import { migrateDecisionsV1ToV2 } from './decisions-v1-to-v2.js';
 
 export const MIGRATIONS = Object.freeze({
   settings: Object.freeze([{ from: 1, to: 2, migrate: migrateSettingsV1ToV2 }]),
   portfolio: Object.freeze([{ from: 1, to: 2, migrate: migratePortfolioV1ToV2 }]),
+  decisions: Object.freeze([{ from: 1, to: 2, migrate: migrateDecisionsV1ToV2 }]),
 });
 
 export const targetVersion = schemaVersionOf;

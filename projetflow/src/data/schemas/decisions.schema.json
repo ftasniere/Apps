@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/decisions.schema.json",
+  "title": "decisions.json (schéma v2)",
+  "description": "Décisions (immuables une fois approuvées ou rejetées), demandes de changement, comités de pilotage, acquittements d'alertes. v1 → v2 : ajout de meetings et alertAcks (migration decisions-v1-to-v2.js).",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "decisions", "changeRequests", "meetings", "alertAcks"],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "projectId", "subject"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["pending", "approved", "rejected", "deferred"]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "rootId": {
+            "type": "string"
+          },
+          "previousId": {
+            "type": "string"
+          },
+          "supersededById": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "changeRequests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "projectId", "title"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "evaluation": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "meetings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "projectId", "title"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["planned", "held", "closed"]
+          }
+        }
+      }
+    },
+    "alertAcks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "alertKey", "fingerprint"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "alertKey": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

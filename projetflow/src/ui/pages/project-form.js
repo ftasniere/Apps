@@ -82,7 +82,14 @@ export function createProjectFormPage({ service, notifier, router }) {
         control(
           path,
           label,
-          h('input', { class: 'input', name: path, type: opts.type ?? 'text', value: value ?? '', ...(opts.attrs ?? {}) }),
+          h('input', {
+            class: 'input',
+            name: path,
+            type: opts.type ?? 'text',
+            value: value ?? '',
+            autocomplete: 'off',
+            ...(opts.attrs ?? {}),
+          }),
           opts,
         );
       const area = (path, label, value, opts = {}) =>
