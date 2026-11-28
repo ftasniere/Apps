@@ -31,7 +31,7 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 
 À exécuter depuis `projetflow/` :
 
-- `npm run dev` : serveur statique sur http://localhost:5173/index.html (développement uniquement).
+- `npm run dev` : serveur statique local (`scripts/dev-server.js`, 127.0.0.1 seulement, sert `index.html`, `src/`, `assets/`) sur http://127.0.0.1:5173/index.html (développement uniquement).
 - `npm test` : unitaires + intégration. Séparément : `npm run test:unit`, `npm run test:integration`.
 - `npm run test:e2e` : build puis Playwright sur `dist/projetflow.html` ; les tests OneDrive servent le build en `http://127.0.0.1` (OPFS est interdit en `file://`, voir `tests/e2e/helpers.js`). Avec le Chromium préinstallé, définir `PLAYWRIGHT_CHROMIUM_PATH` vers son exécutable. Parcours : `smoke.spec.js` (modules), `journeys.spec.js` (rôles, hors ligne, conflit), `responsive.spec.js` (360 px).
 - `npm run lint` ; `npm run format` (écrit) ; `npm run format:check` (vérifie).
@@ -67,6 +67,7 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 Rapport et corrections : `docs/quality-audit.md` ; cas limites : `docs/edge-cases.md`.
 
 - **CSP** : générée au build par empreintes (`scripts/build-lib.js`) ; ne jamais ajouter de script ou de style en ligne non couvert, ni `connect-src` : l'application n'a aucun accès réseau.
+- Les fichiers JSON du dossier sont des entrées **non fiables** : analyse par `core/safe-json.js` (clés réservées refusées) ; identité visuelle et droits revalidés à la lecture (`resolveOrg`), saisies validées sur `mergeOrg`.
 - Tout lien venant des données passe par `core/safe-link.js` (`safeHref`) à l'affichage, pas seulement à la saisie.
 - Un fichier de données est validé en forme (`assertShape`) **avant** migration ; un fichier illisible n'est jamais réécrit (dernière copie saine en lecture, écriture en file).
 - L'état de synchronisation ne repasse à « À jour » que file vide : une lecture réussie n'efface pas « hors ligne » tant qu'une écriture attend.
@@ -75,6 +76,8 @@ Rapport et corrections : `docs/quality-audit.md` ; cas limites : `docs/edge-case
 - Budgets de performance et balayage d'accessibilité sont des tests permanents (`tests/integration/quality/`).
 
 ## Sécurité
+
+> Revue de sécurité : `docs/security-review.md` (vulnérabilités, correctifs, recommandations OneDrive). Les rôles ne protègent **pas** les données : seul le partage du dossier OneDrive le fait.
 
 - Identifiants et mots de passe : jamais stockés en clair (PBKDF2 salé, `src/security/crypto.js`). Détails et limites : `docs/security.md`.
 - Permissions : matrice figée dans `src/security/permissions.js` ; toute nouvelle action sensible y est déclarée et vérifiée par `assertCan` dans la couche service, pas seulement masquée dans l'UI.

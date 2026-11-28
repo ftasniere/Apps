@@ -3,6 +3,7 @@
  * export / import. Fonctions PURES (aucun accès aux données) : les services les orchestrent.
  */
 import { AppError } from '../../core/errors.js';
+import { parseJson } from '../../core/safe-json.js';
 import { canonicalize, sha256Hex } from '../../data/envelope.js';
 
 export const MODULES = Object.freeze(
@@ -159,12 +160,28 @@ export const resolveThresholds = (stored) => ({
   schedule: { ...DEFAULT_THRESHOLDS.schedule, ...stored?.schedule },
   progress: { ...DEFAULT_THRESHOLDS.progress, ...stored?.progress },
 });
-export const resolveOrg = (stored) => ({
+/** Fusion SANS revalidation : sert à valider une saisie (l'erreur doit être vue, pas masquée par une valeur par défaut). */
+export const mergeOrg = (stored) => ({
   ...DEFAULT_ORG,
   ...stored,
   colors: { ...DEFAULT_ORG.colors, ...stored?.colors },
   managerRights: { ...DEFAULT_ORG.managerRights, ...stored?.managerRights },
 });
+
+/**
+ * Valeurs en vigueur de l'organisation, pour la LECTURE. Le fichier est modifiable hors application : l'identité visuelle et les
+ * droits sont REVALIDÉS (couleur #rrggbb lisible, logo image intégrée sans contenu actif, droits booléens) ; sinon valeur par défaut.
+ */
+export const resolveOrg = (stored) => {
+  const org = mergeOrg(stored);
+  if (!HEX.test(org.colors.primary) || contrastRatio(org.colors.primary, '#ffffff') < 4.5) org.colors.primary = DEFAULT_ORG.colors.primary;
+  if (!HEX.test(org.colors.accent)) org.colors.accent = DEFAULT_ORG.colors.accent;
+  if (org.logo !== undefined && Object.keys(validateLogo(org.logo)).length) delete org.logo;
+  for (const key of Object.keys(org.managerRights)) {
+    if (typeof org.managerRights[key] !== 'boolean') org.managerRights[key] = DEFAULT_ORG.managerRights[key] ?? false;
+  }
+  return org;
+};
 
 /** Écarts par section (éléments identifiés par `id`) : seules les sections modifiées sont retournées. */
 export function diffConfig(before, after) {
@@ -207,7 +224,7 @@ export async function buildBundle(sections, { exportedAt = new Date().toISOStrin
 export async function parseBundle(text) {
   let bundle;
   try {
-    bundle = JSON.parse(text);
+    bundle = parseJson(text);
   } catch {
     throw bundleError('Fichier de configuration illisible (JSON invalide).');
   }

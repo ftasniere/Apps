@@ -18,6 +18,7 @@ import {
   diffConfig,
   isModuleEnabled,
   parseBundle,
+  mergeOrg,
   resolveOrg,
   resolveThresholds,
   validateModules,
@@ -97,7 +98,7 @@ export function createSettingsService({ repo, auth, audit, now = Date.now }) {
         dryRun,
         build(config) {
           const before = orgOf(config);
-          const after = resolveOrg({ ...before, ...input, logo: input.logo === undefined ? before.logo : (input.logo ?? undefined) });
+          const after = mergeOrg({ ...before, ...input, logo: input.logo === undefined ? before.logo : (input.logo ?? undefined) });
           if (!after.logo) delete after.logo;
           const errors = validateOrg(after);
           if (Object.keys(errors).length) throw invalid(errors);
@@ -209,7 +210,7 @@ export function createSettingsService({ repo, auth, audit, now = Date.now }) {
       const errors = {};
       const org = sections.orgSettings?.[0];
       if (org)
-        Object.assign(errors, Object.fromEntries(Object.entries(validateOrg(resolveOrg(org))).map(([k, v]) => [`orgSettings.${k}`, v])));
+        Object.assign(errors, Object.fromEntries(Object.entries(validateOrg(mergeOrg(org))).map(([k, v]) => [`orgSettings.${k}`, v])));
       if (sections.modules?.[0]) Object.assign(errors, validateModules(sections.modules[0].states));
       if (sections.thresholds?.[0]) Object.assign(errors, validateThresholds(resolveThresholds(sections.thresholds[0])));
       for (const [name, items] of Object.entries(sections))

@@ -1,5 +1,6 @@
 import { h } from '../../core/dom.js';
 import { toUserMessage } from '../../core/errors.js';
+import { ROLES_LIMIT_NOTICE } from '../../security/notice.js';
 import { button } from '../../ui/components/button.js';
 import { card } from '../../ui/components/card.js';
 import { alert } from '../../ui/components/alert.js';
@@ -128,6 +129,7 @@ export function createDataLocationView({ access, location, engine, notifier, sup
         message:
           'La référence du dossier est propre à chaque navigateur : sur chaque poste, un Administrateur doit choisir le dossier une fois. Les droits d’accès réels restent ceux de OneDrive et du système.',
       }),
+      alert({ level: 'warning', title: 'Sécurité : les droits OneDrive font foi', message: ROLES_LIMIT_NOTICE }),
     );
     // Se désabonne dès que la page est retirée du DOM (changement de route).
     const offs = [];

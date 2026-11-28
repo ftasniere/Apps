@@ -48,7 +48,7 @@ Matrice définie en code (`src/security/permissions.js`), figée, refus par déf
 
 ## Session
 
-- Enregistrement IndexedDB : `sessionId`, `userId`, `credentialsVersion`, `issuedAt`, `lastActivityAt`. Ni mot de passe, ni hachage, ni jeton, ni rôle : le rôle est relu depuis le compte à la restauration (une session falsifiée n'élève aucun droit).
+- Enregistrement IndexedDB : `sessionId`, `userId`, `credentialsVersion`, `issuedAt`, `lastActivityAt`. Ni mot de passe, ni hachage, ni jeton, ni rôle : le rôle est relu depuis le compte à la restauration : un enregistrement ne peut pas **ajouter** de droits à un compte, mais quiconque écrit dans l'IndexedDB peut restaurer la session d'un compte existant (limite V1 ci-dessous).
 - Expiration par inactivité (30 min) et durée maximale (8 h), configurables de 1 min à 24 h (page Utilisateurs, stockées dans les préférences de l'appareil).
 - Les jetons Microsoft ne sont jamais stockés en clair (lot OneDrive).
 
@@ -59,3 +59,14 @@ Actions : `login.success`, `login.failure`, `login.locked`, `logout`, `session.e
 ## Stockage provisoire des comptes
 
 `src/security/account-store.js` conserve les comptes dans IndexedDB **en attendant** `file-store.js` (dérogation validée). Remplacer par un adaptateur `users.json` au lot OneDrive.
+
+## Limites de la sécurité côté client (revue de sécurité)
+
+Détail et preuves : `docs/security-review.md`. En bref :
+
+- **Les rôles ne protègent pas les données** (V1). Avec l'accès à l'IndexedDB du navigateur, une session peut être restaurée sans mot de passe (S1) ou le hachage d'un compte remplacé (S2) ; avec l'accès au dossier OneDrive, les fichiers JSON sont lisibles et modifiables sans l'application. La seule barrière réelle est le **partage du dossier OneDrive** (modification pour Gestionnaires et Administrateurs, lecture seule pour les autres). Un avertissement est affiché à la première configuration et sur « Emplacement des données » (`src/security/notice.js`). Les tests `tests/integration/security/known-limits.test.js` figent ce comportement : ils doivent être remplacés si une barrière serveur est introduite.
+- **Fichiers du dossier = entrées non fiables** : clés `__proto__`, `constructor`, `prototype` refusées à l'analyse (`core/safe-json.js`) ; identité visuelle (couleurs, logo) et droits des gestionnaires revalidés à la lecture (`resolveOrg`) ; liens filtrés à l'affichage (`core/safe-link.js`) ; forme des collections contrôlée (`assertShape`).
+- **Journal d'audit non probant** (V2, risque accepté) : `audit.json` n'est pas chaîné ; la source probante est le journal d'activité OneDrive/Microsoft 365.
+- Les empreintes `contentHash` détectent la corruption, ce ne sont pas des signatures.
+- **Serveur de développement** : `npm run dev` (`scripts/dev-server.js`) n'écoute que sur 127.0.0.1 et ne sert que `index.html`, `src/` et `assets/`.
+- **Configuration `.claude/settings.json`** : `Edit(.claude/**)` refusé, lectures hors projet (`~/.ssh`, `~/.aws`…) refusées, scripts npm autorisés listés (`dev`, `format` à confirmer).

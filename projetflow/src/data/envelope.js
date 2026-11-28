@@ -4,6 +4,7 @@
  * les modifications de contenu, sans dépendre de l'ordre des clés ni de l'horodatage. Ce n'est pas une signature.
  */
 import { AppError } from '../core/errors.js';
+import { parseJson } from '../core/safe-json.js';
 import { DATA_FILES, schemaVersionOf } from './files.js';
 
 export const META_KEYS = Object.freeze(['revision', 'updatedAt', 'updatedBy', 'contentHash']);
@@ -63,7 +64,7 @@ const corrupt = (cause, file) =>
 export function parseEnvelope(text, file) {
   let value;
   try {
-    value = JSON.parse(text);
+    value = parseJson(text);
   } catch (error) {
     throw corrupt(error, file);
   }

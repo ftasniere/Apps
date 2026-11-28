@@ -1,5 +1,6 @@
 import { h } from '../../core/dom.js';
 import { AppError } from '../../core/errors.js';
+import { ROLES_LIMIT_NOTICE } from '../../security/notice.js';
 import { button } from './button.js';
 import { field } from './field.js';
 import { modal } from './modal.js';
@@ -11,7 +12,7 @@ const mismatch = () => new AppError('E_VALIDATION', 'Les mots de passe ne corres
 export function openBootstrapModal({ onSubmit }) {
   return formModal({
     title: 'Première configuration : créer l’administrateur',
-    intro: 'Aucun administrateur n’existe encore. Créez le premier compte ; il vous permettra de créer les autres.',
+    intro: `Aucun administrateur n’existe encore. Créez le premier compte ; il vous permettra de créer les autres. ${ROLES_LIMIT_NOTICE}`,
     submitLabel: 'Créer le compte',
     passwordNames: ['password', 'confirm'],
     fields: [
