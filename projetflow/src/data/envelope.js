@@ -1,0 +1,67 @@
+/**
+ * Enveloppe commune des fichiers JSON : schemaVersion, revision, updatedAt, updatedBy, contentHash.
+ * contentHash = SHA-256 du JSON canonique (clés triées) de tout sauf les métadonnées : il détecte
+ * les modifications de contenu, sans dépendre de l'ordre des clés ni de l'horodatage. Ce n'est pas une signature.
+ */
+import { AppError } from '../core/errors.js';
+import { DATA_FILES, SCHEMA_VERSION } from './files.js';
+
+export const META_KEYS = Object.freeze(['revision', 'updatedAt', 'updatedBy', 'contentHash']);
+
+const sortValue = (value) => {
+  if (Array.isArray(value)) return value.map(sortValue);
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((k) => [k, sortValue(value[k])]),
+    );
+  return value;
+};
+
+/** JSON déterministe : mêmes données ⇒ même texte, quel que soit l'ordre des clés. */
+export const canonicalize = (value) => JSON.stringify(sortValue(value));
+
+export async function sha256Hex(text) {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function computeContentHash(envelope) {
+  const body = Object.fromEntries(Object.entries(envelope).filter(([key]) => !META_KEYS.includes(key)));
+  return `sha256:${await sha256Hex(canonicalize(body))}`;
+}
+
+export function createEmptyEnvelope(domain, { now = Date.now() } = {}) {
+  if (!Object.hasOwn(DATA_FILES, domain)) throw new Error(`Domaine inconnu : ${domain}`);
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    revision: 0,
+    updatedAt: new Date(now).toISOString(),
+    updatedBy: null,
+    contentHash: null,
+    ...Object.fromEntries(DATA_FILES[domain].collections.map((name) => [name, []])),
+  };
+}
+
+/** Nouvelle enveloppe : révision incrémentée, horodatage, auteur et empreinte recalculés. */
+export async function sealEnvelope(envelope, { now = Date.now(), updatedBy = null } = {}) {
+  const sealed = { ...envelope, revision: (envelope.revision ?? 0) + 1, updatedAt: new Date(now).toISOString(), updatedBy };
+  sealed.contentHash = await computeContentHash(sealed);
+  return sealed;
+}
+
+const corrupt = (cause) => new AppError('E_DATA_CORRUPT', 'Fichier de données illisible ou invalide : il n’a pas été modifié.', { cause });
+
+export function parseEnvelope(text) {
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    throw corrupt(error);
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !Number.isInteger(value.schemaVersion)) throw corrupt();
+  return value;
+}
+
+export const serializeEnvelope = (envelope) => `${JSON.stringify(envelope, null, 2)}\n`;

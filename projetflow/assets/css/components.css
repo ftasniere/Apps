@@ -329,3 +329,68 @@ fieldset {
   border: 1px dashed var(--color-border);
   border-radius: var(--radius);
 }
+
+/* Synchronisation OneDrive */
+.header-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.sync-status[data-state='synced'] {
+  color: var(--color-success);
+}
+.sync-status[data-state='offline'],
+.sync-status[data-state='permission'],
+.sync-status[data-state='permission-needed'],
+.sync-status[data-state='consent-needed'] {
+  color: var(--color-warning);
+}
+.sync-status[data-state='conflict'],
+.sync-status[data-state='error'],
+.sync-status[data-state='readonly'] {
+  color: var(--color-danger);
+}
+.consent-hints {
+  margin: 0;
+  padding-left: var(--space-6);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.consent-actions {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.conflict {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+.facts dt {
+  color: var(--color-text-muted);
+}
+.facts dd {
+  margin: 0;
+}

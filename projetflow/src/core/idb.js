@@ -9,10 +9,15 @@ export const STORE = Object.freeze({
   lockouts: 'lockouts',
   accounts: 'accounts',
   auditOutbox: 'audit-outbox',
+  // Intégration OneDrive : référence du dossier, file d'écritures, copie locale, archive de conflits.
+  onedrive: 'onedrive',
+  writeQueue: 'write-queue',
+  fileCache: 'file-cache',
+  conflictArchive: 'conflict-archive',
 });
 
 const DB_NAME = 'projetflow-local';
-const DB_VERSION = 1;
+const DB_VERSION = 2; // v2 : magasins OneDrive (création idempotente dans onupgradeneeded)
 
 /** @returns {Promise<IDBDatabase>} */
 export function openLocalDb(factory = globalThis.indexedDB) {

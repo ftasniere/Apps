@@ -6,13 +6,13 @@
 
 ## Couches
 
-| Couche         | Dossier                 | Rôle                                                   |
-| -------------- | ----------------------- | ------------------------------------------------------ |
-| Interface      | `src/ui`, `src/modules` | Composants, layouts, vues                              |
-| Noyau          | `src/core`              | Routeur (hash), store, notifications, erreurs, profils |
-| Données        | `src/data`              | Schémas versionnés, migrations, repositories           |
-| Accès OneDrive | `src/onedrive`          | Microsoft Graph ; **seul `file-store.js` écrit**       |
-| Sécurité       | `src/security`          | Authentification, contrôle d'accès                     |
+| Couche         | Dossier                 | Rôle                                                                                                    |
+| -------------- | ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| Interface      | `src/ui`, `src/modules` | Composants, layouts, vues                                                                               |
+| Noyau          | `src/core`              | Routeur (hash), store, notifications, erreurs, profils                                                  |
+| Données        | `src/data`              | Schémas versionnés, migrations, repositories                                                            |
+| Accès OneDrive | `src/onedrive`          | Dossier synchronisé (File System Access) ; **seul `file-store.js` lit/écrit** (voir `docs/onedrive.md`) |
+| Sécurité       | `src/security`          | Authentification, contrôle d'accès                                                                      |
 
 ## Cycle de vie
 
@@ -20,4 +20,4 @@
 
 ## À venir (hors lot initial)
 
-Validation d'accès OneDrive à l'ouverture, sélection du répertoire par l'Administrateur (référence en IndexedDB), `file-store.js` (ETag, conflits, hors-ligne), remplacement du stockage provisoire des comptes par `users.json`, schémas et migrations.
+Remplacement du stockage provisoire des comptes par `users.json`, schémas et migrations.

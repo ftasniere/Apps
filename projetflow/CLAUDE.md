@@ -10,18 +10,18 @@ Le répertoire du projet est `projetflow/` (sous-dossier du dépôt `Apps`) : la
 
 Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` → `onedrive` ; `security` est transverse. `src/app.js` assemble l'application, `src/main.js` est le point d'entrée.
 
-| Dossier                   | Responsabilité                                                  |
-| ------------------------- | --------------------------------------------------------------- |
-| `src/ui/components`       | Composants UI réutilisables (fonctions retournant du DOM)       |
-| `src/ui/layouts`, `icons` | Coquille applicative ; bibliothèque d'icônes SVG inline         |
-| `src/modules`             | Modules métier (une vue/fonctionnalité par sous-dossier)        |
-| `src/core`                | Routeur (hash), store, notifications, erreurs, profils          |
-| `src/data/schemas`        | Schémas JSON versionnés                                         |
-| `src/data/migrations`     | Migrations de schéma                                            |
-| `src/data/repositories`   | Accès aux données métier, uniquement via `file-store.js`        |
-| `src/onedrive`            | Microsoft Graph ; `file-store.js` = **seule** couche d'écriture |
-| `src/security`            | Authentification et contrôle d'accès                            |
-| `tests/`                  | `unit`, `integration`, `e2e`, `helpers`                         |
+| Dossier                   | Responsabilité                                                                                                 |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `src/ui/components`       | Composants UI réutilisables (fonctions retournant du DOM)                                                      |
+| `src/ui/layouts`, `icons` | Coquille applicative ; bibliothèque d'icônes SVG inline                                                        |
+| `src/modules`             | Modules métier (une vue/fonctionnalité par sous-dossier)                                                       |
+| `src/core`                | Routeur (hash), store, notifications, erreurs, profils                                                         |
+| `src/data/schemas`        | Schémas JSON versionnés                                                                                        |
+| `src/data/migrations`     | Migrations de schéma                                                                                           |
+| `src/data/repositories`   | Accès aux données métier, uniquement via `file-store.js`                                                       |
+| `src/onedrive`            | Dossier OneDrive synchronisé (File System Access API) ; `file-store.js` = **seule** couche de lecture/écriture |
+| `src/security`            | Authentification et contrôle d'accès                                                                           |
+| `tests/`                  | `unit`, `integration`, `e2e`, `helpers`                                                                        |
 
 `ui`, `modules` et `core` ne peuvent pas importer `onedrive/` ni `data/repositories/` (règle ESLint). Thème : jetons dans `assets/css/tokens.css`.
 
@@ -31,7 +31,7 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 
 - `npm run dev` : serveur statique sur http://localhost:5173/index.html (développement uniquement).
 - `npm test` : unitaires + intégration. Séparément : `npm run test:unit`, `npm run test:integration`.
-- `npm run test:e2e` : build puis Playwright sur `dist/projetflow.html`. Avec le Chromium préinstallé, définir `PLAYWRIGHT_CHROMIUM_PATH` vers son exécutable.
+- `npm run test:e2e` : build puis Playwright sur `dist/projetflow.html` ; le test OneDrive sert le build en `http://127.0.0.1` (OPFS est interdit en `file://`). Avec le Chromium préinstallé, définir `PLAYWRIGHT_CHROMIUM_PATH` vers son exécutable.
 - `npm run lint` ; `npm run format` (écrit) ; `npm run format:check` (vérifie).
 - `npm run build` : produit `dist/projetflow.html`, fichier unique ouvrable en `file://` (les modules ES externes y sont bloqués par CORS ; ne pas tester l'app source en `file://`).
 
@@ -46,7 +46,8 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 
 ## Règles de données JSON
 
-- **Toute écriture OneDrive passe par `src/onedrive/file-store.js`**, jamais par un appel Graph direct.
+- **Toute lecture/écriture des données passe par `src/onedrive/file-store.js`** (via `data/repositories/base-repository.js` pour les modules métier), jamais directement. Seul `onedrive/fs-client.js` appelle l'API de fichiers du navigateur.
+- OneDrive = dossier **synchronisé localement**, accédé par File System Access (Edge/Chrome uniquement) : ni Microsoft Graph, ni MSAL, ni jeton. Limites et choix : `docs/onedrive.md`.
 - Chaque fichier JSON porte un champ de version de schéma ; chaque schéma est dans `src/data/schemas`.
 - Toute modification de schéma exige une **migration versionnée** dans `src/data/migrations` (avec test).
 - Les écritures concurrentes ne doivent jamais écraser silencieusement : contrôle de version (ETag) et détection de conflit, résolution explicite par l'utilisateur.
@@ -57,16 +58,16 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 - Identifiants et mots de passe : jamais stockés en clair (PBKDF2 salé, `src/security/crypto.js`). Détails et limites : `docs/security.md`.
 - Permissions : matrice figée dans `src/security/permissions.js` ; toute nouvelle action sensible y est déclarée et vérifiée par `assertCan` dans la couche service, pas seulement masquée dans l'UI.
 - `src/security/account-store.js` (comptes en IndexedDB) est **provisoire** jusqu'à `file-store.js`.
-- Jetons Microsoft : jamais stockés en clair, jamais dans le dépôt, les tests, les logs ni les messages d'erreur.
+- Aucun jeton n'existe dans l'architecture actuelle (accès par permission du navigateur) ; si une authentification Microsoft était réintroduite, jamais de jeton en clair ni dans le dépôt, les tests, les logs ou les messages d'erreur.
 - Aucun secret dans le code ni dans Git ; `.env*`, `*.pem`, `*.key` sont ignorés.
-- Les profils Gestionnaire et Administrateur exigent une authentification ; sélection du répertoire OneDrive réservée à l'Administrateur.
+- Les profils Gestionnaire et Administrateur exigent une authentification ; sélection du répertoire OneDrive réservée à l'Administrateur (une fois par navigateur : la référence est propre au poste).
 - Les erreurs inconnues n'exposent aucun détail technique à l'utilisateur (`toUserMessage`).
 
 ## Tests
 
 - Dans `tests/` : `unit/` (logique, composants), `integration/` (assemblage jsdom), `e2e/` (Playwright sur le build).
 - Écrire les tests avant l'implémentation ; les exécuter avant toute validation ou commit.
-- Les tests n'utilisent ni vrais jetons, ni vrais mots de passe, ni vrai OneDrive : mots de passe générés à l'exécution (`randomPassword()`). IndexedDB simulé par `fake-indexeddb`.
+- Les tests n'utilisent ni vrais mots de passe, ni vrai dossier OneDrive (faux système de fichiers `tests/helpers/fs-mock.js`) : mots de passe générés à l'exécution (`randomPassword()`). IndexedDB simulé par `fake-indexeddb`.
 
 ## Accessibilité
 

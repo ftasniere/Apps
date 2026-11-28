@@ -2,6 +2,7 @@ import { setupDom } from './setup-dom.js';
 import { IDBFactory } from 'fake-indexeddb';
 import { createApp } from '../../src/app.js';
 import { makeClock, randomPassword, TEST_ITERATIONS } from './security.js';
+import { createMockFs } from './fs-mock.js';
 
 export async function until(check, { timeout = 3000, label = 'condition' } = {}) {
   const start = Date.now();
@@ -13,13 +14,25 @@ export async function until(check, { timeout = 3000, label = 'condition' } = {})
   }
 }
 
-export async function boot({ factory = new IDBFactory(), clock = makeClock(), hash = '' } = {}) {
+export async function boot({ factory = new IDBFactory(), clock = makeClock(), hash = '', mockFs = createMockFs() } = {}) {
   const win = setupDom();
   if (hash) win.location.hash = hash;
   const root = document.getElementById('app');
-  const app = createApp({ root, win, idb: factory, iterations: TEST_ITERATIONS, now: () => clock.t });
+  const app = createApp({
+    root,
+    win,
+    idb: factory,
+    iterations: TEST_ITERATIONS,
+    now: () => clock.t,
+    onedrive: {
+      fsApi: { showDirectoryPicker: mockFs.pickerCancelling() },
+      reviveHandle: mockFs.reviveHandle,
+      sleep: async () => {},
+      pollMs: 0,
+    },
+  });
   await app.start();
-  return { win, root, app, factory, clock };
+  return { win, root, app, factory, clock, mockFs };
 }
 
 export const dialog = () => document.querySelector('dialog[open]');
@@ -50,3 +63,7 @@ export async function bootstrapAdminViaUi({ root, app }, { login = 'admin.test',
   await until(() => app.auth.state().profile === 'admin', { label: 'session administrateur' });
   return { login, password };
 }
+
+/** Dernière fenêtre modale ouverte (les modales peuvent s'empiler). */
+export const topDialog = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? null;
+export const syncLabelOf = (root) => root.querySelector('[data-role="sync-status"]').textContent.trim();

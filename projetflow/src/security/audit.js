@@ -19,6 +19,17 @@ export const AUDIT_ACTIONS = Object.freeze([
   'role.change',
   'password.reset',
   'password.change',
+  // OneDrive : noms de fichiers uniquement, jamais de contenu ni de secret.
+  'onedrive.consent',
+  'onedrive.connect',
+  'onedrive.disconnect',
+  'onedrive.folder.select',
+  'onedrive.init',
+  'onedrive.write',
+  'onedrive.error',
+  'onedrive.conflict.detected',
+  'onedrive.conflict.resolved',
+  'onedrive.queue.replay',
 ]);
 
 const SENSITIVE_KEY = /password|passwd|hash|salt|token|secret/i;
