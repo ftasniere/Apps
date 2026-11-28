@@ -8,6 +8,7 @@ import { PBKDF2_ITERATIONS } from './security/crypto.js';
 import { createAuditLog, createForwardingAuditSink, createOutboxAuditSink } from './security/audit.js';
 import { createLockout } from './security/lockout.js';
 import { createSessionManager } from './security/session.js';
+import { createSessionSettings } from './security/session-settings.js';
 import { createIdbAccountStore } from './security/account-store.js';
 import { createAccountService } from './security/accounts.js';
 import { createAuthService } from './security/auth.js';
@@ -187,7 +188,8 @@ export function createApp({
     notifier.notify({ level: 'error', message: 'Accès refusé : vos droits ne permettent pas d’ouvrir cette page.' });
     return '/';
   };
-  const usersView = createUsersView({ auth, accounts, session, notifier });
+  const sessionSettings = createSessionSettings({ session, auth, audit });
+  const usersView = createUsersView({ auth, accounts, sessionSettings, notifier });
 
   const report = (error) => notifier.notify({ level: 'error', message: toUserMessage(error) });
   const attempt = (task) => Promise.resolve().then(task).catch(report);

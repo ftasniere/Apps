@@ -293,7 +293,7 @@ Un champ personnalisé s'ajoute aux **Projets**, **Tâches**, **Risques**, **Res
 2. Renseignez :
    - **Entité** et **Type** (non modifiables ensuite) : **Texte**, **Nombre**, **Date**, **Liste déroulante**, **Oui / non**, **Utilisateur (personne)**, **Lien**, **Formule (calculé)** ;
    - **Libellé** (60 caractères max.) ;
-   - **Clé technique** (non modifiable) : 2 à 32 caractères, minuscules, chiffres et souligné, commençant par une lettre ; unique par entité ;
+   - **Clé technique** (non modifiable) : 2 à 32 caractères, minuscules, chiffres et souligné, commençant par une lettre ; unique par entité ; les noms `constructor` et `prototype` sont réservés ;
    - pour une **liste** : **Liste de valeurs partagée** ou **Options (une par ligne)** (au moins une, sans doublon, 100 caractères max.) ;
    - pour une **formule** : **Formule** ;
    - **Règles** : **Obligatoire**, **Visible dans les listes**, **Filtrable**, **Exportable** ; **Visible seulement si** et **Obligatoire seulement si** (condition sur un autre champ).

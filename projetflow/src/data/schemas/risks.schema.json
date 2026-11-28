@@ -66,11 +66,69 @@
             "type": "array",
             "items": {
               "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "ownerId": {
+                  "type": "string"
+                },
+                "dueDate": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": ["todo", "in_progress", "done", "cancelled"]
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
               "required": ["id", "title", "ownerId", "dueDate", "status"]
             }
           },
           "custom": {
             "type": "object"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "response": {
+            "type": "string"
+          },
+          "residual": {
+            "type": "object",
+            "properties": {
+              "probability": {
+                "type": "integer"
+              },
+              "impact": {
+                "type": "integer"
+              }
+            }
+          },
+          "closureReason": {
+            "type": "string"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

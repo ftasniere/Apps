@@ -36,6 +36,8 @@ export const CORE_FIELDS = Object.freeze({
 });
 
 const KEY = new RegExp('^[a-z][a-z0-9_]{1,31}$');
+/** Noms qui masqueraient une propriété native de l'objet portant les valeurs (`custom.constructor`). */
+const RESERVED_KEYS = new Set(['constructor', 'prototype']);
 const ISO = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const MAX_TEXT = 500;
 const BOOLEAN_RULES = ['required', 'showInList', 'filterable', 'exportable'];
@@ -64,6 +66,7 @@ export function validateDefinition(def, existing = [], ctx = {}) {
   const sameEntity = existing.filter((d) => d.entity === def.entity && d.id !== def.id);
   if (!KEY.test(def.key ?? ''))
     errors.key = 'La clé comporte 2 à 32 caractères : lettres minuscules, chiffres et souligné, en commençant par une lettre.';
+  else if (RESERVED_KEYS.has(def.key)) errors.key = `La clé « ${def.key} » est réservée : choisissez-en une autre.`;
   else if (sameEntity.some((d) => d.key === def.key)) errors.key = 'Cette clé est déjà utilisée pour cette entité.';
   if (!String(def.label ?? '').trim()) errors.label = 'Le libellé est obligatoire.';
   else if (def.label.length > 60) errors.label = 'Le libellé ne doit pas dépasser 60 caractères.';

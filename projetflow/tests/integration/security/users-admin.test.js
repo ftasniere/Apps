@@ -72,5 +72,11 @@ test('la durée de session est configurable par l’Administrateur', async () =>
   form.requestSubmit();
   await until(() => env.app.session.getConfig().idleTimeoutMs === 600_000);
   assert.equal(env.app.session.getConfig().maxLifetimeMs, 4 * 3_600_000);
+  // R3 : le réglage est journalisé (avant / après) par le service.
+  for (let i = 0; i < 200 && !(await env.app.audit.listAsync()).some((e) => e.action === 'session.config.update'); i += 1)
+    await new Promise((r) => setTimeout(r, 10));
+  const entry = (await env.app.audit.listAsync()).find((e) => e.action === 'session.config.update');
+  assert.deepEqual(entry.newValue, { idleMinutes: 10, maxHours: 4 });
+  assert.deepEqual(entry.oldValue, { idleMinutes: 30, maxHours: 8 });
   env.app.stop();
 });

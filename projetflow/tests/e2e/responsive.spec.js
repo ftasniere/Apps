@@ -17,22 +17,29 @@ test('mobile (360 px) : aucune page principale ne déborde horizontalement', asy
   await createProject(page);
   const projectHash = new URL(page.url()).hash;
 
+  // Uniquement des routes qui existent (src/app.js) : une route inconnue afficherait la page « introuvable », sans rien mesurer d'utile.
   const routes = [
     '#/',
     '#/projets',
+    '#/projets/tableau-de-bord',
     projectHash,
+    `${projectHash}/planning/gantt`,
+    `${projectHash}/planning/kanban`,
+    `${projectHash}/planning/tableau`,
+    `${projectHash}/gouvernance/risques`,
+    `${projectHash}/gouvernance/decisions`,
     '#/parametres',
     '#/parametres/planning',
+    '#/parametres/utilisateurs',
     '#/portefeuille',
-    '#/risques',
-    '#/decisions',
     '#/rapports',
-    '#/utilisateurs',
   ];
   const overflowing = [];
   for (const hash of routes) {
     await page.evaluate((h) => (location.hash = h), hash);
-    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    const heading = page.getByRole('heading', { level: 1 }).first();
+    await expect(heading).toBeVisible();
+    await expect(heading, `${hash} : la route doit exister`).not.toHaveText('Page introuvable');
     const overflow = await horizontalOverflow(page);
     if (overflow > 0) overflowing.push(`${hash} (+${overflow} px)`);
   }

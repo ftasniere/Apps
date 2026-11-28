@@ -40,6 +40,13 @@
           },
           "custom": {
             "type": "object"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
           }
         }
       }

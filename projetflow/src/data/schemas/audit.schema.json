@@ -49,8 +49,16 @@
           "projectId": {
             "type": "string"
           },
-          "oldValue": {},
-          "newValue": {},
+          "oldValue": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Valeurs avant l’action (libres selon l’action)."
+          },
+          "newValue": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Valeurs après l’action (libres selon l’action)."
+          },
           "reason": {
             "type": "string"
           }

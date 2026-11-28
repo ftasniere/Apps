@@ -13,6 +13,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   'login.locked',
   'logout',
   'session.expired',
+  'session.config.update',
   'account.create',
   'account.disable',
   'account.enable',

@@ -57,7 +57,7 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 
 - **Toute lecture/écriture des données passe par `src/onedrive/file-store.js`** (via `data/repositories/base-repository.js` pour les modules métier), jamais directement. Seul `onedrive/fs-client.js` appelle l'API de fichiers du navigateur.
 - OneDrive = dossier **synchronisé localement**, accédé par File System Access (Edge/Chrome uniquement) : ni Microsoft Graph, ni MSAL, ni jeton. Limites et choix : `docs/onedrive.md`.
-- Chaque fichier JSON porte un champ de version de schéma ; chaque schéma est dans `src/data/schemas`.
+- Chaque fichier JSON porte un champ de version de schéma ; chaque schéma est dans `src/data/schemas` et décrit **toutes** les propriétés réellement écrites (`tests/integration/quality/schema-consistency.test.js` fabrique de vrais objets et échoue sur toute propriété non déclarée : compléter le schéma en même temps que le code).
 - Toute modification de schéma exige une **migration versionnée** dans `src/data/migrations` (avec test).
 - Les écritures concurrentes ne doivent jamais écraser silencieusement : contrôle de version (ETag) et détection de conflit, résolution explicite par l'utilisateur.
 - Les données restent utilisables hors connexion : brouillons en IndexedDB, resynchronisation ensuite.
@@ -67,7 +67,7 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 Rapport et corrections : `docs/quality-audit.md` ; cas limites : `docs/edge-cases.md`.
 
 - **CSP** : générée au build par empreintes (`scripts/build-lib.js`) ; ne jamais ajouter de script ou de style en ligne non couvert, ni `connect-src` : l'application n'a aucun accès réseau.
-- Les fichiers JSON du dossier sont des entrées **non fiables** : analyse par `core/safe-json.js` (clés réservées refusées) ; identité visuelle et droits revalidés à la lecture (`resolveOrg`), saisies validées sur `mergeOrg`.
+- Les fichiers JSON du dossier sont des entrées **non fiables** : analyse par `core/safe-json.js` (clé `__proto__` refusée ; `constructor` et `prototype` sont refusés comme clés de champs personnalisés par la validation) ; identité visuelle et droits revalidés à la lecture (`resolveOrg`), saisies validées sur `mergeOrg`.
 - Tout lien venant des données passe par `core/safe-link.js` (`safeHref`) à l'affichage, pas seulement à la saisie.
 - Un fichier de données est validé en forme (`assertShape`) **avant** migration ; un fichier illisible n'est jamais réécrit (dernière copie saine en lecture, écriture en file).
 - L'état de synchronisation ne repasse à « À jour » que file vide : une lecture réussie n'efface pas « hors ligne » tant qu'une écriture attend.

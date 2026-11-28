@@ -13,7 +13,7 @@ import { ACCOUNT_ROLES, profileLabel } from '../../security/roles.js';
  * Gestion des comptes et durée de session (réservée à l'Administrateur : `users.manage`,
  * `settings.global.update`). Chaque action est re-vérifiée par les services, pas par l'interface.
  */
-export function createUsersView({ auth, accounts, session, notifier }) {
+export function createUsersView({ auth, accounts, sessionSettings, notifier }) {
   const actor = () => ({ id: auth.state().user?.id ?? null, roleId: auth.state().profile });
 
   return function render() {
@@ -138,7 +138,7 @@ export function createUsersView({ auth, accounts, session, notifier }) {
     );
 
     if (auth.can('settings.global.update')) {
-      const cfg = session.getConfig();
+      const cfg = sessionSettings.getConfig();
       const form = h(
         'form',
         {
@@ -148,8 +148,7 @@ export function createUsersView({ auth, accounts, session, notifier }) {
           onSubmit: (event) => {
             event.preventDefault();
             run(async () => {
-              auth.assertCan('settings.global.update');
-              await session.setConfig({
+              await sessionSettings.setConfig({
                 idleTimeoutMs: Number(form.elements.idleMinutes.value) * 60_000,
                 maxLifetimeMs: Number(form.elements.maxHours.value) * 3_600_000,
               });
