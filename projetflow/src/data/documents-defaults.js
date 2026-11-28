@@ -36,6 +36,8 @@ export function newDocumentRecord(input, { id, now, actorId = null, code = null 
     confidentiality: input.confidentiality ?? 'internal',
     sourceType: input.sourceType ?? null,
     sourceUrl: input.sourceUrl ?? null,
+    sourcePath: input.sourcePath ?? null,
+    fromTemplate: input.fromTemplate ?? null,
     oneDriveItemId: input.oneDriveItemId ?? null,
     fileName: input.fileName ?? null,
     fileSize: input.fileSize ?? null,

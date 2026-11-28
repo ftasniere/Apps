@@ -30,6 +30,8 @@ export async function documentsEnv(options = {}) {
       notifications: projects.notifications,
       planning,
       governance,
+      attachments: { write: (dirs, name, data) => env.onedrive.fileStore.writeAttachment(dirs, name, data) },
+      organization: async () => ({ name: 'Organisation Exemple' }),
     });
     return { ...documents, planning, governance, projects };
   };

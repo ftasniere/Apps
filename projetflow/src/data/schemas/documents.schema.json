@@ -145,6 +145,13 @@
             "type": ["string", "null"],
             "description": "http ou https uniquement"
           },
+          "sourcePath": {
+            "type": ["string", "null"],
+            "description": "Chemin relatif d'un fichier généré, dans le dossier de données"
+          },
+          "fromTemplate": {
+            "type": ["string", "null"]
+          },
           "oneDriveItemId": {
             "type": ["string", "null"]
           },
@@ -202,6 +209,9 @@
                   "type": ["string", "null"]
                 },
                 "version": {
+                  "type": "string"
+                },
+                "authorLabel": {
                   "type": "string"
                 }
               },

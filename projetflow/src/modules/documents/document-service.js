@@ -41,6 +41,8 @@ export const EDITABLE_FIELDS = Object.freeze([
   'confidentiality',
   'sourceType',
   'sourceUrl',
+  'sourcePath',
+  'fromTemplate',
   'oneDriveItemId',
   'fileName',
   'fileSize',
@@ -197,7 +199,8 @@ export function createDocumentService(ctx) {
         id,
         (doc, { stamp, documents }) => {
           assertEditable(doc, who, stamp);
-          const next = { ...doc, ...changes };
+          // L'enregistrement termine l'édition : le verrou de son détenteur est levé.
+          const next = { ...doc, ...changes, lock: doc.lock?.byId === who.id ? null : doc.lock };
           const others = documents
             .filter((d) => d.projectId === doc.projectId && d.id !== doc.id)
             .map((d) => d.code)
@@ -258,6 +261,8 @@ export function createDocumentService(ctx) {
       if (body.length > 4000) throw invalid({ text: 'Le commentaire ne doit pas dépasser 4 000 caractères.' }, '');
       await ctx.load(id);
       const who = me();
+      const mine = await ctx.myResource();
+      const authorLabel = mine?.displayName ?? who.login ?? 'Anonyme';
       const { after } = await ctx.mutate(
         id,
         (doc, { stamp }) => {
@@ -265,7 +270,15 @@ export function createDocumentService(ctx) {
           if ((doc.comments ?? []).length >= LIMITS.comments) throw rule(`Limite de ${LIMITS.comments} commentaires atteinte.`);
           if (parentId && !doc.comments.some((c) => c.id === parentId))
             throw invalid({ parentId: 'Le commentaire parent est introuvable.' }, '');
-          const comment = { id: newId('cmt', { now: ctx.now() }), authorId: who.id, at: stamp, text: body, parentId, version: doc.version };
+          const comment = {
+            id: newId('cmt', { now: ctx.now() }),
+            authorId: who.id,
+            authorLabel,
+            at: stamp,
+            text: body,
+            parentId,
+            version: doc.version,
+          };
           return { ...doc, comments: [...doc.comments, comment] };
         },
         { permission: 'documents.comment' },
@@ -453,6 +466,23 @@ export function createDocumentService(ctx) {
       return { ...out, count: items.length };
     },
 
+    /** Données de référence pour les écrans (projets visibles, personnes, réglages, champs personnalisés, identité). */
+    async directory() {
+      const [projects, people, cfg, mine, defs] = await Promise.all([
+        ctx.visibleProjects(),
+        ctx.resources(),
+        settings(),
+        ctx.myResource(),
+        customFields ? customFields.list({ entity: 'document' }).catch(() => []) : [],
+      ]);
+      return {
+        projects: [...projects.values()].map((p) => ({ id: p.id, code: p.code, name: p.name })),
+        people: people.map((r) => ({ id: r.id, displayName: r.displayName, accountLogin: r.accountLogin ?? null })),
+        settings: cfg,
+        customFields: defs.filter((d) => d.active !== false),
+        me: { ...me(), resourceId: mine?.id ?? null },
+      };
+    },
     getSettings: settings,
     async saveSettings(patch) {
       auth.assertCan('settings.global.update');

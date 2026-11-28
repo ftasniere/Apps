@@ -103,3 +103,17 @@ test('réglages : seul l’Administrateur les modifie ; types et catégories con
   await assert.rejects(env.mgr.service.create(env.input({ type: 'charter' })), env.rejects('E_VALIDATION'));
   assert.ok(env.sharedAudit().some((e) => e.action === 'document.settings.update'));
 });
+
+test('annuaire des écrans : projets visibles, personnes, réglages, identité (jamais les projets réservés pour un Utilisateur)', async () => {
+  const env = await documentsEnv();
+  const dir = await env.mgr.service.directory();
+  assert.deepEqual(
+    dir.projects.map((p) => p.id),
+    [env.project.id],
+  );
+  assert.deepEqual(dir.people.map((p) => p.displayName).sort(), ['Alex Exemple', 'Sam Exemple']);
+  assert.equal(dir.settings.types.length > 0, true);
+  assert.equal(dir.me.role, 'manager');
+  await env.mgr.projects.service.update(env.project.id, { visibility: 'managers' });
+  assert.deepEqual((await env.usr.service.directory()).projects, []);
+});

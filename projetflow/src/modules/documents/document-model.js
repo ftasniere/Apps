@@ -3,6 +3,7 @@
  * ProjetFlow ne stocke que des MÉTADONNÉES : les fichiers restent dans OneDrive, SharePoint ou Teams.
  */
 import { canonicalize, sha256Hex } from '../../data/envelope.js';
+import { PHASES } from '../projects/project-model.js';
 
 const freeze = (items) => Object.freeze(items.map((i) => Object.freeze({ ...i })));
 
@@ -45,6 +46,8 @@ export const REVIEW_STATUSES = freeze([
   { code: 'refused', label: 'Refusée' },
   { code: 'needs_changes', label: 'À compléter' },
 ]);
+/** Phases d'un projet (même vocabulaire que la fiche projet) : filtre et saisie de la phase d'un document. */
+export const PHASES_FOR_FILTER = freeze(PHASES.map((p) => ({ value: p.code, label: p.label })));
 export const LANGUAGES = freeze([
   { code: 'fr', label: 'Français' },
   { code: 'en', label: 'Anglais' },
@@ -177,6 +180,7 @@ export const VERSIONED_FIELDS = Object.freeze([
   'expiresAt',
   'sourceType',
   'sourceUrl',
+  'sourcePath',
   'oneDriveItemId',
   'fileName',
   'fileSize',
@@ -223,3 +227,20 @@ export async function fingerprintOf(doc) {
 }
 
 export { newDocumentRecord } from '../../data/documents-defaults.js';
+
+/** Itinéraire de l'objet lié (navigation croisée vers les autres modules). */
+export function linkRoute({ type, projectId }) {
+  const base = `/projets/${projectId}`;
+  const routes = {
+    project: base,
+    deliverable: `${base}/cadrage`,
+    phase: `${base}/planning/tableau`,
+    task: `${base}/planning/tableau`,
+    milestone: `${base}/planning/tableau`,
+    risk: `${base}/gouvernance/risques`,
+    decision: `${base}/gouvernance/decisions`,
+    change: `${base}/gouvernance/changements`,
+    meeting: `${base}/gouvernance/comite`,
+  };
+  return routes[type] ?? base;
+}

@@ -40,6 +40,11 @@ export function validateDocument(doc, { resourceIds = null, typeCodes = null, ca
   if (!blank(doc.sourceUrl) && !safeHref(doc.sourceUrl))
     fail('sourceUrl', 'Lien invalide : seules les adresses http ou https sont acceptées.');
 
+  // Chemin d'un fichier généré dans le dossier de données : relatif, sans remontée ni caractère de contrôle.
+  if (!blank(doc.sourcePath) && !/^[A-Za-z0-9][A-Za-z0-9._ -]*(\/[A-Za-z0-9][A-Za-z0-9._ -]*){0,3}$/.test(doc.sourcePath))
+    fail('sourcePath', 'Chemin du fichier invalide.');
+  if (!blank(doc.fromTemplate) && typeof doc.fromTemplate !== 'string') fail('fromTemplate', 'Modèle invalide.');
+
   for (const field of ['authorId', 'validatorId', 'ownerId', 'diffuserId'])
     if (!blank(doc[field]) && !known(doc[field])) fail(field, 'Personne introuvable.');
   for (const field of ['contributors', 'reviewers']) {

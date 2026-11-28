@@ -49,6 +49,30 @@ test('lien d’un document à un projet, un jalon, un risque, une décision, une
   assert.deepEqual(await env.usr.links.forEntity('risk', 'rsk_absent'), []);
 });
 
+test('sélecteur et description des liens : libellés lisibles et itinéraires vers les autres modules', async () => {
+  const env = await documentsEnv();
+  const { risk, decision, milestone } = await world(env);
+  const doc = await env.mgr.service.create(env.input());
+  const candidates = await env.mgr.links.candidates(env.project.id);
+  for (const type of ['project', 'deliverable', 'task', 'milestone', 'risk', 'decision'])
+    assert.ok(
+      candidates.some((c) => c.type === type),
+      `candidat « ${type} »`,
+    );
+  await env.mgr.links.link(doc.id, { type: 'risk', id: risk.id });
+  await env.mgr.links.link(doc.id, { type: 'decision', id: decision.id });
+  await env.mgr.links.link(doc.id, { type: 'milestone', id: milestone.id });
+  const described = await env.usr.links.describe(doc.id);
+  assert.deepEqual(
+    described.map((d) => [d.type, d.label, d.route, d.missing]),
+    [
+      ['risk', 'Fournisseur défaillant', `/projets/${env.project.id}/gouvernance/risques`, false],
+      ['decision', 'Hébergeur', `/projets/${env.project.id}/gouvernance/decisions`, false],
+      ['milestone', 'Go', `/projets/${env.project.id}/planning/tableau`, false],
+    ],
+  );
+});
+
 test('un lien vers un objet inexistant, d’un autre projet ou en double est refusé', async () => {
   const env = await documentsEnv();
   const { risk } = await world(env);

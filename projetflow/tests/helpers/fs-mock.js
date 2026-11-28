@@ -54,21 +54,24 @@ export function createMockFs() {
     async getFile() {
       guard(this.node, 'read', this.name);
       const { text, lastModified } = this.node;
-      return { name: this.name, lastModified, size: text.length, text: async () => text };
+      return { name: this.name, lastModified, size: this.node.bytes?.length ?? text.length, text: async () => text };
     }
     async createWritable() {
       guard(this.node, 'write', this.name);
       if (rootOf(this.node).readOnly) throw err('NoModificationAllowedError');
       state.writes += 1;
       let buffer = '';
+      const chunks = []; // contenu binaire (octets) : DOCX générés
       const node = this.node;
       return {
         write: async (data) => {
-          buffer += String(data);
+          if (data instanceof Uint8Array) chunks.push(data);
+          else buffer += String(data);
         },
         close: async () => {
           guard(node, 'close', node.name); // l'échec ici ne doit PAS modifier le fichier (écriture atomique)
-          node.text = buffer;
+          node.bytes = chunks.length ? Uint8Array.from(chunks.flatMap((c) => [...c])) : undefined;
+          node.text = chunks.length ? '' : buffer;
           node.lastModified = tick();
           state.commits += 1;
           for (const hook of afterCommit.splice(0)) hook(node);
@@ -165,6 +168,8 @@ export function createMockFs() {
       child.lastModified = tick();
     },
     getFileText: (dir, name) => dir.node.children.get(name)?.text,
+    getFileBytes: (dir, name) => dir.node.children.get(name)?.bytes,
+    getSubdirectory: (dir, name) => ({ node: dir.node.children.get(name) }),
     has: (dir, name) => dir.node.children.has(name),
     names: (dir) => [...dir.node.children.keys()].sort(),
     pickerReturning: (handle) => async () => handle,

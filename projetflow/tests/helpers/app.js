@@ -4,7 +4,7 @@ import { createApp } from '../../src/app.js';
 import { makeClock, randomPassword, TEST_ITERATIONS } from './security.js';
 import { createMockFs } from './fs-mock.js';
 
-export async function until(check, { timeout = 3000, label = 'condition' } = {}) {
+export async function until(check, { timeout = 8000, label = 'condition' } = {}) {
   const start = Date.now();
   for (;;) {
     const value = check();

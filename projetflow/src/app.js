@@ -23,6 +23,13 @@ import { createDataLocationView } from './ui/pages/data-location.js';
 import { createOneDrive } from './onedrive/index.js';
 import { createPlanning } from './composition/planning.js';
 import { createGovernance } from './composition/governance.js';
+import { createDocuments } from './composition/documents.js';
+import { createDocumentPrefs } from './modules/documents/document-prefs.js';
+import { createDocumentsPage } from './ui/pages/documents.js';
+import { createDocumentDetailPage } from './ui/pages/document-detail.js';
+import { createDocumentFormPage } from './ui/pages/document-form.js';
+import { createLinkedDocumentsPage } from './ui/pages/documents-linked.js';
+import { documentProjectTab } from './ui/components/document-project-tab.js';
 import { createGovernanceShell } from './ui/pages/governance-shell.js';
 import { createRisksView, createMatrixView, createActionsView } from './ui/pages/risks.js';
 import { createDecisionsView } from './ui/pages/decisions.js';
@@ -143,6 +150,20 @@ export function createApp({
     getThresholds: () => config.settings.getThresholds(),
     now,
   });
+  const documentsModule = createDocuments({
+    engine: onedrive.engine,
+    auth,
+    audit,
+    projectService: projects.service,
+    customFields: projects.customFields,
+    notifications: projects.notifications,
+    planning,
+    governance,
+    attachments: { write: (dirs, name, data) => onedrive.fileStore.writeAttachment(dirs, name, data) },
+    organization: () => config.settings.getOrg(),
+    now,
+  });
+  const documentPrefs = createDocumentPrefs({ kv: kvs.preferences, auth });
   const configuration = createSettings({ engine: onedrive.engine, auth, audit, projects, planning, governance, now });
   config.settings = configuration.settings;
   const portfolioModule = createPortfolio({
@@ -242,8 +263,17 @@ export function createApp({
   const pageDeps = { service: projects.service, auth, notifier, onDataChanged, now, debounceMs: uiOptions.debounceMs };
   const projectList = createProjectListPage({ ...pageDeps, download, router: { navigate: (path) => router.navigate(path) } });
   const projectDashboard = createProjectDashboardPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
-  const projectDetail = createProjectDetailPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
+  const nav0 = { navigate: (path) => router.navigate(path) };
+  const documentsTab = (projectId) => (moduleEnabled('documents') ? documentProjectTab({ docs: documentsModule, auth, projectId }) : null);
+  const projectDetail = createProjectDetailPage({ ...pageDeps, router: nav0, documentsTab });
   const projectForm = createProjectFormPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
+  const docPageDeps = { docs: documentsModule, prefs: documentPrefs, auth, notifier, download, onDataChanged, router: nav0 };
+  const documentsPage = createDocumentsPage(docPageDeps);
+  const documentsSearchPage = createDocumentsPage({ ...docPageDeps, mode: 'search' });
+  const documentDetailPage = createDocumentDetailPage(docPageDeps);
+  const documentCreatePage = createDocumentFormPage({ docs: documentsModule, notifier, router: nav0, mode: 'create' });
+  const documentEditPage = createDocumentFormPage({ docs: documentsModule, notifier, router: nav0, mode: 'edit' });
+  const linkedDocumentsPage = createLinkedDocumentsPage({ docs: documentsModule });
   const planningPage = createPlanningPage({
     ...pageDeps,
     service: planning.service,
@@ -419,6 +449,62 @@ export function createApp({
         render: alertsPage,
       },
       {
+        path: '/documents',
+        title: 'Documents',
+        permission: 'documents.read',
+        guard: guardFor('documents.read', 'documents'),
+        render: documentsPage,
+      },
+      {
+        path: '/documents/recherche',
+        title: 'Recherche de documents',
+        permission: 'documents.read',
+        guard: guardFor('documents.read', 'documents'),
+        render: documentsSearchPage,
+      },
+      {
+        path: '/documents/nouveau',
+        title: 'Nouveau document',
+        permission: 'documents.create',
+        guard: guardFor('documents.create', 'documents'),
+        render: documentCreatePage,
+      },
+      {
+        path: '/documents/lies/:type/:entityId',
+        title: 'Documents liés',
+        permission: 'documents.read',
+        guard: guardFor('documents.read', 'documents'),
+        render: linkedDocumentsPage,
+      },
+      {
+        path: '/documents/:id/modifier',
+        title: 'Modifier le document',
+        permission: 'documents.update',
+        guard: guardFor('documents.update', 'documents'),
+        render: documentEditPage,
+      },
+      {
+        path: '/documents/:id',
+        title: 'Document',
+        permission: 'documents.read',
+        guard: guardFor('documents.read', 'documents'),
+        render: documentDetailPage,
+      },
+      {
+        path: '/projets/:id/documents/nouveau',
+        title: 'Nouveau document',
+        permission: 'documents.create',
+        guard: guardFor('documents.create', 'documents'),
+        render: documentCreatePage,
+      },
+      {
+        path: '/projets/:id/documents/bibliotheque',
+        title: 'Documents du projet',
+        permission: 'documents.read',
+        guard: guardFor('documents.read', 'documents'),
+        render: documentsPage,
+      },
+      {
         path: '/projets/:id/modifier',
         title: 'Modifier le projet',
         permission: 'projects.update',
@@ -549,6 +635,7 @@ export function createApp({
       { path: '/projets/tableau-de-bord', label: 'Tableau de bord', icon: 'portefeuille', permission: 'projects.read' },
       { path: '/portefeuille', label: 'Portefeuille', icon: 'portefeuille', permission: 'projects.read' },
       { path: '/rapports', label: 'Rapports', icon: 'documents', permission: 'projects.read' },
+      { path: '/documents', label: 'Documents', icon: 'documents', permission: 'documents.read', module: 'documents' },
       { path: '/alertes', label: 'Alertes', icon: 'risque', permission: 'projects.read', module: 'governance' },
       { path: '/parametres/modeles', label: 'Modèles de projet', icon: 'projet', permission: 'projects.read' },
       { path: '/notifications', label: 'Notifications', icon: 'accueil', permission: 'projects.read' },
@@ -681,6 +768,7 @@ export function createApp({
     projects,
     planning,
     governance,
+    documents: documentsModule,
     configuration,
     portfolio: portfolioModule,
     async start() {

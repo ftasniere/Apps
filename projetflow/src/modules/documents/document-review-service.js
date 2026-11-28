@@ -178,6 +178,32 @@ export function createDocumentReviewService(ctx) {
       return ctx.display(after);
     },
 
+    /** Rediffusion d'un document PUBLIÉ à de nouveaux destinataires : liste de diffusion complétée, historique et notification. */
+    async distribute(id, { recipientIds = [], note = '' } = {}) {
+      auth.assertCan('documents.publish');
+      const ids = [...new Set(recipientIds)];
+      if (!ids.length) throw invalid({ recipients: 'Désignez au moins un destinataire.' }, '');
+      const known = new Set((await ctx.resources()).map((r) => r.id));
+      if (ids.some((r) => !known.has(r))) throw invalid({ recipients: 'Un destinataire est introuvable.' }, '');
+      const current = await ctx.load(id);
+      if (current.status !== 'published') throw rule('Seul un document publié peut être diffusé.');
+      const who = me();
+      const { after } = await ctx.mutate(
+        id,
+        (doc, { stamp }) => ({
+          ...doc,
+          distribution: {
+            listIds: [...new Set([...(doc.distribution?.listIds ?? []), ...ids])],
+            history: [...(doc.distribution?.history ?? []), { at: stamp, byId: who.id, recipients: ids, note: text(note) || 'Diffusion' }],
+          },
+        }),
+        { permission: 'documents.publish', action: 'document.distribute' },
+      );
+      await ctx.log('document.distribute', after, { newValue: { recipients: ids.length, version: after.version } });
+      await ctx.notify('document.published', after, `Document diffusé : « ${after.title} » (${after.version}).`, ids);
+      return ctx.display(after);
+    },
+
     /** Documents qui attendent une action de la personne connectée (revue en attente ou validation). Nécessite un compte associé. */
     async pendingForMe() {
       const mine = await ctx.myResource();

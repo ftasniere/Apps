@@ -191,3 +191,27 @@ test('actions groupées : changement de statut, archivage, attribution de respon
   const refused = await env.mgr.service.bulkSetStatus([a.id], 'published', { reason: 'x' });
   assert.deepEqual([refused.done.length, refused.failed.length], [0, 1], 'transition non autorisée par lot');
 });
+
+test('rediffusion : réservée aux documents publiés, destinataires connus, historique et journal conservés', async () => {
+  const env = await documentsEnv();
+  const doc = await draft(env);
+  await assert.rejects(
+    env.mgr.reviews.distribute(doc.id, { recipientIds: [env.sponsor.id] }),
+    env.rejects('E_VALIDATION'),
+    'brouillon : refus',
+  );
+  await env.mgr.reviews.requestReview(doc.id, { reviewerIds: [env.sponsor.id] });
+  await env.adm.reviews.respond(doc.id, { decision: 'accepted', reviewerId: env.sponsor.id });
+  await env.adm.reviews.validate(doc.id, { decision: 'approved', comment: 'OK' });
+  await env.mgr.reviews.publish(doc.id);
+  await assert.rejects(env.mgr.reviews.distribute(doc.id, { recipientIds: [] }), env.rejects('E_VALIDATION'));
+  await assert.rejects(env.mgr.reviews.distribute(doc.id, { recipientIds: ['res_inconnu'] }), env.rejects('E_VALIDATION'));
+  await assert.rejects(env.usr.reviews.distribute(doc.id, { recipientIds: [env.sponsor.id] }), env.rejects('E_FORBIDDEN'));
+  const sent = await env.mgr.reviews.distribute(doc.id, { recipientIds: [env.sponsor.id, env.sponsor.id], note: 'Mise à jour' });
+  assert.deepEqual(sent.distribution.listIds, [env.sponsor.id]);
+  const last = sent.distribution.history.at(-1);
+  assert.deepEqual([last.recipients, last.note], [[env.sponsor.id], 'Mise à jour']);
+  assert.equal(sent.distribution.history.length, 2, 'la publication reste dans l’historique');
+  assert.equal(sent.status, 'published');
+  assert.ok(env.sharedAudit().some((e) => e.action === 'document.distribute'));
+});

@@ -1105,3 +1105,59 @@ textarea.input {
     display: none;
   }
 }
+
+/* Documentation projet */
+.document-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.document-card__head .card__title {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.document-card__title {
+  color: inherit;
+}
+.document-card__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+.document-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.checklist {
+  display: grid;
+  gap: var(--space-1);
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+}
+.comment {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.comment--reply {
+  margin-inline-start: var(--space-6);
+  border-inline-start: 3px solid var(--color-primary);
+}
+.document-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.document-preview {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.document-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

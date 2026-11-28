@@ -253,6 +253,33 @@ export function createFileStore({ fs, cache, audit, now = Date.now, actorId = ()
     async readCopy(name) {
       return parseEnvelope((await fs.readFile(need(), name)).text);
     },
+    /**
+     * Enregistre un FICHIER (texte ou octets) dans un sous-dossier du dossier de données, sans jamais écraser un fichier existant
+     * (suffixe -2, -3…). Réservé aux documents générés : les données métier restent dans les fichiers JSON.
+     * @param {string[]} dirs sous-dossiers (noms simples) @param {string} name @param {string|Uint8Array} data
+     * @returns {Promise<{ name: string, path: string }>}
+     */
+    async writeAttachment(dirs, name, data) {
+      const simple = /^[A-Za-z0-9][A-Za-z0-9._ -]{0,119}$/;
+      if (![...dirs, name].every((part) => simple.test(part) && !part.includes('..')))
+        throw new AppError('E_VALIDATION', 'Nom de dossier ou de fichier invalide.');
+      let folder = need();
+      for (const part of dirs) folder = await fs.ensureSubdirectory(folder, part, { create: true });
+      const dot = name.lastIndexOf('.');
+      const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+      let candidate = name;
+      for (let n = 2; ; n += 1) {
+        try {
+          await fs.stat(folder, candidate);
+        } catch (error) {
+          if (error.code === 'E_FS_NOT_FOUND') break;
+          throw error;
+        }
+        candidate = `${stem}-${n}${ext}`;
+      }
+      await fs.writeFile(folder, candidate, data);
+      return { name: candidate, path: [...dirs, candidate].join('/') };
+    },
     /** Déplace la copie dans « conflicts/ » : jamais supprimée. */
     async archiveCopy(name) {
       const root = need();

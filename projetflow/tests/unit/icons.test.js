@@ -22,9 +22,17 @@ const REQUIRED = [
   'cadenas',
   'export',
   'recherche',
+  // Documentation projet
+  'etoile',
+  'etoile-pleine',
+  'grille',
+  'liste',
+  'lien',
+  'historique',
+  'signature',
 ];
 
-test('les 18 pictogrammes requis existent', () => {
+test('les pictogrammes requis existent (base + documentation projet)', () => {
   for (const name of REQUIRED) assert.ok(ICON_NAMES.includes(name), name);
   assert.equal(ICON_NAMES.length, REQUIRED.length);
 });
