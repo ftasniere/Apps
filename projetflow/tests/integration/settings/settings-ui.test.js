@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { adminWithData, switchRole, until, typeInto, dialog } from '../../helpers/app.js';
 import { projectInput } from '../../helpers/project-fixtures.js';
-import { parseEnvelope } from '../../../src/data/envelope.js';
+import { parseEnvelope, sealEnvelope } from '../../../src/data/envelope.js';
 
 const page = (env) => env.root.querySelector('main');
 const disk = (env, name) => parseEnvelope(env.mockFs.getFileText(env.folder, name));
@@ -183,5 +183,30 @@ test('export de configuration depuis l’écran (téléchargement local, journal
   assert.match(downloads[0].filename, /^configuration-projetflow-/);
   assert.equal(JSON.parse(downloads[0].text).format, 'projetflow-config');
   await until(() => disk(env, 'audit.json').entries.some((e) => e.action === 'settings.export'));
+  env.app.stop();
+});
+
+test('R9 : valeurs invalides du fichier de configuration ignorées ET signalées (bandeau, journal local une seule fois)', async () => {
+  const env = await adminWithData();
+  const file = disk(env, 'settings.json');
+  file.orgSettings = [
+    { id: 'org', name: 'Acme', colors: { primary: 'url(https://evil.example/x)', accent: '#17693a' }, logo: 'https://evil.example/p.png' },
+  ];
+  env.mockFs.setFile(env.folder, 'settings.json', JSON.stringify(await sealEnvelope(file, { now: env.clock.t, updatedBy: 'usr_AUTRE' })));
+  const org = await cfg(env).settings.getOrg();
+  assert.equal(org.colors.primary, '#1f5fbf', 'valeur par défaut utilisée');
+  assert.deepEqual(await cfg(env).settings.getOrgIssues(), ['couleur principale', 'logo']);
+  await cfg(env).settings.getOrg(); // seconde lecture : pas de nouvelle entrée
+  const entries = (await env.app.audit.listAsync()).filter((e) => e.action === 'config.org.ignored');
+  assert.equal(entries.length, 1, 'une seule entrée de journal pour un même état');
+  assert.match(entries[0].reason, /couleur principale, logo/);
+  assert.equal(
+    env.mockFs.getFileText(env.folder, 'audit.json').includes('config.org.ignored'),
+    false,
+    'journal local : une lecture n’écrit jamais dans le dossier partagé',
+  );
+  env.app.router.navigate('/parametres');
+  const banner = await until(() => page(env).querySelector('[role="alert"]'), { label: 'bandeau' });
+  assert.match(banner.textContent, /Valeurs invalides remplacées par les valeurs par défaut : couleur principale, logo/);
   env.app.stop();
 });

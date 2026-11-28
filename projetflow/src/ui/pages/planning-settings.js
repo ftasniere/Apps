@@ -1,11 +1,11 @@
 import { h } from '../../core/dom.js';
 import { toUserMessage } from '../../core/errors.js';
-import { button } from '../../ui/components/button.js';
-import { card } from '../../ui/components/card.js';
-import { field } from '../../ui/components/field.js';
-import { table } from '../../ui/components/table.js';
-import { CATEGORIES } from '../planning/kanban-service.js';
-import { dataError, formatDate, loadingBlock } from '../../ui/pages/page-helpers.js';
+import { button } from '../components/button.js';
+import { card } from '../components/card.js';
+import { field } from '../components/field.js';
+import { table } from '../components/table.js';
+import { CATEGORIES } from '../../modules/planning/kanban-service.js';
+import { dataError, formatDate, loadingBlock } from './page-helpers.js';
 
 /** Réglages du planning (Administrateur) : colonnes/statuts du Kanban et jours fériés du calendrier ouvré. */
 export function createPlanningSettingsView({ settings, notifier, router }) {

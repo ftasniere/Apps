@@ -75,3 +75,16 @@ test('chaque guide annonce ses espaces réservés de capture et le dossier d’i
   assert.ok(existsSync('docs/images'));
   for (const doc of ['user-guide', 'admin-guide']) assert.match(read(`docs/${doc}.md`), /CAPTURE À INSÉRER/);
 });
+
+test('R11 : les fichiers ou dossiers de tests cités dans les documents existent', () => {
+  const docs = readdirSync('docs').filter((f) => f.endsWith('.md'));
+  const missing = [];
+  for (const doc of docs) {
+    for (const m of read(`docs/${doc}`).matchAll(/`((?:tests\/)?(?:unit|integration|e2e)\/[A-Za-z0-9_./-]+)`/g)) {
+      const path = m[1].replace(/^tests\//, '');
+      const candidates = [path, `${path}.test.js`, `${path}.spec.js`].map((p) => `tests/${p}`);
+      if (!candidates.some((p) => existsSync(p))) missing.push(`${doc} : ${m[1]}`);
+    }
+  }
+  assert.deepEqual(missing, [], 'chemins de tests cités mais absents');
+});

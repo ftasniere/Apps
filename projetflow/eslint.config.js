@@ -39,4 +39,52 @@ export default [
       ],
     },
   },
+  {
+    // Séparation interface / métier : les modules ne rendent aucune vue (les vues vivent dans src/ui/pages).
+    files: ['src/modules/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/onedrive/**', '**/data/repositories/**'],
+              message: 'L’UI et le noyau ne doivent pas accéder directement à OneDrive ou aux dépôts.',
+            },
+            {
+              group: ['**/ui/**', '**/core/dom.js'],
+              message: 'La logique métier ne rend pas d’interface : placer la vue dans src/ui/pages.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Le noyau ne dépend ni de l'interface, ni de OneDrive, ni des dépôts ; sécurité, données et OneDrive ne dépendent pas de l'interface.
+    files: ['src/core/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/onedrive/**', '**/data/repositories/**'],
+              message: 'L’UI et le noyau ne doivent pas accéder directement à OneDrive ou aux dépôts.',
+            },
+            { group: ['**/ui/**'], message: 'Le noyau ne dépend pas de l’interface.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/security/**/*.js', 'src/data/**/*.js', 'src/onedrive/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['**/ui/**'], message: 'La sécurité, les données et OneDrive ne dépendent pas de l’interface.' }] },
+      ],
+    },
+  },
 ];

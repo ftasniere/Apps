@@ -80,6 +80,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   'governance.settings.update',
   'alert.acknowledge',
   // Paramétrage (transmises aussi à audit.json)
+  'config.org.ignored',
   'settings.org.update',
   'settings.module.toggle',
   'settings.threshold.update',

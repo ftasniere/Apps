@@ -117,7 +117,7 @@ test('parcours Administrateur puis Gestionnaire : gouvernance, paramétrage, dé
     await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(/Utilisateurs|Comptes/);
   });
 
-  expect(problems.filter((p) => !/Accès refusé/.test(p))).toEqual([]);
+  expect(problems).toEqual([]); // aucune erreur ni avertissement console : rien n'est filtré
 });
 
 test('perte de connexion puis reprise, conflit de synchronisation entre deux postes', async ({ context }) => {
@@ -171,8 +171,9 @@ test('perte de connexion puis reprise, conflit de synchronisation entre deux pos
   await test.step('perte de connexion : la modification est mise en attente, rien n’est perdu', async () => {
     await setOffline(page, true);
     await rename(page, 'Nom hors ligne');
-    await expect(status(page)).toContainText('Hors ligne', { timeout: 30_000 });
-    await expect(status(page)).toContainText('1 en attente');
+    await expect(status(page)).toContainText('Hors ligne', { timeout: 2_500 }); // mise en file immédiate (pas d'attente de retries)
+    // Deux fichiers attendent : les projets et la copie partagée du journal d'audit.
+    await expect(status(page)).toContainText(/Hors ligne · [12] en attente/);
     expect(await savedName(page)).toBe('Projet réseau');
   });
 
@@ -210,5 +211,5 @@ test('perte de connexion puis reprise, conflit de synchronisation entre deux pos
     expect(await savedName(page)).toBe('Nom du poste B');
   });
 
-  expect(problems.filter((p) => !/InvalidStateError|verrouill|Failed to load resource/.test(p))).toEqual([]);
+  expect(problems).toEqual([]);
 });

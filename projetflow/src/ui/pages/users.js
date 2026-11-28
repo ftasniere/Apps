@@ -1,12 +1,12 @@
 import { h } from '../../core/dom.js';
 import { toUserMessage } from '../../core/errors.js';
-import { button } from '../../ui/components/button.js';
-import { badge } from '../../ui/components/badge.js';
-import { card } from '../../ui/components/card.js';
-import { field } from '../../ui/components/field.js';
-import { table } from '../../ui/components/table.js';
-import { openTemporaryPasswordModal } from '../../ui/components/account-modals.js';
-import { formModal } from '../../ui/components/login-modal.js';
+import { button } from '../components/button.js';
+import { badge } from '../components/badge.js';
+import { card } from '../components/card.js';
+import { field } from '../components/field.js';
+import { table } from '../components/table.js';
+import { openTemporaryPasswordModal } from '../components/account-modals.js';
+import { formModal } from '../components/login-modal.js';
 import { ACCOUNT_ROLES, profileLabel } from '../../security/roles.js';
 
 /**

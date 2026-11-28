@@ -1,11 +1,11 @@
 import { h } from '../../core/dom.js';
 import { toUserMessage } from '../../core/errors.js';
 import { ROLES_LIMIT_NOTICE } from '../../security/notice.js';
-import { button } from '../../ui/components/button.js';
-import { card } from '../../ui/components/card.js';
-import { alert } from '../../ui/components/alert.js';
-import { oneDriveFolderPicker } from '../../ui/components/onedrive-folder-picker.js';
-import { syncLabel } from '../../ui/components/sync-status.js';
+import { button } from '../components/button.js';
+import { card } from '../components/card.js';
+import { alert } from '../components/alert.js';
+import { oneDriveFolderPicker } from '../components/onedrive-folder-picker.js';
+import { syncLabel } from '../components/sync-status.js';
 
 const STATUS = { never: 'Jamais synchronisé', ok: 'Dernier accès réussi', error: 'Dernier accès en erreur' };
 

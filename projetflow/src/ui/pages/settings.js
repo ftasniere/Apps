@@ -1,5 +1,6 @@
 import { h, replace } from '../../core/dom.js';
 import { toUserMessage } from '../../core/errors.js';
+import { alert } from '../components/alert.js';
 import { badge } from '../components/badge.js';
 import { button } from '../components/button.js';
 import { field } from '../components/field.js';
@@ -36,8 +37,9 @@ export function createSettingsPage({ settings, notifications, notifier, router, 
 
     async function refresh() {
       try {
-        const [org, modules, thresholds, versions, rules] = await Promise.all([
+        const [org, orgIssues, modules, thresholds, versions, rules] = await Promise.all([
           settings.getOrg(),
+          settings.getOrgIssues(),
           settings.getModules(),
           settings.getThresholds(),
           settings.listVersions(),
@@ -416,7 +418,22 @@ export function createSettingsPage({ settings, notifications, notifier, router, 
           label: 'Sections du paramétrage',
           selected,
           items: [
-            { id: 'general', label: 'Général', content: general },
+            {
+              id: 'general',
+              label: 'Général',
+              content: h(
+                'div',
+                { class: 'stack' },
+                orgIssues.length
+                  ? alert({
+                      level: 'warning',
+                      title: 'Valeurs ignorées dans le fichier de configuration',
+                      message: `Valeurs invalides remplacées par les valeurs par défaut : ${orgIssues.join(', ')}. Le fichier a peut-être été modifié hors de l’application. Enregistrez les paramètres généraux pour les corriger.`,
+                    })
+                  : null,
+                general,
+              ),
+            },
             { id: 'modules', label: 'Modules', content: modulesPanel },
             { id: 'seuils', label: 'Seuils d’alerte', content: thresholdsPanel },
             { id: 'notifications', label: 'Notifications', content: notificationsPanel },

@@ -84,11 +84,13 @@ test('fichier verrouillé durablement ou illisible : file d’attente, statut «
   assert.equal(res.status, 'queued');
   assert.equal(env.onedrive.engine.state().status, 'offline');
   assert.equal(env.mockFs.getFileText(env.root, 'tasks.json').includes('t1'), false);
+  assert.equal(env.sleeps.length, 0, 'R5 : l’action de l’utilisateur n’attend aucun retry (mise en file immédiate)');
+  await env.onedrive.engine.flush(); // rejeu en arrière-plan alors que le fichier reste verrouillé
+  assert.ok(env.sleeps.length > 0, 'des retries avec backoff ont eu lieu pendant le rejeu');
+  assert.equal(env.onedrive.engine.state().status, 'offline');
   env.mockFs.clearFailures();
   await env.onedrive.engine.flush();
   assert.equal(disk(env).tasks.length, 1);
-  const [attempts] = [env.sleeps.length];
-  assert.ok(attempts > 0, 'des retries avec backoff ont eu lieu');
 });
 
 test('dossier en lecture seule (403) : écriture refusée, statut « readonly », rien en file', async () => {

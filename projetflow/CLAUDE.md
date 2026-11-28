@@ -25,7 +25,7 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 | `src/security`            | Authentification et contrôle d'accès                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `tests/`                  | `unit`, `integration`, `e2e`, `helpers`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
-`ui`, `modules` et `core` ne peuvent pas importer `onedrive/` ni `data/repositories/` (règle ESLint). Thème : jetons dans `assets/css/tokens.css`.
+`ui`, `modules` et `core` ne peuvent pas importer `onedrive/` ni `data/repositories/` ; `modules` ne rend aucune interface (pas d'import de `ui/` ni de `core/dom.js` : **les vues vivent dans `src/ui/pages`**) ; `core`, `security`, `data` et `onedrive` ne dépendent pas de `ui/` (règles ESLint + `tests/unit/quality/layering.test.js`). Thème : jetons dans `assets/css/tokens.css`.
 
 ## Commandes
 
@@ -51,7 +51,7 @@ Dépendances vers le bas uniquement : `ui` → `modules` → `core` → `data` �
 - Messages d'interface en **français** ; code, identifiants et commentaires techniques en anglais.
 - Icônes : SVG inline via `icon(name, { title? })` ; ajouter toute nouvelle icône dans `src/ui/icons/icons.js` avec son test.
 - Pas de style en dur dans les composants : variables CSS de `tokens.css`.
-- Aucune donnée métier codée en dur dans les sources.
+- Aucune donnée métier codée en dur dans les sources : les **données** (projets, tâches, risques, comptes…) ne sont jamais dans le code. Les **vocabulaires de référence** du modèle (statuts, priorités, phases, santé, visibilités de projet) sont des énumérations versionnées avec les schémas ; tout ce qui est paramétrable (cycle de vie, échelles et seuils de risques, colonnes du Kanban, seuils d'alerte, listes de valeurs, champs personnalisés) vit dans la configuration, le code ne fournissant que des valeurs par défaut.
 
 ## Règles de données JSON
 
@@ -70,10 +70,13 @@ Rapport et corrections : `docs/quality-audit.md` ; cas limites : `docs/edge-case
 - Les fichiers JSON du dossier sont des entrées **non fiables** : analyse par `core/safe-json.js` (clé `__proto__` refusée ; `constructor` et `prototype` sont refusés comme clés de champs personnalisés par la validation) ; identité visuelle et droits revalidés à la lecture (`resolveOrg`), saisies validées sur `mergeOrg`.
 - Tout lien venant des données passe par `core/safe-link.js` (`safeHref`) à l'affichage, pas seulement à la saisie.
 - Un fichier de données est validé en forme (`assertShape`) **avant** migration ; un fichier illisible n'est jamais réécrit (dernière copie saine en lecture, écriture en file).
-- L'état de synchronisation ne repasse à « À jour » que file vide : une lecture réussie n'efface pas « hors ligne » tant qu'une écriture attend.
+- L'état de synchronisation ne repasse à « À jour » que sans écriture en attente : une lecture réussie n'efface pas « hors ligne » tant qu'une écriture **en attente** existe (une entrée en conflit n'en est pas une).
+- Une action de l'interface n'attend jamais de retry (`fileStore.withAttempts(1, …)`) : un fichier verrouillé ou hors ligne met l'écriture en file immédiatement, la reprise se fait en arrière-plan (`retryDelaysMs`, 1 s / 3 s / 10 s).
+- Une valeur invalide lue dans un fichier (marque, droits) est remplacée par le défaut **et signalée** (`inspectOrg` : bandeau dans Paramétrage, journal local `config.org.ignored`) ; jamais en silence.
+- Un changement de profil (connexion, déconnexion, expiration) ne produit pas de message « Accès refusé » : seule une navigation volontaire vers une page interdite en produit un.
 - Marque personnalisée : variables `--brand-*` (thème clair uniquement) ; les jetons du thème sombre ne sont jamais surchargés. Bordure de champ : `--color-input-border` (≥ 3 : 1).
 - Mise en page : une grille ne doit jamais être élargie par son contenu (`min-width: 0`, `minmax(0, 1fr)`) ; test e2e à 360 px.
-- Budgets de performance et balayage d'accessibilité sont des tests permanents (`tests/integration/quality/`).
+- Budgets de performance (médiane de 3 mesures, placés entre le pire cas sain et la valeur d'avant correction) et balayage d'accessibilité sont des tests permanents (`tests/integration/quality/`).
 
 ## Sécurité
 

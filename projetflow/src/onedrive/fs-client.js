@@ -34,6 +34,7 @@ export function createFsClient({
   maxDelayMs = 5000,
 } = {}) {
   let current = api;
+  let attemptsOverride = null; // tentatives imposées le temps d'une opération (voir withAttempts)
 
   async function withRetry(operation) {
     for (let attempt = 1; ; attempt += 1) {
@@ -41,7 +42,7 @@ export function createFsClient({
         return await operation();
       } catch (raw) {
         const error = toFsError(raw);
-        if (!RETRYABLE.has(error.code) || attempt >= maxAttempts) throw error;
+        if (!RETRYABLE.has(error.code) || attempt >= (attemptsOverride ?? maxAttempts)) throw error;
         const delay = Math.min(maxDelayMs, baseDelayMs * 2 ** (attempt - 1));
         await sleep(delay + random() * delay * 0.25);
       }
@@ -51,6 +52,20 @@ export function createFsClient({
   return {
     setApi(next) {
       current = next;
+    },
+    /**
+     * Exécute `task` avec au plus `attempts` essais par opération de fichier (1 = échec immédiat, sans attente).
+     * Réservé aux actions interactives : la reprise est alors différée en arrière-plan. Les opérations du moteur étant
+     * sérialisées, un seul réglage actif à la fois suffit.
+     */
+    async withAttempts(attempts, task) {
+      const previous = attemptsOverride;
+      attemptsOverride = attempts;
+      try {
+        return await task();
+      } finally {
+        attemptsOverride = previous;
+      }
     },
     isSupported: () => typeof current?.showDirectoryPicker === 'function',
 

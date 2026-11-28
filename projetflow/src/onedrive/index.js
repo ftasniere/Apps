@@ -18,13 +18,25 @@ export function createOneDrive({
   random,
   sessionStorage = null,
   pollMs = 30_000,
+  retryDelaysMs,
   win = globalThis,
 }) {
   const fs = createFsClient({ api: fsApi, sleep, random });
   const location = createLocationStore({ kv: kvs.onedrive, now, reviveHandle });
   const fileStore = createFileStore({ fs, cache: kvs.fileCache, audit, now, actorId });
   const queue = createWriteQueue({ kv: kvs.writeQueue, now });
-  const engine = createSyncEngine({ fileStore, queue, location, archive: kvs.conflictArchive, audit, now, actorId, pollMs, win });
+  const engine = createSyncEngine({
+    fileStore,
+    queue,
+    location,
+    archive: kvs.conflictArchive,
+    audit,
+    now,
+    actorId,
+    pollMs,
+    retryDelaysMs,
+    win,
+  });
   const access = createOneDriveAccess({ fs, location, fileStore, audit, authorize, actorId, storage: sessionStorage });
   access.onChange(() => {
     if (access.state() === 'ready') engine.start();

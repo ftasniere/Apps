@@ -19,6 +19,8 @@ export function createSyncEngine({
   now = Date.now,
   actorId = () => null,
   pollMs = 30_000,
+  /** Attentes (ms) entre les reprises en arrière-plan après une écriture mise en file par un fichier verrouillé ou illisible. */
+  retryDelaysMs = [1000, 3000, 10_000],
   win = globalThis,
 }) {
   const flags = { permission: false, offline: false, readOnly: false, syncing: false, lastError: null, lastSyncAt: null };
@@ -29,6 +31,7 @@ export function createSyncEngine({
   let copyConflicts = [];
   let chain = Promise.resolve();
   let timer = null;
+  let retryTimer = null;
   let started = false;
   const listeners = new Set();
   const remoteListeners = new Set();
@@ -104,6 +107,7 @@ export function createSyncEngine({
 
   async function readThrough(domain) {
     const queued = await queue.list();
+    const hasPending = queued.some((e) => e.status === 'pending');
     const entry = queued.find((e) => e.domain === domain);
     if (entry) return { envelope: entry.proposed, fromCache: true, local: true, entry };
     try {
@@ -120,9 +124,10 @@ export function createSyncEngine({
         );
       else {
         degraded.delete(domain);
-        // Lire un fichier ne prouve pas que les écritures en attente passeront : tant que la file n'est pas vide,
-        // l'état « hors ligne / autorisation requise » est conservé (jamais « À jour » avec des données en attente).
-        if (!queued.length) clearTransient();
+        // Lire un fichier ne prouve pas que les écritures en attente passeront : tant qu'une écriture attend,
+        // l'état « hors ligne / autorisation requise » est conservé (jamais « À jour » avec des données en attente). Une entrée en
+        // conflit n'est pas « en attente d'écriture » : elle ne doit pas figer l'état (elle a sa propre mention).
+        if (!hasPending) clearTransient();
       }
       emit();
       return { envelope: result.envelope, fromCache: result.fromCache, local: false, hash: result.hash };
@@ -212,6 +217,24 @@ export function createSyncEngine({
     await archive.set(newId('cfl', { now: now() }), { kind, at: new Date(now()).toISOString(), ...record });
   }
 
+  const RETRYABLE = new Set(['E_FS_LOCKED', 'E_FS_UNREADABLE']);
+  /** Reprises en arrière-plan (attente progressive) tant qu'une écriture attend à cause d'un fichier verrouillé ou illisible. */
+  function scheduleRetry(step = 0) {
+    if (retryTimer || step >= retryDelaysMs.length) return;
+    retryTimer = setTimeout(async () => {
+      retryTimer = null;
+      let again;
+      try {
+        const summary = await engine.flush();
+        again = summary.remaining > 0 && RETRYABLE.has(flags.lastError?.code);
+      } catch {
+        again = true;
+      }
+      if (again) scheduleRetry(step + 1);
+    }, retryDelaysMs[step]);
+    retryTimer.unref?.();
+  }
+
   const engine = {
     state,
     onChange(listener) {
@@ -239,7 +262,9 @@ export function createSyncEngine({
     /** Lecture-modification-écriture : `mutator(brouillon)` s'applique sur la version la plus récente connue. */
     update: (domain, mutator) =>
       serial(async () => {
-        const read = await readThrough(domain);
+        // Action de l'interface : un seul essai par opération de fichier. Un dossier verrouillé ou hors ligne met l'écriture en
+        // file TOUT DE SUITE (durable) ; la reprise se fait en arrière-plan (scheduleRetry), pas pendant l'attente de l'utilisateur.
+        const read = await fileStore.withAttempts(1, () => readThrough(domain));
         const base = read.entry ? read.entry.base : read.envelope;
         const baseHash = read.entry ? read.entry.baseHash : read.hash;
         const draft = structuredClone(read.envelope);
@@ -250,9 +275,10 @@ export function createSyncEngine({
         const entry = await queue.enqueue({ domain, base, baseHash, proposed });
         pending = Math.max(pending, 1); // estimation immédiate ; recomptée exactement à la fin de l'écriture
         emit();
-        const { byDomain } = await flushInternal({ only: domain, given: [entry] });
+        const { byDomain } = await fileStore.withAttempts(1, () => flushInternal({ only: domain, given: [entry] }));
         const outcome = byDomain[domain] ?? { status: 'queued' };
         if (outcome.error) throw outcome.error;
+        if (outcome.status === 'queued' && RETRYABLE.has(outcome.reason)) scheduleRetry();
         return outcome;
       }),
 
@@ -351,6 +377,8 @@ export function createSyncEngine({
       started = false;
       win.removeEventListener?.('online', onOnline);
       clearInterval(timer);
+      clearTimeout(retryTimer);
+      retryTimer = null;
     },
   };
 

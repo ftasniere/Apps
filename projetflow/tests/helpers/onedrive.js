@@ -16,6 +16,7 @@ export async function makeOneDriveEnv({
   role = 'admin',
   sessionStore = new Map(),
   pollMs = 0,
+  retryDelaysMs = [], // pas de reprise en arrière-plan par défaut : tests déterministes
 } = {}) {
   const now = () => clock.t;
   const db = await openLocalDb(factory);
@@ -49,6 +50,7 @@ export async function makeOneDriveEnv({
     random: () => 0,
     sessionStorage: storage,
     pollMs,
+    retryDelaysMs,
   });
   return {
     factory,

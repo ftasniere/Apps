@@ -169,19 +169,34 @@ export const mergeOrg = (stored) => ({
 });
 
 /**
- * Valeurs en vigueur de l'organisation, pour la LECTURE. Le fichier est modifiable hors application : l'identité visuelle et les
- * droits sont REVALIDÉS (couleur #rrggbb lisible, logo image intégrée sans contenu actif, droits booléens) ; sinon valeur par défaut.
+ * Valeurs en vigueur de l'organisation, pour la LECTURE, et liste des valeurs IGNORÉES. Le fichier est modifiable hors application :
+ * l'identité visuelle et les droits sont REVALIDÉS (couleur #rrggbb lisible, logo image intégrée sans contenu actif, droits
+ * booléens) ; une valeur invalide est remplacée par la valeur par défaut ET signalée (`issues`), jamais en silence.
  */
-export const resolveOrg = (stored) => {
+export function inspectOrg(stored) {
   const org = mergeOrg(stored);
-  if (!HEX.test(org.colors.primary) || contrastRatio(org.colors.primary, '#ffffff') < 4.5) org.colors.primary = DEFAULT_ORG.colors.primary;
-  if (!HEX.test(org.colors.accent)) org.colors.accent = DEFAULT_ORG.colors.accent;
-  if (org.logo !== undefined && Object.keys(validateLogo(org.logo)).length) delete org.logo;
-  for (const key of Object.keys(org.managerRights)) {
-    if (typeof org.managerRights[key] !== 'boolean') org.managerRights[key] = DEFAULT_ORG.managerRights[key] ?? false;
+  const issues = [];
+  if (!HEX.test(org.colors.primary) || contrastRatio(org.colors.primary, '#ffffff') < 4.5) {
+    org.colors.primary = DEFAULT_ORG.colors.primary;
+    issues.push('couleur principale');
   }
-  return org;
-};
+  if (!HEX.test(org.colors.accent)) {
+    org.colors.accent = DEFAULT_ORG.colors.accent;
+    issues.push('couleur d’accent');
+  }
+  if (org.logo !== undefined && Object.keys(validateLogo(org.logo)).length) {
+    delete org.logo;
+    issues.push('logo');
+  }
+  for (const key of Object.keys(org.managerRights)) {
+    if (typeof org.managerRights[key] !== 'boolean') {
+      org.managerRights[key] = DEFAULT_ORG.managerRights[key] ?? false;
+      issues.push(`droit « ${key} »`);
+    }
+  }
+  return { org, issues };
+}
+export const resolveOrg = (stored) => inspectOrg(stored).org;
 
 /** Écarts par section (éléments identifiés par `id`) : seules les sections modifiées sont retournées. */
 export function diffConfig(before, after) {

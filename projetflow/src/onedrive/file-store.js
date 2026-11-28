@@ -110,6 +110,8 @@ export function createFileStore({ fs, cache, audit, now = Date.now, actorId = ()
       dir = null;
     },
     isAttached: () => dir !== null,
+    /** Actions interactives : au plus `attempts` essais par opération de fichier (voir fs-client). */
+    withAttempts: (attempts, task) => fs.withAttempts(attempts, task),
     getCached: (domain) => cache.get(domain),
 
     /** Crée les fichiers manquants. Un fichier existant mais illisible est signalé, jamais modifié. */

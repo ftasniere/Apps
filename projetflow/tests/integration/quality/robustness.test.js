@@ -120,3 +120,22 @@ test('M10 : une écriture en attente garde l’état « hors ligne » même si l
   assert.equal(engine.state().status, 'synced');
   assert.equal(disk(env).tasks.length, 1);
 });
+
+test('R8 : un conflit non résolu n’empêche pas une lecture réussie d’effacer l’état transitoire (« hors ligne », « autorisation requise »)', async () => {
+  const env = await readyEnv();
+  const { engine, queue } = env.onedrive;
+  env.mockFs.fail({ op: 'any', name: 'tasks.json', error: 'InvalidStateError', times: 1000 });
+  await engine.update('tasks', addTask('t1')); // mis en file : fichier verrouillé ⇒ « hors ligne »
+  env.mockFs.clearFailures();
+  const [entry] = await queue.list();
+  // L'écriture devient un conflit (état terminal tant que l'utilisateur ne l'a pas résolu) : elle n'attend plus d'être écrite.
+  await queue.update(entry.id, { status: 'conflict', conflict: { reason: 'test', base: null, mine: null, theirs: null, conflicts: [] } });
+  await engine.notify();
+  env.mockFs.setPermission(env.root, 'prompt');
+  await engine.read('settings'); // accès refusé : repli sur la copie locale
+  env.mockFs.setPermission(env.root, 'granted');
+  await engine.read('settings'); // lecture réussie : plus aucune écriture ordinaire n'attend
+  await queue.remove(entry.id); // le conflit est résolu
+  await engine.notify();
+  assert.equal(engine.state().status, 'synced', 'aucun état « hors ligne » ou « autorisation requise » fantôme');
+});

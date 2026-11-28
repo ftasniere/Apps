@@ -1,6 +1,6 @@
 import { h } from '../../core/dom.js';
-import { card } from '../../ui/components/card.js';
-import { alert } from '../../ui/components/alert.js';
+import { card } from '../components/card.js';
+import { alert } from '../components/alert.js';
 
 export function homeView() {
   return h(

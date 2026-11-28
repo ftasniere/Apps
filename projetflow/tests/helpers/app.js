@@ -31,6 +31,7 @@ export async function boot({ factory = new IDBFactory(), clock = makeClock(), ha
       reviveHandle: mockFs.reviveHandle,
       sleep: async () => {},
       pollMs: 0,
+      retryDelaysMs: [],
     },
   });
   await app.start();

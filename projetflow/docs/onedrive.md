@@ -27,14 +27,14 @@ Poignée du dossier, nom, chemin affiché, horodatage de sélection, version de 
 
 ## Erreurs
 
-| Exigence initiale | Équivalent                                     | Comportement                                                                   |
-| ----------------- | ---------------------------------------------- | ------------------------------------------------------------------------------ |
-| 401               | `NotAllowedError` → `E_FS_PERMISSION`          | Écriture mise en file, statut « Autorisation requise », bouton de réactivation |
-| 403               | `NoModificationAllowedError` → `E_FS_READONLY` | Écritures refusées, statut « Lecture seule »                                   |
-| 404               | `NotFoundError` → `E_FS_NOT_FOUND`             | Fichier : initialisation ; dossier : nouvelle sélection                        |
-| 409               | `InvalidStateError` → `E_FS_LOCKED`            | Fichier utilisé par la synchronisation : retry puis file d'attente             |
-| réseau            | `NotReadableError` → `E_FS_UNREADABLE`         | Fichier non téléchargé/hors ligne : retry, lecture depuis la copie locale      |
-| 429, 500          | —                                              | Retry avec backoff exponentiel et gigue (5 essais, plafond 5 s)                |
+| Exigence initiale | Équivalent                                     | Comportement                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401               | `NotAllowedError` → `E_FS_PERMISSION`          | Écriture mise en file, statut « Autorisation requise », bouton de réactivation                                                                                                                                                                                                                                                                                |
+| 403               | `NoModificationAllowedError` → `E_FS_READONLY` | Écritures refusées, statut « Lecture seule »                                                                                                                                                                                                                                                                                                                  |
+| 404               | `NotFoundError` → `E_FS_NOT_FOUND`             | Fichier : initialisation ; dossier : nouvelle sélection                                                                                                                                                                                                                                                                                                       |
+| 409               | `InvalidStateError` → `E_FS_LOCKED`            | Fichier utilisé par la synchronisation : retry puis file d'attente                                                                                                                                                                                                                                                                                            |
+| réseau            | `NotReadableError` → `E_FS_UNREADABLE`         | Fichier non téléchargé/hors ligne : retry, lecture depuis la copie locale                                                                                                                                                                                                                                                                                     |
+| 429, 500          | — (sans objet : pas de HTTP)                   | Aucun équivalent : l'API de fichiers ne renvoie pas de code HTTP. Le retry (backoff exponentiel et gigue, 5 essais, plafond 5 s) ne concerne que `E_FS_LOCKED` et `E_FS_UNREADABLE`, pour les rejeux en arrière-plan ; une action de l'interface met l'écriture en file **immédiatement** (1 essai), puis une reprise automatique s'enchaîne (1 s, 3 s, 10 s) |
 
 ## Écriture atomique et conflits
 
@@ -46,7 +46,7 @@ Poignée du dossier, nom, chemin affiché, horodatage de sélection, version de 
 
 ## Hors ligne
 
-Chaque écriture est enregistrée dans la file **avant** d'être tentée ; les écritures successives d'un même fichier sont fusionnées en gardant la base d'origine. Reprise automatique (événement `online`, minuteur, bouton « Synchroniser maintenant »).
+Chaque écriture est enregistrée dans la file **avant** d'être tentée ; les écritures successives d'un même fichier sont fusionnées en gardant la base d'origine. Une action de l'interface n'attend **aucun** retry : si le fichier est verrouillé ou illisible, l'écriture reste en file tout de suite (« Hors ligne · n en attente ») et une reprise automatique s'enchaîne en arrière-plan (1 s, 3 s, puis 10 s). Reprise automatique (événement `online`, minuteur, bouton « Synchroniser maintenant »).
 
 ## Journal d'audit
 

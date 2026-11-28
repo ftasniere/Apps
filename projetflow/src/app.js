@@ -16,10 +16,10 @@ import { appShell } from './ui/layouts/app-shell.js';
 import { profileButton } from './ui/components/profile-button.js';
 import { openLoginModal } from './ui/components/login-modal.js';
 import { openBootstrapModal, openChangePasswordModal } from './ui/components/account-modals.js';
-import { homeView } from './modules/home/home-view.js';
-import { notFoundView } from './modules/not-found/not-found-view.js';
-import { createUsersView } from './modules/settings/users.js';
-import { createDataLocationView } from './modules/settings/data-location.js';
+import { homeView } from './ui/pages/home.js';
+import { notFoundView } from './ui/pages/not-found.js';
+import { createUsersView } from './ui/pages/users.js';
+import { createDataLocationView } from './ui/pages/data-location.js';
 import { createOneDrive } from './onedrive/index.js';
 import { createPlanning } from './composition/planning.js';
 import { createGovernance } from './composition/governance.js';
@@ -30,9 +30,9 @@ import { createChangeRequestsView } from './ui/pages/change-requests.js';
 import { createSteeringCommitteeView } from './ui/pages/steering-committee.js';
 import { createGovernanceAuditView } from './ui/pages/governance-audit.js';
 import { createAlertsPage } from './ui/pages/alerts.js';
-import { createGovernanceSettingsView } from './modules/settings/governance-settings.js';
+import { createGovernanceSettingsView } from './ui/pages/governance-settings.js';
 import { createPlanningPage } from './ui/pages/planning.js';
-import { createPlanningSettingsView } from './modules/settings/planning-settings.js';
+import { createPlanningSettingsView } from './ui/pages/planning-settings.js';
 import { createProjects, forwardToSharedAudit } from './composition/projects.js';
 import { createProjectListPage } from './ui/pages/project-list.js';
 import { createProjectDetailPage } from './ui/pages/project-detail.js';
@@ -116,6 +116,7 @@ export function createApp({
     sleep: onedriveOptions.sleep,
     sessionStorage: onedriveOptions.sessionStorage ?? safeSessionStorage(),
     pollMs: onedriveOptions.pollMs,
+    retryDelaysMs: onedriveOptions.retryDelaysMs,
     win,
   });
 
@@ -179,13 +180,15 @@ export function createApp({
     if (domain === 'settings') refreshConfig();
   });
 
+  let quietGuards = false;
   const guardFor = (permission, module) => () => {
     if (module && !moduleEnabled(module)) {
       notifier.notify({ level: 'info', message: 'Ce module a été désactivé par l’Administrateur.' });
       return '/';
     }
     if (auth.can(permission)) return undefined;
-    notifier.notify({ level: 'error', message: 'Accès refusé : vos droits ne permettent pas d’ouvrir cette page.' });
+    // Un changement de profil (déconnexion, expiration, connexion) n'est pas une faute de l'utilisateur : retour discret à l'accueil.
+    if (!quietGuards) notifier.notify({ level: 'error', message: 'Accès refusé : vos droits ne permettent pas d’ouvrir cette page.' });
     return '/';
   };
   const sessionSettings = createSessionSettings({ session, auth, audit });
@@ -646,7 +649,14 @@ export function createApp({
     }
     if (reason === 'logout') notifier.notify({ level: 'info', message: 'Vous êtes déconnecté.' });
     if (reason === 'expired') notifier.notify({ level: 'warning', message: 'Votre session a expiré. Reconnectez-vous.' });
-    if (['login', 'logout', 'expired'].includes(reason)) router.refresh(); // droits et actions de la page à jour
+    if (['login', 'logout', 'expired'].includes(reason)) {
+      quietGuards = true; // droits et actions de la page à jour, sans message d'erreur
+      try {
+        router.refresh();
+      } finally {
+        quietGuards = false;
+      }
+    }
     // Page devenue interdite (déconnexion, expiration, changement de rôle) : retour à l'accueil.
     const route = router.current();
     if (route?.permission && !auth.can(route.permission)) router.navigate('/');

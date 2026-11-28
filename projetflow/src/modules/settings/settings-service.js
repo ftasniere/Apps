@@ -18,6 +18,7 @@ import {
   diffConfig,
   isModuleEnabled,
   parseBundle,
+  inspectOrg,
   mergeOrg,
   resolveOrg,
   resolveThresholds,
@@ -81,14 +82,30 @@ export function createSettingsService({ repo, auth, audit, now = Date.now }) {
     return { status: 'applied', preview };
   }
 
-  const orgOf = (config) => resolveOrg(config.orgSettings.find((o) => o.id === ORG_ID));
+  const storedOrg = (config) => config.orgSettings.find((o) => o.id === ORG_ID);
+  const orgOf = (config) => resolveOrg(storedOrg(config));
+  let reportedIssues = '';
+  /** Lecture de l'identité de l'organisation : valeurs invalides ignorées (défauts) ET signalées ; journal local, une fois par état. */
+  async function inspectedOrg() {
+    const result = inspectOrg(storedOrg(await read()));
+    const signature = result.issues.join('|');
+    if (signature && signature !== reportedIssues)
+      log('config.org.ignored', 'settings', ORG_ID, { reason: `Valeurs ignorées : ${result.issues.join(', ')}` }).catch(() => {});
+    reportedIssues = signature;
+    return result;
+  }
   const thresholdsOf = (config) => resolveThresholds(config.thresholds.find((t) => t.id === THRESHOLDS_ID));
   const statesOf = (config) => config.modules.find((m) => m.id === MODULES_ID)?.states ?? {};
   const log = (action, objectType, objectId, extra = {}) => audit.record({ action, actorId: actorId(), objectType, objectId, ...extra });
 
   const api = {
     async getOrg() {
-      return orgOf(await read());
+      return (await inspectedOrg()).org;
+    },
+
+    /** Valeurs invalides du fichier, ignorées à la lecture (liste vide si tout va bien). */
+    async getOrgIssues() {
+      return (await inspectedOrg()).issues;
     },
 
     async saveOrg(input, { dryRun = false } = {}) {

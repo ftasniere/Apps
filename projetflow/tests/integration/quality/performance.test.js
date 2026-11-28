@@ -9,8 +9,10 @@ import { createCalendar, toDay } from '../../../src/modules/planning/calendar.js
 /**
  * Budgets de performance (mesurés sur la machine de développement, avec une marge pour les variations d'exécution).
  * Mesures avant correction M1 : une action = 263 ms à 5 000 entrées d'audit, 1 159 ms à 20 000.
+ * Mesures actuelles (médiane de 3) : 88 ms et 437 ms au repos ; jusqu'à 140 ms et 680 ms avec 4 exécutions en parallèle (mémoire, GC).
+ * Chaque budget se place entre le pire cas sain mesuré et la valeur d'avant correction : il détecte une régression sans échouer sous charge.
  */
-const BUDGET = { auditAction5k: 200, auditAction20k: 600, consolidation: 400, planning3000: 400, read5mb: 200 };
+const BUDGET = { auditAction5k: 200, auditAction20k: 900, consolidation: 400, planning3000: 400, read5mb: 200 };
 
 const seed = async (env, domain, extra) =>
   env.mockFs.setFile(
@@ -22,6 +24,13 @@ const timed = async (fn) => {
   const t = performance.now();
   await fn();
   return performance.now() - t;
+};
+/** Médiane de plusieurs mesures : un pic isolé (machine chargée, ramasse-miettes) ne fait plus échouer un budget. */
+const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const timedMedian = async (fn, runs = 3) => {
+  const samples = [];
+  for (let i = 0; i < runs; i += 1) samples.push(await timed(() => fn(i)));
+  return median(samples);
 };
 
 test('M1 : une action utilisateur reste rapide quand le journal d’audit grossit (budget par taille)', async () => {
@@ -41,7 +50,9 @@ test('M1 : une action utilisateur reste rapide quand le journal d’audit grossi
     await seed(env, 'audit', { entries });
     await env.engine.refresh();
     await env.mgr.governance.risks.create(project.id, { kind: 'risk', title: 'Échauffement', probability: 2, impact: 2 });
-    const ms = await timed(() => env.mgr.governance.risks.create(project.id, { kind: 'risk', title: `R${n}`, probability: 2, impact: 2 }));
+    const ms = await timedMedian((i) =>
+      env.mgr.governance.risks.create(project.id, { kind: 'risk', title: `R${n}-${i}`, probability: 2, impact: 2 }),
+    );
     console.log(`PERF audit ${n} entrées : ${Math.round(ms)} ms (budget ${budget})`);
     assert.ok(ms < budget, `${Math.round(ms)} ms ≥ ${budget} ms à ${n} entrées d'audit`);
   };
@@ -94,7 +105,7 @@ test('consolidation, rapports et alertes sur 300 projets / 6 000 tâches', async
     ['alerts.list', () => m.governance.alerts.list()],
     ['projects.kpis', () => m.projects.service.kpis()],
   ]) {
-    const ms = await timed(fn);
+    const ms = await timedMedian(fn);
     console.log(`PERF ${label} : ${Math.round(ms)} ms (budget ${BUDGET.consolidation})`);
     assert.ok(ms < BUDGET.consolidation, `${label} : ${Math.round(ms)} ms`);
   }
@@ -112,10 +123,14 @@ test('planning : 3 000 tâches planifiées et chemin critique calculés rapideme
       i > 0 ? [{ taskId: `t${i - 1}`, type: 'FS', lagDays: 0 }, ...(i > 5 ? [{ taskId: `t${i - 5}`, type: 'FS', lagDays: 0 }] : [])] : [],
   }));
   const calendar = createCalendar();
-  const t = performance.now();
-  computeSchedule({ tasks, milestones: [], calendar, projectStart: toDay('2026-03-02') });
-  computeCriticalPath({ nodes: tasks, calendar, projectStart: toDay('2026-03-02') });
-  const ms = performance.now() - t;
+  const samples = [];
+  for (let i = 0; i < 3; i += 1) {
+    const t = performance.now();
+    computeSchedule({ tasks, milestones: [], calendar, projectStart: toDay('2026-03-02') });
+    computeCriticalPath({ nodes: tasks, calendar, projectStart: toDay('2026-03-02') });
+    samples.push(performance.now() - t);
+  }
+  const ms = median(samples);
   console.log(`PERF planning 3000 tâches : ${Math.round(ms)} ms (budget ${BUDGET.planning3000})`);
   assert.ok(ms < BUDGET.planning3000, `${Math.round(ms)} ms`);
 });
@@ -139,7 +154,7 @@ test('lecture d’un fichier de plusieurs Mo : rapide et sans recalcul quand il 
   await env.engine.read('tasks'); // 1ʳᵉ lecture : analyse et empreinte
   const size = env.mockFs.getFileText(env.root, 'tasks.json').length / 1e6;
   const hashes = env.onedrive.fileStore.metrics().hashes;
-  const ms = await timed(async () => {
+  const ms = await timedMedian(async () => {
     for (let i = 0; i < 10; i += 1) await env.engine.read('tasks');
   });
   console.log(`PERF 10 lectures de ${size.toFixed(1)} Mo : ${Math.round(ms)} ms (avant correction ≈ 1 400 ms)`);

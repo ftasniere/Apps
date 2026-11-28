@@ -1,10 +1,10 @@
 import { h } from '../../core/dom.js';
 import { toUserMessage } from '../../core/errors.js';
-import { button } from '../../ui/components/button.js';
-import { card } from '../../ui/components/card.js';
-import { field } from '../../ui/components/field.js';
-import { selectField, textareaField } from '../../ui/components/governance-fields.js';
-import { dataError, loadingBlock } from '../../ui/pages/page-helpers.js';
+import { button } from '../components/button.js';
+import { card } from '../components/card.js';
+import { field } from '../components/field.js';
+import { selectField, textareaField } from '../components/governance-fields.js';
+import { dataError, loadingBlock } from './page-helpers.js';
 
 const toLines = (scale) => scale.map((s) => s.label).join('\n');
 const parseScale = (text) =>
