@@ -180,3 +180,12 @@ Revue du module sous l'angle de V1 (les rôles ne sont pas une frontière) : **a
 - **Modèles** : variables fermées, aucune expression, aucun HTML interprété ; le HTML généré embarque une CSP qui interdit tout script ; le DOCX n'a ni macro ni contenu actif.
 - **Signature simple** : l'empreinte SHA-256 détecte une modification postérieure de la version signée ; elle ne prouve pas l'identité du signataire au-delà du compte local (V1).
 - **Journal** : actions sensibles `document.*` recopiées dans `audit.json` ; la consultation reste locale au poste (aucune donnée de lecture n'est écrite sur OneDrive).
+
+## 13. Module « Communication projet » (ajout)
+
+- **Aucun envoi automatique** : pas de serveur ni d'accès réseau (la CSP n'autorise aucun `connect-src`). La diffusion est préparée (lien `mailto:` encodé, texte à copier) et enregistrée **après confirmation explicite** ; l'enregistrement est vérifié contre l'empreinte du contenu validé. Le canal **webhook est refusé** : une adresse de webhook est un secret, jamais stockée dans les fichiers.
+- **Données personnelles** : les parties prenantes sont des **références** (pas d'annuaire) avec consentement facultatif ; elles restent **lisibles par toute personne qui accède au dossier** (V1). La confidentialité d'une fiche est une règle d'interface et de service, pas une barrière. Recommandation : limiter les droits sur le dossier et éviter les données sensibles.
+- **Contenus** : titres, messages, comptes rendus et notes sont affichés comme du texte (`h()`, jamais `innerHTML`) ; les liens sont limités à http et https (`safeHref`) et ouverts avec `noopener noreferrer` ; les modèles de message n'acceptent que des **variables fermées**.
+- **Séparation des tâches** : l'auteur ne valide pas sa propre communication (dérogation d'un Administrateur avec motif, journalisée) ; les droits `communication.*` sont déclarés dans la matrice figée et revérifiés par les services.
+- **Journal** : actions sensibles recopiées dans `audit.json` ; l'état « lue » d'une notification reste local au poste.
+- **Anomalie corrigée** : `communication-plan.json` ressemblait à une copie de conflit de `communication.json` ; le détecteur ignore désormais tout fichier de données connu.

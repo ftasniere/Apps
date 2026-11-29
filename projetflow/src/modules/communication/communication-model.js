@@ -176,14 +176,14 @@ export function coverage(stakeholders, communications, today) {
   const active = stakeholders.filter((s) => !s.deletedAt);
   const sent = communications.filter((c) => c.status === 'sent' && c.sentAt);
   const day = (iso) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+  // Dernier envoi par partie prenante en un seul passage (et non un filtre par personne : O(n × m) devenait lent à 2 000 × 2 500).
+  const lastSent = new Map();
+  for (const c of sent)
+    for (const id of c.stakeholders ?? []) if (!lastSent.has(id) || c.sentAt > lastSent.get(id)) lastSent.set(id, c.sentAt);
   const rows = active.map((s) => {
-    const last = sent
-      .filter((c) => (c.stakeholders ?? []).includes(s.id))
-      .map((c) => c.sentAt)
-      .sort()
-      .at(-1);
+    const last = lastSent.get(s.id);
     const interval = FREQUENCIES.find((f) => f.code === (s.communicationFrequency ?? 'once'))?.days ?? null;
-    const covered = Boolean(last) && (interval === null || (day(`${today}T00:00:00Z`) - day(last)) / 86_400_000 <= interval);
+    const covered = Boolean(last) && (interval === null || (day(today) - day(last)) / 86_400_000 <= interval);
     return { id: s.id, name: s.name, last: last ?? null, covered };
   });
   const covered = rows.filter((r) => r.covered).length;

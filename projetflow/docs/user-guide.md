@@ -21,6 +21,7 @@ Ce guide s'adresse aux **collaborateurs** (profil Utilisateur) et aux **chefs de
 13. [Paramétrage](#13-paramétrage)
 14. [Résoudre les problèmes fréquents](#14-résoudre-les-problèmes-fréquents)
 15. [Documentation projet](#15-documentation-projet)
+16. [Communication projet](#16-communication-projet)
 
 **Comment lire les permissions.** Chaque procédure indique « **Qui peut ?** » : le ou les profils autorisés. Un profil supérieur a toujours les droits des profils inférieurs (Administrateur ⊃ Gestionnaire ⊃ Utilisateur).
 
@@ -54,28 +55,31 @@ ProjetFlow est une application qui s'ouvre dans votre navigateur (**Microsoft Ed
 
 ProjetFlow connaît **trois profils**. Les droits sont fixés dans l'application ; aucun fichier de données ne peut les modifier.
 
-| Action                                                                                        | Utilisateur |          Gestionnaire           | Administrateur |
-| --------------------------------------------------------------------------------------------- | :---------: | :-----------------------------: | :------------: |
-| Consulter projets, planning, risques, décisions, portefeuille, rapports                       |     ✅      |               ✅                |       ✅       |
-| Exporter (CSV, JSON, PDF)                                                                     |     ✅      |               ✅                |       ✅       |
-| Créer et modifier un projet, le dupliquer                                                     |      —      |               ✅                |       ✅       |
-| Archiver un projet clôturé ou annulé                                                          |      —      |               ✅                |       ✅       |
-| Supprimer un projet                                                                           |      —      |                —                |       ✅       |
-| Gérer tâches, phases, jalons, dépendances, baseline                                           |      —      |               ✅                |       ✅       |
-| Ajouter une personne (ressource)                                                              |      —      |               ✅                |       ✅       |
-| Consulter la bibliothèque documentaire et les modèles de documents                            |     ✅      |               ✅                |       ✅       |
-| Créer un document, demander une revue, valider, publier, gérer les modèles de documents       |      —      |               ✅                |       ✅       |
-| Supprimer logiquement un document, régler le module Documents                                 |      —      |                —                |       ✅       |
-| Gérer risques, opportunités et actions                                                        |      —      |               ✅                |       ✅       |
-| Créer, modifier une décision ou une demande de changement                                     |      —      |               ✅                |       ✅       |
-| Prendre une décision (approuver, rejeter, reporter)                                           |      —      |               ✅                |       ✅       |
-| Acquitter une alerte                                                                          |      —      |               ✅                |       ✅       |
-| Lire l'historique d'un projet et de la gouvernance                                            |      —      |               ✅                |       ✅       |
-| Gérer le portefeuille (portefeuilles, programmes, rattachements, scores, filtres enregistrés) |      —      |               ✅                |       ✅       |
-| Gérer les modèles de projet et les listes de valeurs                                          |      —      | si l'Administrateur l'a accordé |       ✅       |
-| Gérer les champs personnalisés, workflows, réglages, modules                                  |      —      |                —                |       ✅       |
-| Gérer les comptes utilisateurs                                                                |      —      |                —                |       ✅       |
-| Choisir le dossier OneDrive                                                                   |      —      |                —                |       ✅       |
+| Action                                                                                                | Utilisateur |          Gestionnaire           | Administrateur |
+| ----------------------------------------------------------------------------------------------------- | :---------: | :-----------------------------: | :------------: |
+| Consulter projets, planning, risques, décisions, portefeuille, rapports                               |     ✅      |               ✅                |       ✅       |
+| Exporter (CSV, JSON, PDF)                                                                             |     ✅      |               ✅                |       ✅       |
+| Créer et modifier un projet, le dupliquer                                                             |      —      |               ✅                |       ✅       |
+| Archiver un projet clôturé ou annulé                                                                  |      —      |               ✅                |       ✅       |
+| Supprimer un projet                                                                                   |      —      |                —                |       ✅       |
+| Gérer tâches, phases, jalons, dépendances, baseline                                                   |      —      |               ✅                |       ✅       |
+| Ajouter une personne (ressource)                                                                      |      —      |               ✅                |       ✅       |
+| Consulter la bibliothèque documentaire et les modèles de documents                                    |     ✅      |               ✅                |       ✅       |
+| Créer un document, demander une revue, valider, publier, gérer les modèles de documents               |      —      |               ✅                |       ✅       |
+| Supprimer logiquement un document, régler le module Documents                                         |      —      |                —                |       ✅       |
+| Consulter la communication d'un projet (communications, plan, réunions, notifications reçues)         |     ✅      |               ✅                |       ✅       |
+| Créer, valider et diffuser une communication, gérer parties prenantes, réunions et modèles de message |      —      |               ✅                |       ✅       |
+| Régler les notifications et les réglages de la communication                                          |      —      |                —                |       ✅       |
+| Gérer risques, opportunités et actions                                                                |      —      |               ✅                |       ✅       |
+| Créer, modifier une décision ou une demande de changement                                             |      —      |               ✅                |       ✅       |
+| Prendre une décision (approuver, rejeter, reporter)                                                   |      —      |               ✅                |       ✅       |
+| Acquitter une alerte                                                                                  |      —      |               ✅                |       ✅       |
+| Lire l'historique d'un projet et de la gouvernance                                                    |      —      |               ✅                |       ✅       |
+| Gérer le portefeuille (portefeuilles, programmes, rattachements, scores, filtres enregistrés)         |      —      |               ✅                |       ✅       |
+| Gérer les modèles de projet et les listes de valeurs                                                  |      —      | si l'Administrateur l'a accordé |       ✅       |
+| Gérer les champs personnalisés, workflows, réglages, modules                                          |      —      |                —                |       ✅       |
+| Gérer les comptes utilisateurs                                                                        |      —      |                —                |       ✅       |
+| Choisir le dossier OneDrive                                                                           |      —      |                —                |       ✅       |
 
 **Deux règles à connaître :**
 
@@ -209,7 +213,7 @@ Le choix du dossier est réservé à l'**Administrateur** et se fait **une fois 
 
 ### Suivre un projet : la fiche à onglets
 
-Menu **Projets** → cliquer sur un projet. La fiche a **dix onglets** :
+Menu **Projets** → cliquer sur un projet. La fiche a **onze onglets** (dont **Communication** si le module est activé) :
 
 | Onglet         | Contenu                                                                                                                 |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -631,3 +635,40 @@ Onglet **Documents liés** : projet, phase, jalon, livrable, tâche, risque, dé
 Niveaux : public, interne, restreint, confidentiel. **Restreint** : Gestionnaires et Administrateurs ; **confidentiel** : Administrateurs et personnes impliquées dans le document. Attention : c'est une règle de l'application, pas une barrière technique ; le fichier lui-même doit être protégé dans OneDrive ou SharePoint.
 
 Écran **Diffusion et notifications** : revues et validations qui vous attendent (votre compte doit être associé à une personne par un Administrateur), publications récentes avec **Diffuser** à de nouveaux destinataires, documents qui expirent bientôt, documents orphelins, documents consultés récemment **sur ce poste**.
+
+---
+
+## 16. Communication projet
+
+Menu **Communication** (module **Communication** activé par l'Administrateur) et onglet **Communication** de la fiche projet. **ProjetFlow n'envoie rien** : pour une communication validée, il **prépare** la diffusion (lien de messagerie ou texte à copier) et **enregistre** qu'elle a eu lieu, après votre confirmation.
+
+> 🖼️ **CAPTURE À INSÉRER — `communication-tableau-de-bord.png`** : tableau de bord de la communication (indicateurs, couverture).
+
+### Plan de communication et parties prenantes
+
+**Qui peut ?** Consulter : tous. Modifier : Gestionnaire, Administrateur.
+
+- **Plan** : un par projet (objectifs, publics cibles, messages clés par audience, canaux, fréquence, responsable) et des **éléments planifiés**. **Créer la communication** transforme un élément en brouillon lié. Les indicateurs comptent les communications prévues, réalisées, en retard et en attente de validation.
+- **Parties prenantes** : rôle, organisation, influence et intérêt (1 à 5), soutien, canal et fréquence préférés, référence de contact, consentement. **Engagement** (objectif et actions) et **Interaction** (historique). La **Matrice** place chaque personne dans un quadrant (gérer de près, tenir satisfait, tenir informé, surveiller) et fournit un tableau équivalent ; au clavier, les flèches passent d'une personne à l'autre. **Supprimer** exige un motif et conserve la fiche (suppression logique). Les coordonnées sont des références lisibles par toute personne qui accède au dossier OneDrive.
+
+### Produire, valider et diffuser une communication
+
+**Qui peut ?** Créer, soumettre, valider, programmer, diffuser : Gestionnaire, Administrateur.
+
+1. **Nouvelle communication** : type, objet, audience, canal, date prévue, responsable, **validateur**, message, destinataires, pièces jointes (références). **Modèle de message** : choisir un modèle puis **Appliquer le modèle** (texte rempli avec les données du projet ; relisez-le).
+2. **Soumettre à validation** (un validateur et un message sont nécessaires). Le validateur **valide** ou **refuse** (commentaire obligatoire). **L'auteur ne valide pas sa propre communication** : un Administrateur le peut avec un motif.
+3. **Modifier** une communication en revue, validée ou programmée annule la validation : elle repasse en brouillon.
+4. **Programmer** (date) ou **Préparer la diffusion** : cochez « Je confirme que ce contenu validé peut être diffusé ». Sans cette confirmation, rien n'est enregistré. L'application affiche ensuite **Ouvrir dans la messagerie** (e-mail) ou le **texte à copier** ; le message reste sous votre contrôle.
+5. **Historique des diffusions** : qui, quand, mode et nombre de destinataires. **Archiver** une communication envoyée.
+
+Un message est affiché **comme du texte** : aucune balise ni aucun script n'est interprété.
+
+### Réunions et comptes rendus
+
+**Qui peut ?** Consulter : tous. Créer et modifier : Gestionnaire, Administrateur.
+
+**Nouvelle réunion** : titre, type, date et heure, **animateur** et **ordre du jour** obligatoires ; participants, absents, sujets, décisions, blocages. Onglet **Actions** : un **responsable** et une **échéance** sont obligatoires ; **Créer une tâche** l'ajoute au planning. Onglet **Décisions** : **Enregistrer dans la gouvernance**. Onglet **Compte rendu** : choisir un modèle, **Générer le compte rendu**, puis **Enregistrer dans la bibliothèque** pour en faire un document.
+
+### Notifications
+
+Menu **Communication → Notifications**. Les notifications sont adressées à votre rôle ou à votre personne ; « Marquer comme lue » est propre à votre poste. Pour un Gestionnaire ou un Administrateur, l'ouverture du centre évalue les règles (risque critique, retard, budget, décision en attente, document à valider, action en retard). L'Administrateur règle chaque déclencheur (onglet **Règles de déclenchement**). Les envois par e-mail ou Teams restent **à envoyer** tant que vous ne les avez pas confirmés ; le canal webhook n'est pas disponible.

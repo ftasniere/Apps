@@ -271,3 +271,15 @@ test('couverture et décisions à communiquer : calculées, une communication li
   await env.mgr.communications.link(comm.id, { type: 'decision', id: decision.id });
   assert.deepEqual(await env.mgr.communications.decisionsToCommunicate(env.project.id), []);
 });
+
+test('recherche par termes : tous les mots doivent figurer, dans n’importe quel ordre, sans accent ni casse', async () => {
+  const env = await communicationEnv();
+  await env.mgr.communications.create(env.input({ title: 'Échéancier du lot réseau', content: 'Déploiement des commutateurs' }));
+  await env.mgr.communications.create(env.input({ title: 'Échéancier du lot applicatif', content: 'Recette utilisateur' }));
+  const titles = async (text) => (await env.usr.communications.list({ text })).items.map((c) => c.title);
+  assert.deepEqual(await titles('reseau echeancier'), ['Échéancier du lot réseau']);
+  assert.deepEqual(await titles('LOT commutateurs'), ['Échéancier du lot réseau'], 'terme présent dans le contenu');
+  assert.equal((await titles('echeancier')).length, 2);
+  assert.deepEqual(await titles('echeancier inexistant'), [], 'un terme absent exclut la communication');
+  assert.equal((await titles('   ')).length, 2, 'texte blanc : aucun filtre');
+});

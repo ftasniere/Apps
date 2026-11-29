@@ -103,7 +103,7 @@ test('OneDrive (dossier synchronisé) : sélection, consentement, écriture rée
       for await (const [name] of root.entries()) names.push(name);
       return names.sort();
     });
-  expect((await files()).filter((n) => n.endsWith('.json'))).toHaveLength(12);
+  expect((await files()).filter((n) => n.endsWith('.json'))).toHaveLength(17);
 
   // Nouvel onglet : le dossier est connu mais sans autorisation de session → fenêtre de consentement.
   const second = await context.newPage();
@@ -159,7 +159,7 @@ test('Projets (vrai navigateur) : création, liste, recherche, fiche à onglets 
   await page.getByRole('button', { name: 'Créer le projet' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Refonte du portail' })).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveCount(10);
+  await expect(page.getByRole('tab')).toHaveCount(11);
   await page.getByRole('tab', { name: 'Budget' }).click();
   await expect(page.getByRole('tabpanel', { name: 'Budget' })).toContainText('12');
 

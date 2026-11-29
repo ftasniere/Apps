@@ -42,6 +42,11 @@ export const EDITABLE_FIELDS = Object.freeze([
 ]);
 const pick = (input = {}) => Object.fromEntries(EDITABLE_FIELDS.filter((k) => input[k] !== undefined).map((k) => [k, input[k]]));
 const text = (v) => String(v ?? '').trim();
+/** Recherche par termes : tous les mots saisis doivent figurer (sans accent ni casse), dans n'importe quel ordre. */
+const matchesAll = (terms, haystack) => {
+  const normalized = normalizeText(haystack);
+  return terms.every((t) => normalized.includes(t));
+};
 export const DEFAULT_COMM_SETTINGS = Object.freeze({
   id: 'communication',
   stakeholderThreshold: DEFAULT_THRESHOLD,
@@ -142,7 +147,9 @@ export function createCommunicationService(ctx, { repo, stakeholderRepo, customF
       const { communications } = await repo.snapshot();
       const [projects, people, snap] = await Promise.all([ctx.visibleProjects(), ctx.resources(), stakeholderRepo.snapshot()]);
       const today = ctx.today();
-      const query = normalizeText(criteria.text ?? '');
+      const terms = normalizeText(criteria.text ?? '')
+        .split(/\s+/)
+        .filter(Boolean);
       const has = (list, v) => !list?.length || list.includes(v);
       let items = communications
         .filter((c) => projects.has(c.projectId))
@@ -159,7 +166,7 @@ export function createCommunicationService(ctx, { repo, stakeholderRepo, customF
             (!f.to || (c.scheduledAt ?? '9999') <= `${f.to}T23:59:59Z`) &&
             (!f.late || isLate(c, today)) &&
             (f.includeArchived || c.status !== 'archived') &&
-            (!query || normalizeText(`${c.title} ${c.description} ${c.content}`).includes(query)),
+            (!terms.length || matchesAll(terms, `${c.title} ${c.description} ${c.content}`)),
         )
         .map(display);
       const dir = criteria.sort?.direction === 'asc' ? 1 : -1;

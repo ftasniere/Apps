@@ -10,6 +10,8 @@ Réponses courtes aux questions fréquentes. Pour les procédures détaillées :
 - [Projets, planning et gouvernance](#projets-planning-et-gouvernance)
 - [Portefeuille, rapports et exports](#portefeuille-rapports-et-exports)
 - [Paramétrage](#paramétrage)
+- [Documents](#documents)
+- [Communication](#communication)
 - [Sécurité et confidentialité](#sécurité-et-confidentialité)
 
 ---
@@ -204,6 +206,28 @@ Non, pas techniquement : la confidentialité masque le document dans l'applicati
 
 **Mes favoris et ma liste de documents récents sont-ils partagés ?**
 Non : ils restent sur votre poste (navigateur) et ne sont jamais écrits dans OneDrive.
+
+---
+
+## Communication
+
+**ProjetFlow envoie-t-il les e-mails ou les messages Teams ?**
+Non : il n'y a pas de serveur. Pour une communication validée, il **prépare** un lien de messagerie ou un texte à copier et enregistre la diffusion après votre confirmation explicite.
+
+**Pourquoi ne puis-je pas diffuser une communication ?**
+Elle doit être **validée** (ou programmée) et le contenu ne doit pas avoir changé depuis la validation. Modifier le message annule la validation : soumettez-la de nouveau.
+
+**Pourquoi ne puis-je pas valider ma propre communication ?**
+L'auteur ne valide pas lui-même. Un autre Gestionnaire ou un Administrateur doit décider ; un Administrateur peut valider la sienne en indiquant un motif.
+
+**Pourquoi n'ai-je aucune notification ?**
+Les notifications sont adressées à un rôle ou à une personne selon les règles réglées par l'Administrateur. Elles sont évaluées quand un Gestionnaire ou un Administrateur ouvre le centre de notifications. Votre compte doit aussi être associé à une personne pour les notifications ciblées.
+
+**Où sont mes notifications « lues » ?**
+Sur votre poste uniquement (navigateur) : elles ne sont jamais écrites dans OneDrive.
+
+**Les coordonnées des parties prenantes sont-elles protégées ?**
+Non techniquement : une fiche « confidentielle » est masquée aux Utilisateurs, mais toute personne qui accède au dossier OneDrive peut lire `stakeholders.json`.
 
 ---
 

@@ -21,6 +21,7 @@ Ce guide s'adresse aux **administrateurs fonctionnels** (profil Administrateur) 
 13. [Référentiels du portefeuille](#13-référentiels-du-portefeuille)
 14. [Dépannage d'administration](#14-dépannage-dadministration)
 15. [Documentation projet](#15-documentation-projet)
+16. [Communication projet](#16-communication-projet)
 
 **Principe commun du paramétrage.** Toute modification de configuration suit le même chemin : vous remplissez le formulaire → **Prévisualiser** → l'**aperçu des modifications** s'affiche → **Confirmer et appliquer** (ou **Annuler**). Une écriture conserve d'abord la **version précédente** de la configuration (20 versions conservées, restaurables). Rien n'est appliqué sans aperçu.
 
@@ -469,3 +470,22 @@ Pour tout autre cas, consultez la [FAQ](faq.md) et le [guide utilisateur, § 14]
 **Stockage.** Les fiches sont dans `documents.json`. Les fichiers générés depuis un modèle sont écrits dans `documents/<code du projet>/` du dossier de données (jamais écrasés) : prévoyez l'espace et la sauvegarde de ce dossier. Pour le détail technique : [documentation du module](documents.md).
 
 **Sécurité.** La confidentialité est une règle de l'application, pas une barrière : toute personne ayant accès au dossier OneDrive peut lire `documents.json`. Protégez les fichiers sensibles côté OneDrive ou SharePoint (voir § 7).
+
+---
+
+## 16. Communication projet
+
+**Module Communication** : activez-le dans **Paramétrage → Modules**. Les règles et réglages sont dans **Communication → Notifications** (onglets **Règles de déclenchement** et **Réglages**).
+
+| Réglage                                  | Effet                                                                                                            |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Règle de déclenchement (6 déclencheurs)  | Activation, canaux (notification dans l'application, e-mail, Teams), rôles et personnes destinataires, fréquence |
+| Seuil « fort » de la matrice             | De 2 à 5 (3 par défaut) : sépare les quadrants des parties prenantes                                             |
+| Délai d'alerte de retard                 | De 0 à 90 jours                                                                                                  |
+| Motif obligatoire pour l'auto-validation | Un Administrateur qui valide sa propre communication doit indiquer un motif (journalisé)                         |
+
+**Personnes et comptes.** Les validations et les notifications ciblées s'appuient sur le lien personne ↔ compte (voir § 15, **Personnes et comptes**). Sans lien, elles se replient sur les rôles Gestionnaire et Administrateur.
+
+**Aucun envoi réel.** ProjetFlow n'a pas de serveur : les canaux e-mail et Teams sont préparés (lien de messagerie, texte à copier) et confirmés par la personne ; le canal **webhook n'est pas disponible** (une adresse de webhook est un secret, jamais stockée dans les fichiers). Les notifications dans l'application sont déclenchées à l'ouverture du centre par un Gestionnaire ou un Administrateur (pas de tâche planifiée).
+
+**Stockage.** Cinq fichiers dans le dossier de données : `communication.json`, `stakeholders.json`, `meetings.json`, `communication-plan.json` et `comm-notifications.json`. Les parties prenantes contiennent des **références de contact** lisibles par toute personne qui accède au dossier : limitez le partage du dossier (voir § 7) et évitez d'y saisir des données sensibles. Détails : [documentation du module](communication.md).

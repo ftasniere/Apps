@@ -36,12 +36,12 @@ Mesurés en Node sur faux système de fichiers (`integration/quality/performance
 
 ## Accessibilité et affichage
 
-| Cas                                        | Comportement                                                                                                                      | Test                     |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| Écran de 360 px                            | Aucun défilement horizontal de la page ; les onglets défilent dans leur liste                                                     | E2E `responsive.spec.js` |
-| Couleur de marque personnalisée            | Appliquée au **thème clair seulement** (contraste contrôlé à la saisie) ; le thème sombre garde ses jetons                        | `contrast`, `branding`   |
-| Bordure des champs                         | ≥ 3 : 1 sur la surface et le fond, en clair et en sombre (WCAG 1.4.11)                                                            | `contrast`               |
-| Contrôles, titres, tableaux, repères, ARIA | Balayage de 47 routes (dont 12 du module Documents), 0 violation ; sauts de titre h1 → h3 plafonnés à 7 (anomalie mineure connue) | `accessibility`          |
+| Cas                                        | Comportement                                                                                                                                                    | Test                     |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Écran de 360 px                            | Aucun défilement horizontal de la page ; les onglets défilent dans leur liste                                                                                   | E2E `responsive.spec.js` |
+| Couleur de marque personnalisée            | Appliquée au **thème clair seulement** (contraste contrôlé à la saisie) ; le thème sombre garde ses jetons                                                      | `contrast`, `branding`   |
+| Bordure des champs                         | ≥ 3 : 1 sur la surface et le fond, en clair et en sombre (WCAG 1.4.11)                                                                                          | `contrast`               |
+| Contrôles, titres, tableaux, repères, ARIA | Balayage de 63 routes (dont 12 du module Documents et 16 du module Communication), 0 violation ; sauts de titre h1 → h3 plafonnés à 7 (anomalie mineure connue) | `accessibility`          |
 
 ## Sauvegardes et restauration
 
@@ -66,3 +66,23 @@ Mesurés en Node sur faux système de fichiers (`integration/quality/performance
 | Titre de risque contenant du HTML dans un modèle                 | Traité comme du texte (échappé en HTML et en DOCX) ; aucune expression de modèle n'est évaluée                                                 | `integration/documents/templates`                 |
 | Dossier de données en lecture seule, hors ligne, fichier tronqué | Mêmes états que les autres modules (file durable, copie saine, lecture seule) ; jamais de réécriture d'un fichier illisible                    | `integration/documents/resilience`                |
 | Document confidentiel                                            | Invisible hors personnes autorisées dans l'application ; **n'est pas une barrière** : `documents.json` reste lisible par qui accède au dossier | `integration/documents/crud`, `docs/documents.md` |
+
+## Communication
+
+| Cas                                                                            | Comportement                                                                                                                           | Test                                          |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Diffusion sans validation, sans confirmation, ou depuis un brouillon           | Refusée ; rien n'est enregistré                                                                                                        | `integration/communication/communications`    |
+| Message modifié après validation (service ou fichier édité à la main)          | Par le service : validation annulée, retour en brouillon. Dans le fichier : l'empreinte ne correspond plus, la diffusion est refusée   | `integration/communication/communications`    |
+| Auteur qui valide sa propre communication                                      | Refusé ; un Administrateur le peut avec un motif journalisé                                                                            | `integration/communication/communications`    |
+| Validateur lié à un compte                                                     | Seul ce compte (ou un Administrateur) décide                                                                                           | `integration/communication/communications`    |
+| Diffusion « réussie »                                                          | Enregistrée comme **simulée** : lien de messagerie ou texte à copier, aucun envoi ; archivage possible, plus aucune modification       | `integration/communication/communications`    |
+| Récurrence mensuelle le 31                                                     | Dernier jour de chaque mois (28 février, 30 avril…), jamais reportée au mois suivant                                                   | `unit/communication/model`                    |
+| Recherche de plusieurs mots                                                    | Tous les mots doivent figurer, dans n'importe quel ordre, sans accent ni casse                                                         | `integration/communication/communications`    |
+| Fichier `communication-plan.json` à côté de `communication.json`               | Jamais pris pour une copie de conflit OneDrive                                                                                         | `unit/onedrive/file-store`                    |
+| Partie prenante supprimée                                                      | Suppression logique avec motif ; fiche, interactions et communications déjà envoyées conservées                                        | `integration/communication/stakeholders-plan` |
+| Fiche partie prenante « confidentielle »                                       | Masquée aux Utilisateurs (règle d'interface et de service) ; **pas une barrière** : le fichier reste lisible par qui accède au dossier | `integration/communication/stakeholders-plan` |
+| Réunion sans animateur, sans ordre du jour ou action sans responsable/échéance | Refusée avec un message par champ ; une réunion annulée n'est plus modifiable                                                          | `integration/communication/meetings`          |
+| Titre de réunion ou message contenant du HTML                                  | Affiché comme texte ; aucune balise, aucun script interprété                                                                           | `integration/communication/ui`                |
+| Notification déjà produite                                                     | Dédupliquée par empreinte et par fenêtre de fréquence ; règle désactivée : aucune notification                                         | `integration/communication/notifications`     |
+| Canal webhook                                                                  | Refusé (une adresse de webhook est un secret) ; e-mail et Teams : « à envoyer » jusqu'à confirmation                                   | `integration/communication/notifications`     |
+| Dossier en lecture seule, hors ligne, verrouillé, tronqué, conflit             | Mêmes états que les autres modules ; une diffusion n'est jamais enregistrée à moitié                                                   | `integration/communication/resilience`        |
