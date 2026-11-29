@@ -100,7 +100,7 @@ test('ajout d’une personne depuis le formulaire (ressource partagée) et équi
   env.app.stop();
 });
 
-test('fiche projet : onze onglets, cadrage, équipe, budget et navigation au clavier', async () => {
+test('fiche projet : douze onglets, cadrage, équipe, budget et navigation au clavier', async () => {
   const env = await adminWithData();
   const { project } = await seed(env, {
     sponsorId: env.sponsor.id,
@@ -116,7 +116,20 @@ test('fiche projet : onze onglets, cadrage, équipe, budget et navigation au cla
   const tabs = [...page(env).querySelectorAll('[role="tab"]')];
   assert.deepEqual(
     tabs.map((t) => t.textContent),
-    ['Synthèse', 'Cadrage', 'Planning', 'Tâches', 'Budget', 'Risques', 'Équipe', 'Documents', 'Communication', 'Décisions', 'Historique'],
+    [
+      'Synthèse',
+      'Cadrage',
+      'Planning',
+      'Tâches',
+      'Budget',
+      'Risques',
+      'Équipe',
+      'Documents',
+      'Communication',
+      'Météo',
+      'Décisions',
+      'Historique',
+    ],
   );
   assert.equal(tabs[0].getAttribute('aria-selected'), 'true');
   tabs[0].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
@@ -155,8 +168,8 @@ test('modification via le formulaire : sauvegardée et visible dans l’historiq
   await until(() => page(env).querySelector('h1')?.textContent === 'Portail interne v2');
   assert.equal(disk(env, 'projects.json').projects[0].progress, 75);
   [...page(env).querySelectorAll('[role="tab"]')].at(-1).click();
-  await until(() => /Modification/.test(page(env).querySelectorAll('[role="tabpanel"]')[10].textContent));
-  const detail = page(env).querySelectorAll('[role="tabpanel"]')[10].textContent;
+  await until(() => /Modification/.test(page(env).querySelectorAll('[role="tabpanel"]')[11].textContent));
+  const detail = page(env).querySelectorAll('[role="tabpanel"]')[11].textContent;
   assert.ok(detail.includes('progress') && detail.includes('name'));
   assert.ok(!/team|benefits|exclusions/.test(detail.split('Création')[0]), 'aucune modification fantôme');
   env.app.stop();
@@ -232,7 +245,7 @@ test('un Utilisateur consulte les projets autorisés ; formulaires et historique
   await until(() => /introuvable ou vous n’y avez pas accès/.test(page(env).textContent));
   env.app.router.navigate(`/projets/${open.id}/historique`);
   await until(() => page(env).querySelector('[role="tablist"]'));
-  assert.match(page(env).querySelectorAll('[role="tabpanel"]')[10].textContent, /réservé aux gestionnaires/);
+  assert.match(page(env).querySelectorAll('[role="tabpanel"]')[11].textContent, /réservé aux gestionnaires/);
   env.app.router.navigate('/projets/nouveau');
   assert.equal(env.win.location.hash, '#/');
   env.app.router.navigate(`/projets/${open.id}/modifier`);

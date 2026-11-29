@@ -12,6 +12,7 @@ Réponses courtes aux questions fréquentes. Pour les procédures détaillées :
 - [Paramétrage](#paramétrage)
 - [Documents](#documents)
 - [Communication](#communication)
+- [Météo et PowerPoint](#météo-et-powerpoint)
 - [Sécurité et confidentialité](#sécurité-et-confidentialité)
 
 ---
@@ -228,6 +229,28 @@ Sur votre poste uniquement (navigateur) : elles ne sont jamais écrites dans One
 
 **Les coordonnées des parties prenantes sont-elles protégées ?**
 Non techniquement : une fiche « confidentielle » est masquée aux Utilisateurs, mais toute personne qui accède au dossier OneDrive peut lire `stakeholders.json`.
+
+---
+
+## Météo et PowerPoint
+
+**D'où viennent les statuts proposés ?**
+Des données réelles du projet (retards, avancement, budget, risques, décisions, communication, parties prenantes, charge). Périmètre et qualité sont saisis à la main. Vous pouvez modifier un statut en le justifiant.
+
+**Pourquoi la météo refuse-t-elle de s'enregistrer ?**
+Tout statut non vert exige une justification, et tout écart avec le calcul aussi. Une dérogation du statut global exige elle aussi une justification, et une période ne peut avoir qu'une météo par projet.
+
+**Puis-je modifier une météo validée ?**
+Non : elle est figée avec ses indicateurs. Créez la météo de la période suivante.
+
+**Mes données sont-elles envoyées quelque part pour fabriquer le PowerPoint ?**
+Non. Le fichier est fabriqué dans votre navigateur, sans aucune connexion réseau ; il est téléchargé sur votre poste et, si vous le demandez, enregistré dans le dossier OneDrive de l'application.
+
+**Où est enregistrée la présentation ?**
+Dans `presentations/<code du projet>/` du dossier de données ; un fichier existant n'est jamais écrasé (suffixe `-2`, `-3`…).
+
+**Pourquoi des diapositives manquent-elles ?**
+Le modèle masque les sections sans donnée (planning, risques, décisions, actions, étapes, annexes) et vous pouvez décocher des sections avant de générer.
 
 ---
 

@@ -41,6 +41,7 @@ export function createProjectDetailPage({
   onDataChanged,
   documentsTab,
   communicationTab,
+  weatherTab,
   now = Date.now,
 }) {
   return function render(ctx) {
@@ -511,6 +512,7 @@ export function createProjectDetailPage({
                 ),
             },
             ...((tab) => (tab ? [{ id: 'communication', label: 'Communication', content: tab }] : []))(communicationTab?.(id)),
+            ...((tab) => (tab ? [{ id: 'meteo', label: 'Météo', content: tab }] : []))(weatherTab?.(id)),
             {
               id: 'decisions',
               label: 'Décisions',

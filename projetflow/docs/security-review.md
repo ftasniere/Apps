@@ -189,3 +189,11 @@ Revue du module sous l'angle de V1 (les rôles ne sont pas une frontière) : **a
 - **Séparation des tâches** : l'auteur ne valide pas sa propre communication (dérogation d'un Administrateur avec motif, journalisée) ; les droits `communication.*` sont déclarés dans la matrice figée et revérifiés par les services.
 - **Journal** : actions sensibles recopiées dans `audit.json` ; l'état « lue » d'une notification reste local au poste.
 - **Anomalie corrigée** : `communication-plan.json` ressemblait à une copie de conflit de `communication.json` ; le détecteur ignore désormais tout fichier de données connu.
+
+## 14. Module « Météo projet et PowerPoint » (ajout)
+
+- **Première dépendance d'exécution** : PptxGenJS 4.0.1 (MIT) embarquée dans `projetflow.html` (≈ +460 Ko) ; l'exception à « sans dépendance runtime » est consignée dans `CLAUDE.md`. `npm audit` signalait 2 vulnérabilités élevées dans sa dépendance transitive `image-size` (analyseurs d'images en boucle infinie) : **corrigées** par `overrides` (`image-size` ≥ 2.0.3, `npm audit` : 0), et le code d'`image-size` est de toute façon **absent du fichier construit** (champ `browser` de PptxGenJS ; test `unit/quality/pptx-bundle`).
+- **Aucune donnée vers un tiers** : la CSP interdit toute connexion (`connect-src 'none'`), ce qui bloquerait aussi le seul chemin réseau de la bibliothèque (images par adresse) ; seules des images `data:` PNG et JPEG sont embarquées. Vérifié dans un vrai navigateur (téléchargement et enregistrement OPFS, sans erreur de console).
+- **Contenus** : les textes du projet (titres de risques, décisions…) sont écrits **comme texte** dans le .pptx ; les liens d'un modèle sont limités à http et https ; un modèle ne peut contenir ni expression ni HTML.
+- **Journal** : `weather.*` et `presentation.*` recopiés dans `audit.json` ; le journal des générations ne contient que des métadonnées (jamais le fichier).
+- **Limite** : un fichier .pptx n'est pas chiffré ni signé ; il est enregistré dans le dossier de données, donc lisible par qui accède au dossier OneDrive (V1).

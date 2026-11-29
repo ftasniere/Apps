@@ -34,6 +34,13 @@ import { createDocumentDiffusionPage } from './ui/pages/document-diffusion.js';
 import { createDocumentSettingsView } from './ui/pages/document-settings.js';
 import { documentProjectTab } from './ui/components/document-project-tab.js';
 import { createCommunication } from './composition/communication.js';
+import { createWeather } from './composition/weather.js';
+import { weatherProjectTab } from './ui/components/weather-project-tab.js';
+import { createProjectWeatherPage, createWeatherEditPage } from './ui/pages/project-weather.js';
+import { createWeatherHistoryPage } from './ui/pages/weather-history.js';
+import { createWeatherPresentationPage } from './ui/pages/weather-presentation.js';
+import { createPresentationTemplatesPage, createPresentationTemplateEditPage } from './ui/pages/presentation-templates.js';
+import { createWeatherSettingsPage } from './ui/pages/weather-settings.js';
 import { createCommunicationPrefs } from './modules/communication/communication-prefs.js';
 import { communicationProjectTab } from './ui/components/communication-project-tab.js';
 import {
@@ -195,6 +202,21 @@ export function createApp({
     now,
   });
   const communicationPrefs = createCommunicationPrefs({ kv: kvs.preferences, auth });
+  const weatherModule = createWeather({
+    engine: onedrive.engine,
+    auth,
+    audit,
+    projectService: projects.service,
+    customFields: projects.customFields,
+    planning,
+    governance,
+    communication: communicationModule,
+    documents: documentsModule,
+    attachments: { write: (dirs, name, data) => onedrive.fileStore.writeAttachment(dirs, name, data) },
+    download,
+    organization: () => config.settings.getOrg(),
+    now,
+  });
   const configuration = createSettings({ engine: onedrive.engine, auth, audit, projects, planning, governance, now });
   config.settings = configuration.settings;
   const portfolioModule = createPortfolio({
@@ -301,7 +323,8 @@ export function createApp({
       : null;
   const communicationTab = (projectId) =>
     moduleEnabled('communication') ? communicationProjectTab({ comm: communicationModule, auth, projectId }) : null;
-  const projectDetail = createProjectDetailPage({ ...pageDeps, router: nav0, documentsTab, communicationTab });
+  const weatherTab = (projectId) => (moduleEnabled('weather') ? weatherProjectTab({ weather: weatherModule, auth, projectId }) : null);
+  const projectDetail = createProjectDetailPage({ ...pageDeps, router: nav0, documentsTab, communicationTab, weatherTab });
   const projectForm = createProjectFormPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
   const goToTemplates = () => router.navigate('/documents/modeles');
   const docPageDeps = {
@@ -330,6 +353,16 @@ export function createApp({
     onDataChanged,
   });
   const commDeps = { comm: communicationModule, auth, notifier, router: nav0, onDataChanged };
+  const weatherDeps = { comm: communicationModule, weather: weatherModule, auth, notifier, router: nav0, onDataChanged };
+  const projectWeatherPage = createProjectWeatherPage(weatherDeps);
+  const weatherCreatePage = createWeatherEditPage({ ...weatherDeps, mode: 'create' });
+  const weatherEditPage = createWeatherEditPage({ ...weatherDeps, mode: 'edit' });
+  const weatherHistoryPage = createWeatherHistoryPage(weatherDeps);
+  const weatherPresentationPage = createWeatherPresentationPage({ ...weatherDeps, canSaveToOneDrive: true });
+  const presentationTemplatesPage = createPresentationTemplatesPage(weatherDeps);
+  const presentationTemplateCreatePage = createPresentationTemplateEditPage({ ...weatherDeps, mode: 'create' });
+  const presentationTemplateEditPage = createPresentationTemplateEditPage({ ...weatherDeps, mode: 'edit' });
+  const weatherSettingsPage = createWeatherSettingsPage(weatherDeps);
   const communicationDashboardPage = createCommunicationDashboardPage({ comm: communicationModule, docs: documentsModule, router: nav0 });
   const communicationListPage = createCommunicationListPage({ comm: communicationModule, auth, router: nav0 });
   const communicationDetailPage = createCommunicationDetailPage(commDeps);
@@ -523,6 +556,76 @@ export function createApp({
         permission: 'projects.read',
         guard: guardFor('projects.read', 'governance'),
         render: alertsPage,
+      },
+      {
+        path: '/meteo',
+        title: 'Météo des projets',
+        permission: 'weather.read',
+        guard: guardFor('weather.read', 'weather'),
+        render: projectWeatherPage,
+      },
+      {
+        path: '/meteo/:projectId/nouvelle',
+        title: 'Nouvelle météo',
+        permission: 'weather.create',
+        guard: guardFor('weather.create', 'weather'),
+        render: weatherCreatePage,
+      },
+      {
+        path: '/meteo/:projectId/historique',
+        title: 'Historique des météos',
+        permission: 'weather.read',
+        guard: guardFor('weather.read', 'weather'),
+        render: weatherHistoryPage,
+      },
+      {
+        path: '/meteo/:projectId/presentation',
+        title: 'Présentation PowerPoint',
+        permission: 'weather.read',
+        guard: guardFor('weather.read', 'weather'),
+        render: weatherPresentationPage,
+      },
+      {
+        path: '/meteo/:projectId/:weatherId/modifier',
+        title: 'Modifier la météo',
+        permission: 'weather.read',
+        guard: guardFor('weather.read', 'weather'),
+        render: weatherEditPage,
+      },
+      {
+        path: '/meteo/:projectId',
+        title: 'Météo du projet',
+        permission: 'weather.read',
+        guard: guardFor('weather.read', 'weather'),
+        render: projectWeatherPage,
+      },
+      {
+        path: '/parametres/presentations',
+        title: 'Modèles de présentation',
+        permission: 'weather.read',
+        guard: guardFor('weather.read', 'weather'),
+        render: presentationTemplatesPage,
+      },
+      {
+        path: '/parametres/presentations/nouveau',
+        title: 'Nouveau modèle de présentation',
+        permission: 'weather.templates',
+        guard: guardFor('weather.templates', 'weather'),
+        render: presentationTemplateCreatePage,
+      },
+      {
+        path: '/parametres/presentations/:id',
+        title: 'Modifier le modèle de présentation',
+        permission: 'weather.templates',
+        guard: guardFor('weather.templates', 'weather'),
+        render: presentationTemplateEditPage,
+      },
+      {
+        path: '/parametres/meteo',
+        title: 'Règles de la météo',
+        permission: 'weather.settings',
+        guard: guardFor('weather.settings', 'weather'),
+        render: weatherSettingsPage,
       },
       {
         path: '/communication',
@@ -839,6 +942,14 @@ export function createApp({
       { path: '/rapports', label: 'Rapports', icon: 'documents', permission: 'projects.read' },
       { path: '/documents', label: 'Documents', icon: 'documents', permission: 'documents.read', module: 'documents' },
       { path: '/communication', label: 'Communication', icon: 'accueil', permission: 'communication.read', module: 'communication' },
+      { path: '/meteo', label: 'Météo projet', icon: 'portefeuille', permission: 'weather.read', module: 'weather' },
+      {
+        path: '/parametres/presentations',
+        label: 'Modèles de présentation',
+        icon: 'documents',
+        permission: 'weather.read',
+        module: 'weather',
+      },
       { path: '/alertes', label: 'Alertes', icon: 'risque', permission: 'projects.read', module: 'governance' },
       { path: '/parametres/modeles', label: 'Modèles de projet', icon: 'projet', permission: 'projects.read' },
       { path: '/notifications', label: 'Notifications', icon: 'accueil', permission: 'projects.read' },
@@ -858,6 +969,7 @@ export function createApp({
         permission: 'settings.global.update',
         module: 'governance',
       },
+      { path: '/parametres/meteo', label: 'Règles de la météo', icon: 'parametres', permission: 'weather.settings', module: 'weather' },
       {
         path: '/parametres/documents',
         label: 'Réglages des documents',
@@ -980,6 +1092,7 @@ export function createApp({
     governance,
     documents: documentsModule,
     communication: communicationModule,
+    weather: weatherModule,
     configuration,
     portfolio: portfolioModule,
     async start() {

@@ -120,6 +120,20 @@ test('accessibilité : aucune violation sur les écrans de l’application (bala
     actions: [{ title: 'Action', ownerId: env.manager.id, dueDate: '2026-04-09' }],
   });
   await comm.meetings.generateMinutes(meeting.id);
+  const wx = env.app.weather;
+  const evaluated = await wx.weather.evaluate(project.id);
+  const weatherRecord = await wx.weather.create({
+    projectId: project.id,
+    period: { start: '2026-03-01', end: '2026-03-31', label: 'Mars 2026' },
+    dimensions: evaluated.dimensions
+      .filter((d) => d.computedStatus && d.computedStatus !== 'green')
+      .map((d) => ({ code: d.code, status: d.computedStatus, justification: 'Motif' })),
+    keyMessage: 'Message',
+    decisionsRequested: [{ text: 'Décider' }],
+    nextSteps: [{ text: 'Étape' }],
+  });
+  await wx.weather.validate(weatherRecord.id);
+  const customTemplate = await wx.templates.duplicate('builtin-default');
   const pf = env.app.portfolio.portfolio;
   const p = await pf.createPortfolio({ name: 'T' });
   await pf.link(project.id, { portfolioId: p.id });
@@ -147,6 +161,17 @@ test('accessibilité : aucune violation sur les écrans de l’application (bala
     `/projets/${project.id}/documents/bibliotheque`,
     `/projets/${project.id}/documents/nouveau`,
     '/parametres/documents',
+    '/meteo',
+    `/meteo/${project.id}`,
+    `/meteo/${project.id}/nouvelle`,
+    `/meteo/${project.id}/historique`,
+    `/meteo/${project.id}/presentation`,
+    `/meteo/${project.id}/${weatherRecord.id}/modifier`,
+    '/parametres/presentations',
+    '/parametres/presentations/nouveau',
+    `/parametres/presentations/${customTemplate.id}`,
+    '/parametres/meteo',
+    `/projets/${project.id}/meteo`,
     '/communication',
     '/communication/plan',
     `/communication/plan/${project.id}`,

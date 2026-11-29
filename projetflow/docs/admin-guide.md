@@ -22,6 +22,7 @@ Ce guide s'adresse aux **administrateurs fonctionnels** (profil Administrateur) 
 14. [Dépannage d'administration](#14-dépannage-dadministration)
 15. [Documentation projet](#15-documentation-projet)
 16. [Communication projet](#16-communication-projet)
+17. [Météo projet et PowerPoint](#17-météo-projet-et-powerpoint)
 
 **Principe commun du paramétrage.** Toute modification de configuration suit le même chemin : vous remplissez le formulaire → **Prévisualiser** → l'**aperçu des modifications** s'affiche → **Confirmer et appliquer** (ou **Annuler**). Une écriture conserve d'abord la **version précédente** de la configuration (20 versions conservées, restaurables). Rien n'est appliqué sans aperçu.
 
@@ -107,7 +108,7 @@ Les droits par action et par profil sont rappelés dans le [tableau du guide uti
    - cochez **Créer un sous-dossier de données dans le dossier choisi** si vous voulez qu'un sous-dossier soit créé (nom proposé : **ProjetFlow**, modifiable dans **Nom du sous-dossier de données**) ;
    - cliquez sur **Choisir le dossier OneDrive…**.
 3. Dans la fenêtre de sélection du navigateur, choisissez le dossier synchronisé et validez ; autorisez l'accès demandé par le navigateur.
-4. L'application affiche **« Dossier OneDrive configuré et initialisé. »** : les fichiers de données manquants sont créés (dix-sept fichiers `.json` : projets, tâches, risques, décisions, ressources, documents, communication, plan de communication, parties prenantes, réunions, notifications de communication, portefeuille, paramètres, utilisateurs, rôles, audit, paramètres d'application). L'indicateur passe à **« À jour »**.
+4. L'application affiche **« Dossier OneDrive configuré et initialisé. »** : les fichiers de données manquants sont créés (vingt fichiers `.json` : projets, tâches, risques, décisions, ressources, documents, communication, plan de communication, parties prenantes, réunions, notifications de communication, météo, modèles de présentation, générations de présentation, portefeuille, paramètres, utilisateurs, rôles, audit, paramètres d'application). L'indicateur passe à **« À jour »**.
 
 > 🖼️ **CAPTURE À INSÉRER — `emplacement-donnees.png`** : page « Emplacement des données » après sélection.
 
@@ -489,3 +490,19 @@ Pour tout autre cas, consultez la [FAQ](faq.md) et le [guide utilisateur, § 14]
 **Aucun envoi réel.** ProjetFlow n'a pas de serveur : les canaux e-mail et Teams sont préparés (lien de messagerie, texte à copier) et confirmés par la personne ; le canal **webhook n'est pas disponible** (une adresse de webhook est un secret, jamais stockée dans les fichiers). Les notifications dans l'application sont déclenchées à l'ouverture du centre par un Gestionnaire ou un Administrateur (pas de tâche planifiée).
 
 **Stockage.** Cinq fichiers dans le dossier de données : `communication.json`, `stakeholders.json`, `meetings.json`, `communication-plan.json` et `comm-notifications.json`. Les parties prenantes contiennent des **références de contact** lisibles par toute personne qui accède au dossier : limitez le partage du dossier (voir § 7) et évitez d'y saisir des données sensibles. Détails : [documentation du module](communication.md).
+
+---
+
+## 17. Météo projet et PowerPoint
+
+**Module Météo** : activez-le dans **Paramétrage → Modules**. Deux écrans d'administration : **Règles de la météo** (menu) et **Modèles de présentation** (menu).
+
+| Réglage                 | Effet                                                                                                                                                                                           |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Statut global           | Un rouge entraîne un rouge ; un orange entraîne un orange ; seuils optionnels « au moins N dimensions orange »                                                                                  |
+| Seuils par dimension    | Planning (tâches en retard, écart d'avancement), budget (consommé, engagé), risques, décisions, communication, parties prenantes, ressources. Un seuil rouge doit être plus sévère que l'orange |
+| Modèles de présentation | Créer, modifier, dupliquer (Gestionnaire et Administrateur) ; supprimer (Administrateur) ; le modèle standard est intégré et non modifiable                                                     |
+
+**Stockage.** Trois fichiers dans le dossier de données : `project-weather.json`, `presentation-templates.json`, `presentation-generation.json`. Les présentations enregistrées dans OneDrive sont écrites dans `presentations/<code du projet>/` (jamais écrasées) : prévoyez l'espace et la sauvegarde de ce dossier.
+
+**Sécurité.** La génération a lieu dans le navigateur ; la politique de sécurité du contenu interdit toute connexion réseau. Les images d'un modèle sont des PNG ou JPEG intégrés (256 Ko au plus). Voir la [documentation du module](weather.md).

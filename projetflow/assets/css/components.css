@@ -1192,3 +1192,90 @@ textarea.input {
   cursor: pointer;
   font: inherit;
 }
+
+/* Météo projet : cartes, pastilles, graphique d'évolution, vignettes de présentation */
+.weather-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+.weather-card__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+.weather-card__label {
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+.weather-card--red,
+.weather-dimension--red {
+  border-inline-start: 6px solid #d93025;
+}
+.weather-card--amber,
+.weather-dimension--amber {
+  border-inline-start: 6px solid #f59e0b;
+}
+.weather-card--green,
+.weather-dimension--green {
+  border-inline-start: 6px solid #1e8e3e;
+}
+.weather-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.weather-icon {
+  flex: none;
+}
+.weather-chart {
+  display: block;
+  height: auto;
+  color: var(--color-text);
+}
+.weather-chart .weather-point {
+  cursor: pointer;
+}
+.weather-chart .weather-point:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.weather-matrix td,
+.weather-matrix th {
+  white-space: nowrap;
+}
+.pptx-slides {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pptx-slide {
+  min-width: 0;
+}
+.pptx-slide__svg {
+  display: block;
+  height: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+.pptx-slide__text pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pptx-block {
+  border-inline-start: 3px solid var(--color-border);
+}
+.pptx-block__thumb {
+  max-width: 8rem;
+  max-height: 4rem;
+}
+.grid-2 {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}

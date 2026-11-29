@@ -97,7 +97,7 @@ Parcours d'essai à réaliser sur un projet de test ([guide utilisateur](user-gu
 ## Phase 6 — Prise en main (collaborateurs, profil Utilisateur)
 
 - [ ] Ouvrir `projetflow.html` et **autoriser** l'accès OneDrive ; indicateur **« À jour »** ou **« Lecture seule »**.
-- [ ] Consulter **Projets**, une **fiche projet** (11 onglets), le **planning** (Gantt, Kanban), les **risques** et **décisions**. ([§ 6 à 9](user-guide.md#6-créer-et-suivre-un-projet))
+- [ ] Consulter **Projets**, une **fiche projet** (12 onglets), le **planning** (Gantt, Kanban), les **risques** et **décisions**. ([§ 6 à 9](user-guide.md#6-créer-et-suivre-un-projet))
 - [ ] Utiliser la **recherche** et les **filtres** de la liste des projets ; **exporter** la liste en CSV.
 - [ ] Lire le tableau de bord du **portefeuille** et générer un **rapport**.
 - [ ] Constater qu'une action de modification est refusée : « Action non autorisée pour votre profil. » (comportement normal)

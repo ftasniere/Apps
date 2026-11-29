@@ -22,6 +22,7 @@ Ce guide s'adresse aux **collaborateurs** (profil Utilisateur) et aux **chefs de
 14. [Résoudre les problèmes fréquents](#14-résoudre-les-problèmes-fréquents)
 15. [Documentation projet](#15-documentation-projet)
 16. [Communication projet](#16-communication-projet)
+17. [Météo projet et PowerPoint](#17-météo-projet-et-powerpoint)
 
 **Comment lire les permissions.** Chaque procédure indique « **Qui peut ?** » : le ou les profils autorisés. Un profil supérieur a toujours les droits des profils inférieurs (Administrateur ⊃ Gestionnaire ⊃ Utilisateur).
 
@@ -70,6 +71,9 @@ ProjetFlow connaît **trois profils**. Les droits sont fixés dans l'application
 | Consulter la communication d'un projet (communications, plan, réunions, notifications reçues)         |     ✅      |               ✅                |       ✅       |
 | Créer, valider et diffuser une communication, gérer parties prenantes, réunions et modèles de message |      —      |               ✅                |       ✅       |
 | Régler les notifications et les réglages de la communication                                          |      —      |                —                |       ✅       |
+| Consulter la météo d'un projet, son historique, les modèles et le journal des présentations           |     ✅      |               ✅                |       ✅       |
+| Créer, valider une météo ; générer un PowerPoint ; créer ou dupliquer un modèle de présentation       |      —      |               ✅                |       ✅       |
+| Supprimer un modèle de présentation, régler les règles de la météo                                    |      —      |                —                |       ✅       |
 | Gérer risques, opportunités et actions                                                                |      —      |               ✅                |       ✅       |
 | Créer, modifier une décision ou une demande de changement                                             |      —      |               ✅                |       ✅       |
 | Prendre une décision (approuver, rejeter, reporter)                                                   |      —      |               ✅                |       ✅       |
@@ -213,7 +217,7 @@ Le choix du dossier est réservé à l'**Administrateur** et se fait **une fois 
 
 ### Suivre un projet : la fiche à onglets
 
-Menu **Projets** → cliquer sur un projet. La fiche a **onze onglets** (dont **Communication** si le module est activé) :
+Menu **Projets** → cliquer sur un projet. La fiche a **douze onglets** (dont **Communication** et **Météo** si les modules sont activés) :
 
 | Onglet         | Contenu                                                                                                                 |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -672,3 +676,34 @@ Un message est affiché **comme du texte** : aucune balise ni aucun script n'est
 ### Notifications
 
 Menu **Communication → Notifications**. Les notifications sont adressées à votre rôle ou à votre personne ; « Marquer comme lue » est propre à votre poste. Pour un Gestionnaire ou un Administrateur, l'ouverture du centre évalue les règles (risque critique, retard, budget, décision en attente, document à valider, action en retard). L'Administrateur règle chaque déclencheur (onglet **Règles de déclenchement**). Les envois par e-mail ou Teams restent **à envoyer** tant que vous ne les avez pas confirmés ; le canal webhook n'est pas disponible.
+
+---
+
+## 17. Météo projet et PowerPoint
+
+Menu **Météo projet** (module **Météo** activé par l'Administrateur) et onglet **Météo** de la fiche projet. La météo évalue neuf dimensions (planning, budget, périmètre, qualité, risques, ressources, parties prenantes, décisions, communication) et en déduit un statut global. Les statuts sont affichés avec une **forme et un libellé** : cercle (vert), triangle (orange), carré (rouge). Elle **ne modifie jamais** les données du projet.
+
+> 🖼️ **CAPTURE À INSÉRER — `meteo-tableau-de-bord.png`** : tableau de bord météo (carte globale, cartes par dimension, indicateurs).
+
+### Lire la météo
+
+**Qui peut ?** Tous les profils. Le **tableau de bord** montre la carte globale (statut, tendance, message clé, dérogation éventuelle), une carte par dimension, les indicateurs clés (avancement, budget, échéance, risques, décisions, actions), le graphique d'évolution (avec son tableau équivalent), la comparaison avec la période précédente, les points d'attention, les décisions demandées et les prochaines étapes. **Historique** : graphique, matrice dimensions × périodes et liste comparée.
+
+### Créer ou mettre à jour une météo
+
+**Qui peut ?** Gestionnaire, Administrateur.
+
+1. **Mettre à jour la météo** : indiquez la période (début et fin). Les statuts sont **calculés à partir des données réelles du projet** et expliqués ; **périmètre** et **qualité** sont saisis à la main.
+2. Vous pouvez changer un statut. **Tout statut non vert exige une justification, et tout écart avec le calcul aussi.** Le statut global se recalcule à l'écran (un rouge donne un rouge, un orange donne au moins un orange) ; une **dérogation** exige une justification.
+3. Renseignez le message clé, le commentaire de direction, les décisions demandées et les prochaines étapes (une par ligne : « texte | AAAA-MM-JJ »), et le plan d'action des risques majeurs.
+4. **Enregistrer le brouillon**, puis **Actualiser les indicateurs** si les données ont changé (vos statuts sont conservés), puis **Valider la météo**. Une météo validée est **figée** : pour la période suivante, créez-en une nouvelle (une seule météo par période).
+
+### Générer le PowerPoint
+
+**Qui peut ?** Gestionnaire, Administrateur.
+
+1. **Présentation PowerPoint** (ou le bouton **Générer PowerPoint** de la fiche projet) : choisissez la **météo (période)**, le **modèle** et les **sections** à inclure. La **prévisualisation** montre chaque diapositive (avec une version texte repliable). Les sections sans donnée sont masquées si le modèle le demande.
+2. **Générer le PowerPoint**, puis choisissez la livraison : **Télécharger sur ce poste**, **Enregistrer dans OneDrive** (dossier `presentations/<code du projet>/`, sans jamais écraser un fichier) ou les deux. La génération se fait **dans votre navigateur : aucune donnée n'est envoyée à un service tiers**.
+3. Le **journal des générations** (date, fichier, modèle, livraison, emplacement, résultat) est affiché sous l'aperçu.
+
+Le modèle standard comporte 10 diapositives : garde, météo globale, dimensions, indicateurs clés, planning et jalons, risques, décisions demandées, points d'attention et actions, prochaines étapes, annexes. **Paramétrage → Modèles de présentation** : dupliquer le modèle standard puis le modifier (thème, logo PNG ou JPEG, diapositives, blocs de champs dynamiques, textes libres, images, liens). Seul l'Administrateur supprime un modèle.
