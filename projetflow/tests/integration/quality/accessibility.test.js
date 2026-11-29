@@ -96,6 +96,30 @@ test('accessibilité : aucune violation sur les écrans de l’application (bala
   await docs.templates.seedStandard();
   const doc = await docs.service.create({ projectId: project.id, title: 'Charte', type: 'charter', authorId: env.manager.id });
   await docs.links.link(doc.id, { type: 'project', id: project.id });
+  const comm = env.app.communication;
+  await comm.templates.seedStandard();
+  const person = await comm.stakeholders.create({ projectId: project.id, name: 'Camille', influence: 5, interest: 4 });
+  const message = await comm.communications.create({
+    projectId: project.id,
+    type: 'info_note',
+    title: 'Point',
+    audience: 'sponsor',
+    channel: 'email',
+    content: '# Titre\n\n- point',
+    stakeholders: [person.id],
+    approverId: env.manager.id,
+  });
+  await comm.plan.save(project.id, { objectives: ['Informer'], audiences: ['sponsor'], channels: ['email'], frequency: 'monthly' });
+  const meeting = await comm.meetings.create({
+    projectId: project.id,
+    type: 'steering',
+    title: 'Comité',
+    scheduledAt: '2026-04-02T09:30:00Z',
+    organizerId: env.manager.id,
+    agenda: [{ title: 'Avancement' }],
+    actions: [{ title: 'Action', ownerId: env.manager.id, dueDate: '2026-04-09' }],
+  });
+  await comm.meetings.generateMinutes(meeting.id);
   const pf = env.app.portfolio.portfolio;
   const p = await pf.createPortfolio({ name: 'T' });
   await pf.link(project.id, { portfolioId: p.id });
@@ -123,6 +147,22 @@ test('accessibilité : aucune violation sur les écrans de l’application (bala
     `/projets/${project.id}/documents/bibliotheque`,
     `/projets/${project.id}/documents/nouveau`,
     '/parametres/documents',
+    '/communication',
+    '/communication/plan',
+    `/communication/plan/${project.id}`,
+    '/communication/parties-prenantes',
+    '/communication/matrice',
+    '/communication/liste',
+    '/communication/nouveau',
+    `/communication/${message.id}`,
+    `/communication/${message.id}/modifier`,
+    '/communication/reunions',
+    `/communication/reunions/${meeting.id}`,
+    '/communication/notifications',
+    '/communication/diffusions',
+    `/projets/${project.id}/communication`,
+    `/projets/${project.id}/communication/nouvelle`,
+    `/projets/${project.id}/reunions/nouvelle`,
     '/parametres',
     '/parametres/champs-personnalises',
     '/parametres/workflows',

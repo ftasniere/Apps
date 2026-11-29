@@ -234,3 +234,40 @@ test('un projet réservé aux gestionnaires reste invisible : ses communications
     true,
   );
 });
+
+test('couverture et décisions à communiquer : calculées, une communication liée retire la décision de la liste', async () => {
+  const env = await communicationEnv();
+  assert.equal((await env.usr.communications.coverage(env.project.id)).rate, null, 'aucune partie prenante : pas de taux');
+  const a = await env.mgr.stakeholders.create(env.people({ name: 'Informée', communicationFrequency: 'monthly' }));
+  await env.mgr.stakeholders.create(env.people({ name: 'Oubliée', communicationFrequency: 'monthly' }));
+  await env.mgr.stakeholders.create(env.people({ name: 'Cachée', confidential: true }));
+  const ok = await validatedCommunication(env, { stakeholders: [a.id] });
+  await env.mgr.communications.send(ok.id, { confirm: true });
+  const asManager = await env.mgr.communications.coverage(env.project.id);
+  assert.deepEqual([asManager.covered, asManager.total, asManager.rate], [1, 3, 33]);
+  const asUser = await env.usr.communications.coverage(env.project.id);
+  assert.deepEqual(
+    [asUser.covered, asUser.total, asUser.rate],
+    [1, 2, 50],
+    'la fiche confidentielle n’entre pas dans le calcul d’un Utilisateur',
+  );
+  const decision = await env.mgr.governance.decisions.create(env.project.id, { subject: 'Hébergeur' });
+  assert.deepEqual(
+    (await env.mgr.communications.decisionsToCommunicate()).map((d) => d.id),
+    [],
+    'en attente : pas encore à communiquer',
+  );
+  await env.mgr.governance.decisions.decide(env.project.id, decision.id, {
+    outcome: 'approved',
+    decidedById: env.manager.id,
+    date: '2026-03-10',
+    text: 'OK',
+  });
+  assert.deepEqual(
+    (await env.mgr.communications.decisionsToCommunicate(env.project.id)).map((d) => d.id),
+    [decision.id],
+  );
+  const comm = await env.mgr.communications.create(env.input({ type: 'decision', title: 'Hébergeur retenu' }));
+  await env.mgr.communications.link(comm.id, { type: 'decision', id: decision.id });
+  assert.deepEqual(await env.mgr.communications.decisionsToCommunicate(env.project.id), []);
+});

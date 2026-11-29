@@ -1161,3 +1161,34 @@ textarea.input {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Communication projet : matrice des parties prenantes (SVG inline) */
+.matrix-wrap {
+  max-width: 28rem;
+  min-width: 0;
+  color: var(--color-text);
+}
+.stakeholder-matrix {
+  display: block;
+  height: auto;
+}
+.stakeholder-matrix .matrix-cell--manage_closely {
+  fill: var(--color-info-bg);
+}
+.stakeholder-matrix .matrix-point {
+  color: var(--color-primary);
+  cursor: pointer;
+}
+.stakeholder-matrix .matrix-point:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.btn--link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--color-primary);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}

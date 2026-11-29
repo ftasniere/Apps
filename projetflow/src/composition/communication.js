@@ -38,21 +38,24 @@ export function createCommunication({
   const ctx = createCommunicationContext({ auth, audit, projectService, notifications, now });
   /** Objets liables : existence vérifiée dans le projet (jamais un identifiant fantôme). */
   const linkResolvers = {
-    decision: async (projectId) => (await governance.decisions.list(projectId)).map((d) => d.id),
-    risk: async (projectId) => (await governance.risks.list(projectId)).map((r) => r.id),
-    milestone: async (projectId) => (await planning.service.load(projectId)).milestones.map((m) => m.id),
-    meeting: async (projectId) => (await repos.meetings.snapshot()).meetings.filter((m) => m.projectId === projectId).map((m) => m.id),
+    decision: async (projectId) => (await governance.decisions.list(projectId)).map((d) => ({ id: d.id, label: d.subject })),
+    risk: async (projectId) => (await governance.risks.list(projectId)).map((r) => ({ id: r.id, label: r.title })),
+    milestone: async (projectId) => (await planning.service.load(projectId)).milestones.map((m) => ({ id: m.id, label: m.name })),
+    meeting: async (projectId) =>
+      (await repos.meetings.snapshot()).meetings.filter((m) => m.projectId === projectId).map((m) => ({ id: m.id, label: m.title })),
     document: async (projectId) => {
       if (!documents) return [];
       const { items } = await documents.service.list({ filters: { projectIds: [projectId] } }, { page: 1, size: 1_000_000 });
-      return items.map((d) => d.id);
+      return items.map((d) => ({ id: d.id, label: d.title }));
     },
   };
+
   const communications = createCommunicationService(ctx, {
     repo: repos.communication,
     stakeholderRepo: repos.stakeholders,
     customFields,
     linkResolvers,
+    decisionsOf: (projectId) => governance.decisions.list(projectId),
   });
   const stakeholders = createStakeholderService(ctx, { repo: repos.stakeholders, communicationRepo: repos.communication, customFields });
   const plan = createCommunicationPlanService(ctx, {

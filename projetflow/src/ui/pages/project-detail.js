@@ -33,7 +33,16 @@ const pending = (module) =>
   h('p', { class: 'empty' }, `Aucun élément. Le module « ${module} » sera disponible dans une prochaine version.`);
 
 /** Fiche projet à onglets. */
-export function createProjectDetailPage({ service, auth, notifier, router, onDataChanged, documentsTab, now = Date.now }) {
+export function createProjectDetailPage({
+  service,
+  auth,
+  notifier,
+  router,
+  onDataChanged,
+  documentsTab,
+  communicationTab,
+  now = Date.now,
+}) {
   return function render(ctx) {
     const { id } = ctx.params;
     const today = todayOf(now);
@@ -501,6 +510,7 @@ export function createProjectDetailPage({ service, auth, notifier, router, onDat
                   'Documents',
                 ),
             },
+            ...((tab) => (tab ? [{ id: 'communication', label: 'Communication', content: tab }] : []))(communicationTab?.(id)),
             {
               id: 'decisions',
               label: 'Décisions',

@@ -15,6 +15,7 @@ import {
   isLate,
   prepareDelivery,
   DEFAULT_THRESHOLD,
+  coverage,
 } from './communication-model.js';
 import { validateCommunication } from './communication-validators.js';
 import { invalid, notFound, rule } from './communication-context.js';
@@ -86,7 +87,7 @@ export function newCommunicationRecord(input, { id, now, actorId }) {
  * @param {object} ctx contexte commun
  * @param {{ repo: object, stakeholderRepo: object, customFields?: object, linkResolvers?: Record<string, (projectId: string) => Promise<string[]>> }} deps
  */
-export function createCommunicationService(ctx, { repo, stakeholderRepo, customFields, linkResolvers = {} }) {
+export function createCommunicationService(ctx, { repo, stakeholderRepo, customFields, linkResolvers = {}, decisionsOf = null }) {
   const { auth, me } = ctx;
 
   async function settings() {
@@ -130,7 +131,8 @@ export function createCommunicationService(ctx, { repo, stakeholderRepo, customF
     for (const link of links ?? []) {
       const resolve = linkResolvers[link.type];
       if (!resolve) continue;
-      if (!(await resolve(projectId)).includes(link.id)) throw invalid({ linkedEntities: 'Un objet lié est introuvable dans ce projet.' });
+      if (!(await resolve(projectId)).some((o) => o.id === link.id))
+        throw invalid({ linkedEntities: 'Un objet lié est introuvable dans ce projet.' });
     }
   }
 
@@ -428,6 +430,14 @@ export function createCommunicationService(ctx, { repo, stakeholderRepo, customF
       );
       return display(after);
     },
+    /** Objets du projet que l'on peut lier (risques, décisions, jalons, documents, réunions) : sélecteur de liens. */
+    async candidates(projectId) {
+      await ctx.project(projectId);
+      const out = [];
+      for (const [type, resolve] of Object.entries(linkResolvers))
+        for (const o of await resolve(projectId)) out.push({ type, id: o.id, label: o.label });
+      return out;
+    },
     /** Communications liées à un objet du projet (navigation croisée). */
     async forEntity(type, entityId) {
       const { communications } = await repo.snapshot();
@@ -453,6 +463,36 @@ export function createCommunicationService(ctx, { repo, stakeholderRepo, customF
         awaitingValidation: count((c) => c.status === 'in_review'),
         total: mine.length,
       };
+    },
+
+    /** Couverture de la communication (parties prenantes informées dans leur fréquence) d'un projet ou de tous les projets visibles. */
+    async coverage(projectId = null) {
+      const [{ communications }, { stakeholders }, projects] = await Promise.all([
+        repo.snapshot(),
+        stakeholderRepo.snapshot(),
+        ctx.visibleProjects(),
+      ]);
+      const visible = me().role !== 'user' ? stakeholders : stakeholders.filter((s) => !s.confidential);
+      return coverage(
+        visible.filter((s) => projects.has(s.projectId) && (!projectId || s.projectId === projectId)),
+        communications.filter((c) => projects.has(c.projectId) && (!projectId || c.projectId === projectId)),
+        ctx.today(),
+      );
+    },
+    /** Décisions prises (approuvées ou rejetées) qu'aucune communication ne mentionne encore : « à communiquer ». */
+    async decisionsToCommunicate(projectId = null) {
+      if (!decisionsOf) return [];
+      const [{ communications }, projects] = await Promise.all([repo.snapshot(), ctx.visibleProjects()]);
+      const covered = new Set(
+        communications.flatMap((c) => (c.linkedEntities ?? []).filter((l) => l.type === 'decision').map((l) => l.id)),
+      );
+      const out = [];
+      for (const id of projectId ? [projectId] : [...projects.keys()]) {
+        if (!projects.has(id)) continue;
+        for (const d of await decisionsOf(id))
+          if (['approved', 'rejected'].includes(d.status) && !covered.has(d.id)) out.push({ ...d, projectId: id });
+      }
+      return out;
     },
 
     async saveSettings(patch) {

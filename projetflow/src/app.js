@@ -33,6 +33,20 @@ import { createDocumentTemplatesPage } from './ui/pages/document-templates.js';
 import { createDocumentDiffusionPage } from './ui/pages/document-diffusion.js';
 import { createDocumentSettingsView } from './ui/pages/document-settings.js';
 import { documentProjectTab } from './ui/components/document-project-tab.js';
+import { createCommunication } from './composition/communication.js';
+import { createCommunicationPrefs } from './modules/communication/communication-prefs.js';
+import { communicationProjectTab } from './ui/components/communication-project-tab.js';
+import {
+  createCommunicationDashboardPage,
+  createCommunicationListPage,
+  createCommunicationDetailPage,
+  createCommunicationFormPage,
+  createDeliveryHistoryPage,
+} from './ui/pages/communication.js';
+import { createStakeholdersPage, createStakeholderMatrixPage } from './ui/pages/stakeholders.js';
+import { createCommunicationPlanPage } from './ui/pages/communication-plan.js';
+import { createMeetingsPage, createMeetingDetailPage } from './ui/pages/meetings.js';
+import { createCommunicationNotificationsPage } from './ui/pages/communication-notifications.js';
 import { createGovernanceShell } from './ui/pages/governance-shell.js';
 import { createRisksView, createMatrixView, createActionsView } from './ui/pages/risks.js';
 import { createDecisionsView } from './ui/pages/decisions.js';
@@ -167,6 +181,20 @@ export function createApp({
     now,
   });
   const documentPrefs = createDocumentPrefs({ kv: kvs.preferences, auth });
+  const communicationModule = createCommunication({
+    engine: onedrive.engine,
+    auth,
+    audit,
+    projectService: projects.service,
+    customFields: projects.customFields,
+    notifications: projects.notifications,
+    planning,
+    governance,
+    documents: documentsModule,
+    organization: () => config.settings.getOrg(),
+    now,
+  });
+  const communicationPrefs = createCommunicationPrefs({ kv: kvs.preferences, auth });
   const configuration = createSettings({ engine: onedrive.engine, auth, audit, projects, planning, governance, now });
   config.settings = configuration.settings;
   const portfolioModule = createPortfolio({
@@ -271,7 +299,9 @@ export function createApp({
     moduleEnabled('documents')
       ? documentProjectTab({ docs: documentsModule, auth, projectId, onGenerate: () => router.navigate('/documents/modeles') })
       : null;
-  const projectDetail = createProjectDetailPage({ ...pageDeps, router: nav0, documentsTab });
+  const communicationTab = (projectId) =>
+    moduleEnabled('communication') ? communicationProjectTab({ comm: communicationModule, auth, projectId }) : null;
+  const projectDetail = createProjectDetailPage({ ...pageDeps, router: nav0, documentsTab, communicationTab });
   const projectForm = createProjectFormPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
   const goToTemplates = () => router.navigate('/documents/modeles');
   const docPageDeps = {
@@ -299,6 +329,20 @@ export function createApp({
     prefs: documentPrefs,
     onDataChanged,
   });
+  const commDeps = { comm: communicationModule, auth, notifier, router: nav0, onDataChanged };
+  const communicationDashboardPage = createCommunicationDashboardPage({ comm: communicationModule, docs: documentsModule, router: nav0 });
+  const communicationListPage = createCommunicationListPage({ comm: communicationModule, auth, router: nav0 });
+  const communicationDetailPage = createCommunicationDetailPage(commDeps);
+  const communicationCreatePage = createCommunicationFormPage({ ...commDeps, mode: 'create' });
+  const communicationEditPage = createCommunicationFormPage({ ...commDeps, mode: 'edit' });
+  const deliveryHistoryPage = createDeliveryHistoryPage({ comm: communicationModule, router: nav0 });
+  const stakeholdersPage = createStakeholdersPage(commDeps);
+  const stakeholderMatrixPage = createStakeholderMatrixPage(commDeps);
+  const communicationPlanPage = createCommunicationPlanPage(commDeps);
+  const meetingsPage = createMeetingsPage(commDeps);
+  const meetingCreatePage = createMeetingsPage({ ...commDeps, autoCreate: true });
+  const meetingDetailPage = createMeetingDetailPage(commDeps);
+  const communicationNotificationsPage = createCommunicationNotificationsPage({ ...commDeps, prefs: communicationPrefs });
   const documentSettingsView = createDocumentSettingsView({
     docs: documentsModule,
     notifier,
@@ -479,6 +523,111 @@ export function createApp({
         permission: 'projects.read',
         guard: guardFor('projects.read', 'governance'),
         render: alertsPage,
+      },
+      {
+        path: '/communication',
+        title: 'Communication',
+        permission: 'communication.read',
+        guard: guardFor('communication.read', 'communication'),
+        render: communicationDashboardPage,
+      },
+      {
+        path: '/communication/plan',
+        title: 'Plan de communication',
+        permission: 'communication.read',
+        guard: guardFor('communication.read', 'communication'),
+        render: communicationPlanPage,
+      },
+      {
+        path: '/communication/plan/:projectId',
+        title: 'Plan de communication',
+        permission: 'communication.read',
+        guard: guardFor('communication.read', 'communication'),
+        render: communicationPlanPage,
+      },
+      {
+        path: '/communication/parties-prenantes',
+        title: 'Parties prenantes',
+        permission: 'communication.read',
+        guard: guardFor('communication.read', 'communication'),
+        render: stakeholdersPage,
+      },
+      {
+        path: '/communication/matrice',
+        title: 'Matrice des parties prenantes',
+        permission: 'communication.read',
+        guard: guardFor('communication.read', 'communication'),
+        render: stakeholderMatrixPage,
+      },
+      {
+        path: '/communication/liste',
+        title: 'Communications',
+        permission: 'communication.read',
+        guard: guardFor('communication.read', 'communication'),
+        render: communicationListPage,
+      },
+      {
+        path: '/communication/nouveau',
+        title: 'Nouvelle communication',
+        permission: 'communication.create',
+        guard: guardFor('communication.create', 'communication'),
+        render: communicationCreatePage,
+      },
+      {
+        path: '/communication/reunions',
+        title: 'Réunions',
+        permission: 'communication.read',
+        guard: guardFor('communication.read', 'communication'),
+        render: meetingsPage,
+      },
+      {
+        path: '/communication/reunions/:id',
+        title: 'Réunion',
+        permission: 'communication.read',
+        guard: guardFor('communication.read', 'communication'),
+        render: meetingDetailPage,
+      },
+      {
+        path: '/communication/notifications',
+        title: 'Notifications de communication',
+        permission: 'communication.read',
+        guard: guardFor('communication.read', 'communication'),
+        render: communicationNotificationsPage,
+      },
+      {
+        path: '/communication/diffusions',
+        title: 'Historique des diffusions',
+        permission: 'communication.read',
+        guard: guardFor('communication.read', 'communication'),
+        render: deliveryHistoryPage,
+      },
+      {
+        path: '/communication/:id/modifier',
+        title: 'Modifier la communication',
+        permission: 'communication.update',
+        guard: guardFor('communication.update', 'communication'),
+        render: communicationEditPage,
+      },
+      {
+        path: '/communication/:id',
+        title: 'Communication',
+        permission: 'communication.read',
+        guard: guardFor('communication.read', 'communication'),
+        render: communicationDetailPage,
+      },
+      {
+        path: '/projets/:id/communication/nouvelle',
+        title: 'Nouvelle communication',
+        permission: 'communication.create',
+        guard: guardFor('communication.create', 'communication'),
+        render: communicationCreatePage,
+      },
+      {
+        path: '/projets/:id/reunions/nouvelle',
+        title: 'Nouvelle réunion',
+        permission: 'communication.meetings',
+        guard: guardFor('communication.meetings', 'communication'),
+        render: meetingCreatePage,
       },
       {
         path: '/documents',
@@ -689,6 +838,7 @@ export function createApp({
       { path: '/portefeuille', label: 'Portefeuille', icon: 'portefeuille', permission: 'projects.read' },
       { path: '/rapports', label: 'Rapports', icon: 'documents', permission: 'projects.read' },
       { path: '/documents', label: 'Documents', icon: 'documents', permission: 'documents.read', module: 'documents' },
+      { path: '/communication', label: 'Communication', icon: 'accueil', permission: 'communication.read', module: 'communication' },
       { path: '/alertes', label: 'Alertes', icon: 'risque', permission: 'projects.read', module: 'governance' },
       { path: '/parametres/modeles', label: 'Modèles de projet', icon: 'projet', permission: 'projects.read' },
       { path: '/notifications', label: 'Notifications', icon: 'accueil', permission: 'projects.read' },
@@ -829,6 +979,7 @@ export function createApp({
     planning,
     governance,
     documents: documentsModule,
+    communication: communicationModule,
     configuration,
     portfolio: portfolioModule,
     async start() {
