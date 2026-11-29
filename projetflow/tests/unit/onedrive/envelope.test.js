@@ -14,8 +14,8 @@ test('canonicalize : indépendant de l’ordre des clés', () => {
   assert.equal(canonicalize({ b: 1, a: { d: 2, c: [1, { z: 1, y: 2 }] } }), canonicalize({ a: { c: [1, { y: 2, z: 1 }], d: 2 }, b: 1 }));
 });
 
-test('registre : 12 fichiers JSON, un par domaine', () => {
-  assert.equal(DOMAINS.length, 12);
+test('registre : 17 fichiers JSON, un par domaine', () => {
+  assert.equal(DOMAINS.length, 17);
   for (const d of [
     'app-settings',
     'users',

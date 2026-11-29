@@ -186,3 +186,66 @@ test('R2 : documents (cycle de vie complet : verrou, commentaires, revue, valida
   ];
   assert.deepEqual(problems, [], 'propriétés écrites mais absentes du schéma documents');
 });
+
+test('R2 : communication, parties prenantes, plan et modèles de message écrivent seulement des propriétés déclarées', async () => {
+  const { communicationEnv, validatedCommunication } = await import('../../helpers/communication-env.js');
+  const env = await communicationEnv();
+  const person = await env.mgr.stakeholders.create(
+    env.people({
+      notes: 'Notes',
+      consent: { given: true, date: '2026-03-02', basis: 'Accord' },
+      engagement: {
+        objective: 'Soutien',
+        actions: [{ id: 'a1', title: 'Atelier', ownerId: env.manager.id, dueDate: '2026-04-01', done: false }],
+      },
+    }),
+  );
+  await env.mgr.stakeholders.addInteraction(person.id, { date: '2026-03-03', type: 'meeting', summary: 'Point' });
+  const gone = await env.mgr.stakeholders.create(env.people({ name: 'À retirer' }));
+  await env.mgr.stakeholders.remove(gone.id, 'Départ');
+  const risk = await env.mgr.governance.risks.create(env.project.id, {
+    kind: 'risk',
+    title: 'R',
+    probability: 3,
+    impact: 4,
+    ownerId: env.manager.id,
+  });
+  const comm = await validatedCommunication(env, {
+    stakeholders: [person.id],
+    attachments: [{ name: 'Pièce', link: 'https://contoso.sharepoint.com/x.pptx' }],
+    recurrence: { frequency: 'monthly', until: '2026-12-31' },
+    scheduledAt: '2026-05-01T09:00:00Z',
+    description: 'Description',
+    variables: { a: 'b' },
+  });
+  await env.mgr.communications.link(comm.id, { type: 'risk', id: risk.id });
+  await env.mgr.communications.send(comm.id, { confirm: true });
+  await env.mgr.plan.save(env.project.id, {
+    objectives: ['O'],
+    audiences: ['sponsor'],
+    keyMessages: [{ audience: 'sponsor', message: 'M' }],
+    channels: ['email'],
+    frequency: 'weekly',
+    ownerId: env.manager.id,
+    indicators: [{ code: 'done', target: 50 }],
+  });
+  const item = await env.mgr.plan.saveItem(env.project.id, {
+    title: 'Lancement',
+    audience: 'sponsor',
+    channel: 'email',
+    dueDate: '2026-04-01',
+    attachment: { name: 'x', link: 'https://exemple.test/x' },
+  });
+  await env.mgr.plan.materialize(env.project.id, item.id);
+  await env.mgr.templates.seedStandard();
+  await env.adm.communications.saveSettings({ stakeholderThreshold: 4 });
+  const read = (name) => env.disk(name);
+  const problems = [
+    ...check('communication', 'communications', read('communication.json').communications),
+    ...check('communication', 'messageTemplates', read('communication.json').messageTemplates),
+    ...check('communication', 'communicationSettings', read('communication.json').communicationSettings),
+    ...check('stakeholders', 'stakeholders', read('stakeholders.json').stakeholders),
+    ...check('communication-plan', 'plans', read('communication-plan.json').plans),
+  ];
+  assert.deepEqual(problems, [], 'propriétés écrites mais absentes des schémas de communication');
+});

@@ -40,6 +40,17 @@ export const PERMISSIONS = Object.freeze({
   'documents.delete': row(false, false, true),
   'documents.templates': row(false, true, true),
   'documents.confidentiality': row(false, true, true),
+  // Communication projet : lecture pour tous ; pilotage pour Gestionnaire et Administrateur ; réglages globaux pour l'Administrateur.
+  'communication.read': row(true, true, true),
+  'communication.create': row(false, true, true),
+  'communication.update': row(false, true, true),
+  'communication.validate': row(false, true, true),
+  'communication.send': row(false, true, true),
+  'communication.stakeholders': row(false, true, true),
+  'communication.meetings': row(false, true, true),
+  'communication.templates': row(false, true, true),
+  'communication.notifications': row(false, false, true),
+  'communication.settings': row(false, false, true),
 });
 
 /**

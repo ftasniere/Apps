@@ -29,7 +29,7 @@ test('initialisation : fichiers manquants créés, valides, avec marqueur de jeu
     assert.match(env.contentHash, /^sha256:/);
   }
   assert.ok(JSON.parse(mockFs.getFileText(root, '.projetflow-dataset')).datasetId.startsWith('dst_'));
-  assert.deepEqual(await onedrive.fileStore.ensureFiles(), { created: [], existing: 12, corrupt: [] });
+  assert.deepEqual(await onedrive.fileStore.ensureFiles(), { created: [], existing: 17, corrupt: [] });
   assert.ok(actions().includes('onedrive.init'));
 });
 
@@ -44,7 +44,7 @@ test('initialisation partielle : seuls les fichiers manquants sont créés, les 
   env.onedrive.setPicker(env.mockFs.pickerReturning(root));
   await env.onedrive.access.selectFolder();
   assert.equal(parseEnvelope(env.mockFs.getFileText(root, 'tasks.json')).revision, 7);
-  assert.equal(env.mockFs.names(root).filter((n) => n.endsWith('.json')).length, 12);
+  assert.equal(env.mockFs.names(root).filter((n) => n.endsWith('.json')).length, 17);
 });
 
 test('un fichier corrompu n’est jamais écrasé par l’initialisation', async () => {
@@ -182,4 +182,17 @@ test('archivage d’une copie de conflit : déplacée dans conflicts/, jamais su
 test('sans dossier attaché : E_FS_NOT_CONNECTED', async () => {
   const env = await makeOneDriveEnv();
   await assert.rejects(() => env.onedrive.fileStore.read('tasks'), code('E_FS_NOT_CONNECTED'));
+});
+
+test('un fichier de données dont le nom ressemble à une copie de conflit n’en est pas une (communication-plan.json)', async () => {
+  const env = await readyEnv();
+  const names = env.mockFs.names(env.root);
+  assert.ok(names.includes('communication.json') && names.includes('communication-plan.json'));
+  assert.deepEqual(await env.onedrive.fileStore.scanConflictCopies(), []);
+  env.mockFs.setFile(env.root, 'communication-DESKTOP-ABC.json', '{}');
+  assert.deepEqual(
+    (await env.onedrive.fileStore.scanConflictCopies()).map((c) => [c.domain, c.name]),
+    [['communication', 'communication-DESKTOP-ABC.json']],
+    'une vraie copie reste détectée',
+  );
 });

@@ -16,6 +16,9 @@ test('événements notifiables et règles par défaut valides', () => {
       'document.validation.requested',
       'document.validated',
       'document.published',
+      'communication.validation.requested',
+      'communication.validated',
+      'communication.sent',
     ],
   );
   assert.deepEqual(validateRules(DEFAULT_RULES), {});

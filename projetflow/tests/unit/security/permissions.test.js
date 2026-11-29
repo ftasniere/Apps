@@ -35,6 +35,16 @@ const MATRIX = [
   ['documents.delete', false, false, true],
   ['documents.templates', false, true, true],
   ['documents.confidentiality', false, true, true],
+  ['communication.read', true, true, true],
+  ['communication.create', false, true, true],
+  ['communication.update', false, true, true],
+  ['communication.validate', false, true, true],
+  ['communication.send', false, true, true],
+  ['communication.stakeholders', false, true, true],
+  ['communication.meetings', false, true, true],
+  ['communication.templates', false, true, true],
+  ['communication.notifications', false, false, true],
+  ['communication.settings', false, false, true],
 ];
 
 test('la matrice correspond exactement à la spécification', () => {

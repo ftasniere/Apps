@@ -44,6 +44,12 @@ export const DATA_FILES = Object.freeze({
   risks: define('risks.json', ['risks']),
   resources: define('resources.json', ['resources', 'skills', 'assignments']),
   documents: define('documents.json', ['documents', 'templates', 'documentSettings']),
+  communication: define('communication.json', ['communications', 'messageTemplates', 'communicationSettings']),
+  stakeholders: define('stakeholders.json', ['stakeholders']),
+  meetings: define('meetings.json', ['meetings']),
+  'communication-plan': define('communication-plan.json', ['plans']),
+  // comm-notifications.json : règles de déclenchement et historique (distinct de settings.json › notifications, notifications internes).
+  notifications: define('comm-notifications.json', ['notificationConfigs', 'notificationLog']),
   decisions: define('decisions.json', ['decisions', 'changeRequests', 'meetings', 'alertAcks']),
   portfolio: define('portfolio.json', PORTFOLIO_COLLECTIONS),
   settings: define('settings.json', SETTINGS_COLLECTIONS),

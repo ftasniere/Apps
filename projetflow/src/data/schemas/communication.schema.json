@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/communication.schema.json",
+  "title": "communication.json (schéma v1)",
+  "description": "Communication projet : communications, modèles de message et réglages. Les pièces jointes restent dans OneDrive, SharePoint ou Teams (références uniquement).",
+  "type": "object",
+  "required": ["schemaVersion", "revision"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "updatedAt": {
+      "type": ["string", "null"]
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "communications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": ["string", "null"]
+          },
+          "sentAt": {
+            "type": ["string", "null"]
+          },
+          "ownerId": {
+            "type": ["string", "null"]
+          },
+          "approverId": {
+            "type": ["string", "null"]
+          },
+          "content": {
+            "type": "string"
+          },
+          "variables": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": ["name"]
+            }
+          },
+          "linkedEntities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["type", "id"]
+            }
+          },
+          "stakeholders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recurrence": {
+            "type": ["object", "null"],
+            "properties": {
+              "frequency": {
+                "type": "string"
+              },
+              "until": {
+                "type": ["string", "null"]
+              }
+            }
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fromTemplate": {
+            "type": ["string", "null"]
+          },
+          "fromPlanItem": {
+            "type": ["string", "null"]
+          },
+          "validation": {
+            "type": ["object", "null"],
+            "properties": {
+              "decision": {
+                "type": "string"
+              },
+              "byId": {
+                "type": ["string", "null"]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "comment": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "waiver": {
+                "type": "boolean"
+              }
+            }
+          },
+          "diffusion": {
+            "type": ["object", "null"],
+            "properties": {
+              "byId": {
+                "type": ["string", "null"]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "mode": {
+                "type": "string"
+              },
+              "recipients": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "simulated": {
+                "type": "boolean"
+              }
+            }
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "audit": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "actorId": {
+                  "type": ["string", "null"]
+                },
+                "action": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": ["at", "action"]
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": ["string", "null"]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "projectId", "type", "title", "audience", "channel", "status"]
+      }
+    },
+    "messageTemplates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": ["string", "null"]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "name", "body"]
+      }
+    },
+    "communicationSettings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "stakeholderThreshold": {
+            "type": "integer"
+          },
+          "lateAlertDays": {
+            "type": "integer"
+          },
+          "selfValidationReasonRequired": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id"]
+      }
+    }
+  }
+}

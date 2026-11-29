@@ -19,6 +19,9 @@ export const EVENTS = Object.freeze(
     { code: 'document.validation.requested', label: 'Document à valider' },
     { code: 'document.validated', label: 'Décision de validation d’un document' },
     { code: 'document.published', label: 'Publication d’un document' },
+    { code: 'communication.validation.requested', label: 'Communication à valider' },
+    { code: 'communication.validated', label: 'Décision sur une communication' },
+    { code: 'communication.sent', label: 'Diffusion d’une communication enregistrée' },
   ].map((e) => Object.freeze(e)),
 );
 const ROLES = ['manager', 'admin'];
@@ -43,6 +46,16 @@ export const DEFAULT_RULES = Object.freeze([
   }),
   Object.freeze({ id: 'rule-document-validated', event: 'document.validated', roles: [], toInvolved: true, enabled: true }),
   Object.freeze({ id: 'rule-document-published', event: 'document.published', roles: [], toInvolved: true, enabled: true }),
+  // Communication projet : destinataires désignés par l'action (validateur, responsable, parties prenantes liées à un compte).
+  Object.freeze({
+    id: 'rule-communication-validation-requested',
+    event: 'communication.validation.requested',
+    roles: [],
+    toInvolved: true,
+    enabled: true,
+  }),
+  Object.freeze({ id: 'rule-communication-validated', event: 'communication.validated', roles: [], toInvolved: true, enabled: true }),
+  Object.freeze({ id: 'rule-communication-sent', event: 'communication.sent', roles: [], toInvolved: true, enabled: true }),
 ]);
 
 export function validateRules(rules) {

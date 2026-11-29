@@ -46,7 +46,7 @@ const VARIABLE_NAMES = new Set(VARIABLES.map((v) => v.name));
 const TOKEN = /\{\{\s*([#/]?)\s*([A-Za-z][\w.]*)\s*\}\}/g;
 
 /** Analyse : nœuds { text | var | block } et liste de problèmes. */
-function parse(body) {
+function parse(body, { names = VARIABLE_NAMES, blocks: blockDefs = BLOCKS } = {}) {
   const problems = [];
   const root = [];
   let stack = [{ name: null, children: root }];
@@ -58,7 +58,7 @@ function parse(body) {
     const [, kind, name] = match;
     const open = stack.at(-1).name;
     if (kind === '#') {
-      if (!Object.hasOwn(BLOCKS, name)) problems.push(`Bloc inconnu : « ${name} ».`);
+      if (!Object.hasOwn(blockDefs, name)) problems.push(`Bloc inconnu : « ${name} ».`);
       else if (open) problems.push(`Les blocs ne peuvent pas être imbriqués (« ${name} » dans « ${open} »).`);
       const node = { type: 'block', name, children: [] };
       push(node);
@@ -70,9 +70,9 @@ function parse(body) {
         );
       else stack = stack.slice(0, -1);
     } else {
-      const item = open && Object.hasOwn(BLOCKS, open) ? BLOCKS[open].some(([n]) => n === name) : false;
-      if (!VARIABLE_NAMES.has(name) && !item) {
-        const elsewhere = Object.values(BLOCKS).some((list) => list.some(([n]) => n === name));
+      const item = open && Object.hasOwn(blockDefs, open) ? blockDefs[open].some(([n]) => n === name) : false;
+      if (!names.has(name) && !item) {
+        const elsewhere = Object.values(blockDefs).some((list) => list.some(([n]) => n === name));
         problems.push(
           elsewhere ? `Variable « ${name} » : utilisable seulement dans le bloc qui la définit.` : `Variable inconnue : « ${name} ».`,
         );
@@ -85,11 +85,15 @@ function parse(body) {
   return { root, problems };
 }
 
-/** @returns {string[]} messages d'erreur en français (vide si le modèle est valide) */
-export function validateBody(body) {
+/**
+ * @param {string} body
+ * @param {{ names: Set<string>, blocks: Record<string, string[][]> }} [vocab] vocabulaire fermé (par défaut : documents) ; voir `vocabularyOf`
+ * @returns {string[]} messages d'erreur en français (vide si le modèle est valide)
+ */
+export function validateBody(body, vocab) {
   const problems = [];
   if (String(body ?? '').length > MAX_BODY) problems.push(`Le modèle ne doit pas dépasser ${MAX_BODY.toLocaleString('fr-FR')} caractères.`);
-  problems.push(...parse(body).problems);
+  problems.push(...parse(body, vocab).problems);
   return [...new Set(problems)];
 }
 
@@ -118,8 +122,8 @@ function renderNodes(nodes, data, scope = null) {
   }
   return out;
 }
-export const renderBody = (body, data) =>
-  renderNodes(parse(body).root, data)
+export const renderBody = (body, data, vocab) =>
+  renderNodes(parse(body, vocab).root, data)
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
@@ -183,3 +187,6 @@ ${body.join('\n')}
 </html>
 `;
 }
+
+/** Vocabulaire fermé d'un autre module (ex. communication) : liste de variables `{ name, label }` et blocs répétés. */
+export const vocabularyOf = (variables, blocks) => ({ names: new Set(variables.map((v) => v.name)), blocks });

@@ -106,7 +106,7 @@ Les droits par action et par profil sont rappelés dans le [tableau du guide uti
    - cochez **Créer un sous-dossier de données dans le dossier choisi** si vous voulez qu'un sous-dossier soit créé (nom proposé : **ProjetFlow**, modifiable dans **Nom du sous-dossier de données**) ;
    - cliquez sur **Choisir le dossier OneDrive…**.
 3. Dans la fenêtre de sélection du navigateur, choisissez le dossier synchronisé et validez ; autorisez l'accès demandé par le navigateur.
-4. L'application affiche **« Dossier OneDrive configuré et initialisé. »** : les fichiers de données manquants sont créés (douze fichiers `.json` : projets, tâches, risques, décisions, ressources, documents, portefeuille, paramètres, utilisateurs, rôles, audit, paramètres d'application). L'indicateur passe à **« À jour »**.
+4. L'application affiche **« Dossier OneDrive configuré et initialisé. »** : les fichiers de données manquants sont créés (dix-sept fichiers `.json` : projets, tâches, risques, décisions, ressources, documents, communication, plan de communication, parties prenantes, réunions, notifications de communication, portefeuille, paramètres, utilisateurs, rôles, audit, paramètres d'application). L'indicateur passe à **« À jour »**.
 
 > 🖼️ **CAPTURE À INSÉRER — `emplacement-donnees.png`** : page « Emplacement des données » après sélection.
 

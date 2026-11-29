@@ -20,6 +20,9 @@ const FALLBACK_CODES = new Set(['E_FS_PERMISSION', 'E_FS_UNREADABLE', 'E_FS_LOCK
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const copyPattern = (domain) => new RegExp(`^${escapeRegex(fileNameOf(domain).replace(/\.json$/, ''))}(?:-[^.\\s]+| \\(\\d+\\))\\.json$`);
 
+/** Noms des fichiers de données : jamais pris pour des copies de conflit, même s'ils ressemblent à « domaine-SUFFIXE.json ». */
+const DATA_FILE_NAMES = new Set(DOMAINS.map(fileNameOf));
+
 export function createFileStore({ fs, cache, audit, now = Date.now, actorId = () => null }) {
   let dir = null;
   const need = () => {
@@ -244,7 +247,9 @@ export function createFileStore({ fs, cache, audit, now = Date.now, actorId = ()
     async scanConflictCopies() {
       const files = await fs.listFiles(need());
       return DOMAINS.flatMap((domain) =>
-        files.filter((f) => copyPattern(domain).test(f.name)).map((f) => ({ domain, name: f.name, lastModified: f.lastModified })),
+        files
+          .filter((f) => !DATA_FILE_NAMES.has(f.name) && copyPattern(domain).test(f.name))
+          .map((f) => ({ domain, name: f.name, lastModified: f.lastModified })),
       );
     },
     async listConflictCopies(domain) {
