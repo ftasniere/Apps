@@ -307,10 +307,41 @@ test('R2 : météo projet écrit seulement des propriétés déclarées (déroga
   await env.wmgr.weather.validate(w.id);
   await env.wmgr.weather.create(env.winput({ period: env.period({ start: '2026-04-01', end: '2026-04-30' }), dimensions }));
   await env.wadm.weather.saveSettings({ thresholds: { budget: { amberSpentPercent: 80 } }, globalRule: { redIfAmberAtLeast: 3 } });
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  const template = await env.wmgr.templates.create({
+    name: 'Complet',
+    description: 'Tous les types de blocs',
+    theme: { primary: '#0B5C3B', accent: '#B45309', background: '#FFFFFF', text: '#1B2330', font: 'Arial', logo: PNG },
+    footer: '{{project.code}}',
+    slides: [
+      {
+        id: 'a',
+        type: 'custom',
+        title: 'Libre',
+        enabled: true,
+        hideIfEmpty: false,
+        blocks: [
+          { id: 'b1', type: 'text', text: 'Texte {{project.name}}', x: 0.6, y: 1.5, w: 6, h: 0.5, fontSize: 16, bold: true },
+          { id: 'b2', type: 'field', field: 'list.risks' },
+          { id: 'b3', type: 'link', url: 'https://exemple.test', label: 'Lien' },
+          { id: 'b4', type: 'image', image: PNG, alt: 'Image', x: 1, y: 4, w: 2, h: 1 },
+        ],
+      },
+    ],
+  });
+  await env.wmgr.templates.update(template.id, { description: 'Modifié' });
+  await env.wmgr.templates.duplicate(template.id);
+  const current = await env.wmgr.weather.current(env.project.id);
+  await env.wmgr.presentations.generate({ projectId: env.project.id, weatherId: current.id, templateId: template.id, mode: 'both' });
   const file = env.disk('project-weather.json');
   assert.deepEqual(
-    [...check('project-weather', 'weathers', file.weathers), ...check('project-weather', 'weatherSettings', file.weatherSettings)],
+    [
+      ...check('project-weather', 'weathers', file.weathers),
+      ...check('project-weather', 'weatherSettings', file.weatherSettings),
+      ...check('presentation-templates', 'templates', env.disk('presentation-templates.json').templates),
+      ...check('presentation-generation', 'generations', env.disk('presentation-generation.json').generations),
+    ],
     [],
-    'propriétés écrites mais absentes du schéma de la météo',
+    'propriétés écrites mais absentes des schémas de la météo et des présentations',
   );
 });

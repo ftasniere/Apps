@@ -5,6 +5,7 @@ import { createWeather } from '../../src/composition/weather.js';
 /** Environnement « Météo projet » : tout l'environnement de communication + services météo pour chaque profil. */
 export async function weatherEnv(options = {}) {
   const env = await communicationEnv(options);
+  const downloads = [];
   const extend = (role, userId) => {
     const base = env.comm(role, userId);
     const auth = fakeAuth(role, userId);
@@ -17,6 +18,10 @@ export async function weatherEnv(options = {}) {
       planning: base.planning,
       governance: base.governance,
       communication: base,
+      documents: base.documents,
+      attachments: { write: (dirs, name, data) => env.onedrive.fileStore.writeAttachment(dirs, name, data) },
+      download: (file) => downloads.push(file),
+      organization: async () => ({ name: 'Organisation Exemple' }),
       now: env.now,
     });
     return { ...base, ...weather };
@@ -31,5 +36,6 @@ export async function weatherEnv(options = {}) {
     wusr: extend('user'),
     period,
     winput: input,
+    downloads,
   };
 }
