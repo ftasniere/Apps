@@ -277,3 +277,40 @@ test('R2 : communication, parties prenantes, plan et modèles de message écrive
   ];
   assert.deepEqual(problems, [], 'propriétés écrites mais absentes des schémas de communication');
 });
+
+test('R2 : météo projet écrit seulement des propriétés déclarées (dérogation, validation, réglages)', async () => {
+  const { weatherEnv } = await import('../../helpers/weather-env.js');
+  const env = await weatherEnv();
+  await env.wmgr.governance.risks.create(env.project.id, {
+    kind: 'risk',
+    title: 'Risque',
+    probability: 5,
+    impact: 5,
+    ownerId: env.manager.id,
+  });
+  await env.wmgr.governance.decisions.create(env.project.id, { subject: 'Décision en attente' });
+  const e = await env.wmgr.weather.evaluate(env.project.id);
+  const dimensions = e.dimensions
+    .filter((d) => d.computedStatus && d.computedStatus !== 'green')
+    .map((d) => ({ code: d.code, status: d.computedStatus, justification: 'Motif' }));
+  const w = await env.wmgr.weather.create(
+    env.winput({
+      dimensions: [...dimensions, { code: 'quality', status: 'amber', justification: 'Défauts' }],
+      globalOverride: { status: 'amber', justification: 'Décision du comité' },
+      summary: 'Commentaire',
+      keyMessage: 'Message',
+      decisionsRequested: [{ text: 'Décider', ownerId: env.manager.id, dueDate: '2026-04-01' }],
+      nextSteps: [{ text: 'Étape' }],
+      risks: [{ id: 'rsk_1', title: 'Risque', criticality: 20, mitigation: 'Plan' }],
+    }),
+  );
+  await env.wmgr.weather.validate(w.id);
+  await env.wmgr.weather.create(env.winput({ period: env.period({ start: '2026-04-01', end: '2026-04-30' }), dimensions }));
+  await env.wadm.weather.saveSettings({ thresholds: { budget: { amberSpentPercent: 80 } }, globalRule: { redIfAmberAtLeast: 3 } });
+  const file = env.disk('project-weather.json');
+  assert.deepEqual(
+    [...check('project-weather', 'weathers', file.weathers), ...check('project-weather', 'weatherSettings', file.weatherSettings)],
+    [],
+    'propriétés écrites mais absentes du schéma de la météo',
+  );
+});

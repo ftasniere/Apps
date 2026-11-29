@@ -29,7 +29,7 @@ test('initialisation : fichiers manquants créés, valides, avec marqueur de jeu
     assert.match(env.contentHash, /^sha256:/);
   }
   assert.ok(JSON.parse(mockFs.getFileText(root, '.projetflow-dataset')).datasetId.startsWith('dst_'));
-  assert.deepEqual(await onedrive.fileStore.ensureFiles(), { created: [], existing: 17, corrupt: [] });
+  assert.deepEqual(await onedrive.fileStore.ensureFiles(), { created: [], existing: 20, corrupt: [] });
   assert.ok(actions().includes('onedrive.init'));
 });
 
@@ -44,7 +44,7 @@ test('initialisation partielle : seuls les fichiers manquants sont créés, les 
   env.onedrive.setPicker(env.mockFs.pickerReturning(root));
   await env.onedrive.access.selectFolder();
   assert.equal(parseEnvelope(env.mockFs.getFileText(root, 'tasks.json')).revision, 7);
-  assert.equal(env.mockFs.names(root).filter((n) => n.endsWith('.json')).length, 17);
+  assert.equal(env.mockFs.names(root).filter((n) => n.endsWith('.json')).length, 20);
 });
 
 test('un fichier corrompu n’est jamais écrasé par l’initialisation', async () => {

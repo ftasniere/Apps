@@ -96,7 +96,7 @@ test('sélection : test lecture/écriture, initialisation des fichiers, référe
   const root = env.mockFs.createRoot('ProjetFlow');
   env.onedrive.setPicker(env.mockFs.pickerReturning(root));
   assert.equal(await env.onedrive.access.selectFolder(), 'ready');
-  assert.equal(env.mockFs.names(root).filter((n) => n.endsWith('.json')).length, 17);
+  assert.equal(env.mockFs.names(root).filter((n) => n.endsWith('.json')).length, 20);
   assert.ok(env.mockFs.has(root, '.projetflow-dataset'));
   const loaded = await env.onedrive.location.load();
   assert.equal(loaded.folderName, 'ProjetFlow');

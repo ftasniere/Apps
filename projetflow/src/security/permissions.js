@@ -51,6 +51,15 @@ export const PERMISSIONS = Object.freeze({
   'communication.templates': row(false, true, true),
   'communication.notifications': row(false, false, true),
   'communication.settings': row(false, false, true),
+  // Météo projet et présentations : lecture pour tous ; pilotage pour Gestionnaire et Administrateur ; suppression de modèle et règles pour l'Administrateur.
+  'weather.read': row(true, true, true),
+  'weather.create': row(false, true, true),
+  'weather.update': row(false, true, true),
+  'weather.validate': row(false, true, true),
+  'weather.generate': row(false, true, true),
+  'weather.templates': row(false, true, true),
+  'weather.templates.delete': row(false, false, true),
+  'weather.settings': row(false, false, true),
 });
 
 /**

@@ -45,6 +45,14 @@ const MATRIX = [
   ['communication.templates', false, true, true],
   ['communication.notifications', false, false, true],
   ['communication.settings', false, false, true],
+  ['weather.read', true, true, true],
+  ['weather.create', false, true, true],
+  ['weather.update', false, true, true],
+  ['weather.validate', false, true, true],
+  ['weather.generate', false, true, true],
+  ['weather.templates', false, true, true],
+  ['weather.templates.delete', false, false, true],
+  ['weather.settings', false, false, true],
 ];
 
 test('la matrice correspond exactement à la spécification', () => {

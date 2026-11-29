@@ -13,6 +13,7 @@ export const MODULES = Object.freeze(
     { code: 'governance', label: 'Gouvernance (risques, décisions, changements, comités, alertes)', core: false },
     { code: 'documents', label: 'Documentation projet (bibliothèque, revues, modèles)', core: false },
     { code: 'communication', label: 'Communication projet (plan, parties prenantes, communications, réunions)', core: false },
+    { code: 'weather', label: 'Météo projet et présentations PowerPoint', core: false },
     { code: 'settings', label: 'Paramétrage', core: true },
   ].map((m) => Object.freeze(m)),
 );

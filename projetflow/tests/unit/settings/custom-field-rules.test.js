@@ -38,7 +38,7 @@ const errs = (d, existing = []) => validateDefinition(d, existing, ctx);
 test('entités et types de champs disponibles', () => {
   assert.deepEqual(
     ENTITIES.map((e) => e.code),
-    ['project', 'task', 'risk', 'resource', 'decision', 'document', 'communication', 'stakeholder', 'meeting'],
+    ['project', 'task', 'risk', 'resource', 'decision', 'document', 'communication', 'stakeholder', 'meeting', 'weather'],
   );
   assert.deepEqual(
     FIELD_TYPES.map((t) => t.code),

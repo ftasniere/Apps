@@ -18,6 +18,7 @@ export const ENTITIES = freeze([
   { code: 'communication', label: 'Communications' },
   { code: 'stakeholder', label: 'Parties prenantes' },
   { code: 'meeting', label: 'Réunions' },
+  { code: 'weather', label: 'Météos' },
 ]);
 export const FIELD_TYPES = freeze([
   { code: 'text', label: 'Texte' },

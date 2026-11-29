@@ -50,6 +50,9 @@ export const DATA_FILES = Object.freeze({
   'communication-plan': define('communication-plan.json', ['plans']),
   // comm-notifications.json : règles de déclenchement et historique (distinct de settings.json › notifications, notifications internes).
   notifications: define('comm-notifications.json', ['notificationConfigs', 'notificationLog']),
+  'project-weather': define('project-weather.json', ['weathers', 'weatherSettings']),
+  'presentation-templates': define('presentation-templates.json', ['templates']),
+  'presentation-generation': define('presentation-generation.json', ['generations']),
   decisions: define('decisions.json', ['decisions', 'changeRequests', 'meetings', 'alertAcks']),
   portfolio: define('portfolio.json', PORTFOLIO_COLLECTIONS),
   settings: define('settings.json', SETTINGS_COLLECTIONS),

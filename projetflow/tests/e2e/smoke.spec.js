@@ -103,7 +103,7 @@ test('OneDrive (dossier synchronisé) : sélection, consentement, écriture rée
       for await (const [name] of root.entries()) names.push(name);
       return names.sort();
     });
-  expect((await files()).filter((n) => n.endsWith('.json'))).toHaveLength(17);
+  expect((await files()).filter((n) => n.endsWith('.json'))).toHaveLength(20);
 
   // Nouvel onglet : le dossier est connu mais sans autorisation de session → fenêtre de consentement.
   const second = await context.newPage();
