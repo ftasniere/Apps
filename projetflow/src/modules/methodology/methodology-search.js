@@ -4,52 +4,12 @@
  * Syntaxe : plusieurs mots = ET ; `OU` ; `-mot` ou `SAUF mot` (exclusion) ; « phrase exacte » entre guillemets.
  */
 import { normalizeText } from '../../core/text.js';
+import { parseQuery, scoreFields } from '../../core/global-search.js';
 import { contentText } from './methodology-model.js';
 
 const WEIGHTS = { title: 8, code: 6, keywords: 5, tags: 5, objectives: 4, references: 4, short: 3, structure: 2, content: 1 };
 
-/** @returns {{ groups: { terms: string[] }[][], exclude: string[], text: string }} groupes ET de choix OU ; `terms` = mots d'une même expression */
-export function parseQuery(input) {
-  const tokens = [];
-  const re = /"([^"]*)"|(\S+)/g;
-  for (const m of String(input ?? '').matchAll(re)) tokens.push(m[1] !== undefined ? { phrase: m[1] } : { word: m[2] });
-  const groups = [];
-  const exclude = [];
-  let orNext = false;
-  let notNext = false;
-  for (const t of tokens) {
-    const word = t.word;
-    const upper = word?.toUpperCase();
-    if (upper === 'OU' || upper === 'OR') {
-      orNext = groups.length > 0;
-      continue;
-    }
-    if (upper === 'ET' || upper === 'AND') continue;
-    if (upper === 'SAUF' || upper === 'NOT') {
-      notNext = true;
-      continue;
-    }
-    let text = t.phrase ?? word;
-    let negative = notNext;
-    if (word?.startsWith('-') && word.length > 1) {
-      negative = true;
-      text = word.slice(1);
-    }
-    notNext = false;
-    const normalized = normalizeText(text).trim();
-    if (!normalized) continue;
-    if (negative) {
-      exclude.push(normalized);
-      orNext = false;
-      continue;
-    }
-    const alt = { terms: [normalized] };
-    if (orNext && groups.length) groups.at(-1).push(alt);
-    else groups.push([alt]);
-    orNext = false;
-  }
-  return { groups, exclude, text: input ?? '' };
-}
+export { parseQuery };
 
 /** Champs normalisés d'une fiche (calculés une fois par recherche). */
 export function indexOf(card) {
@@ -66,28 +26,8 @@ export function indexOf(card) {
   };
 }
 
-function scoreAlternative(fields, alt) {
-  let total = 0;
-  for (const term of alt.terms) {
-    let best = 0;
-    for (const [key, text] of Object.entries(fields)) if (text.includes(term)) best = Math.max(best, WEIGHTS[key]);
-    if (!best) return 0;
-    total += best;
-  }
-  return total;
-}
-/** Score : 0 = écartée (un groupe ET sans correspondance, ou une exclusion trouvée). Sans requête : 1. */
-export function scoreCard(fields, query) {
-  if (query.exclude.some((x) => Object.values(fields).some((text) => text.includes(x)))) return 0;
-  if (!query.groups.length) return 1;
-  let total = 0;
-  for (const group of query.groups) {
-    const best = Math.max(...group.map((alt) => scoreAlternative(fields, alt)));
-    if (!best) return 0;
-    total += best;
-  }
-  return total;
-}
+/** Score d'une fiche : 0 = écartée. */
+export const scoreCard = (fields, query) => scoreFields(fields, query, WEIGHTS);
 
 const has = (list, value) => !list?.length || list.includes(value);
 const intersects = (list, values) => !list?.length || (values ?? []).some((v) => list.includes(v));

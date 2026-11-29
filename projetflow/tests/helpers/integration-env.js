@@ -9,7 +9,7 @@ export async function integrationEnv(options = {}) {
     const m = env.m(role, userId);
     return {
       ...m,
-      entityLinks: createIntegration({
+      ...createIntegration({
         auth: fakeAuth(role, userId),
         projectService: m.projects.service,
         planning: m.planning,
