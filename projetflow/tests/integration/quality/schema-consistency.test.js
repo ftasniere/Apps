@@ -385,6 +385,13 @@ test('R2 : boîte à outils méthodologique écrit seulement des propriétés d�
   await env.madm.cards.remove(other.id, 'Doublon');
   await env.mmgr.versions.createVersion(full.id, { reason: 'Évolution' });
   await env.madm.cards.saveSettings({ minReviewers: 2, allowedRoles: { create: ['manager', 'admin'] } });
+  const doc = await env.mmgr.templates.create({ name: 'Charte', kind: 'document', documentType: 'charter', body: '# {{projet.nom}}' });
+  await env.mmgr.templates.create({ name: 'Liste', kind: 'checklist', items: [{ text: 'Vérifier' }] });
+  await env.mmgr.templates.create({ name: 'Tableau', kind: 'table', columns: ['A', 'B'] });
+  await env.mmgr.templates.create({ name: 'Formulaire', kind: 'form', fields: [{ label: 'Nom' }] });
+  await env.mmgr.templates.create({ name: 'Lien', kind: 'link', url: 'https://exemple.test' });
+  await env.mmgr.templates.update(doc.id, { description: 'Modèle de charte' });
+  await env.madm.templates.remove((await env.mmgr.templates.duplicate(doc.id)).id, 'Doublon');
   const file = env.disk('methodology.json');
   const tax = env.disk('methodology-taxonomy.json');
   assert.ok(taxonomy.lists.phases.length);
@@ -392,6 +399,7 @@ test('R2 : boîte à outils méthodologique écrit seulement des propriétés d�
     [
       ...check('methodology', 'cards', file.cards),
       ...check('methodology', 'settings', file.settings),
+      ...check('methodology-templates', 'templates', env.disk('methodology-templates.json').templates),
       ...check('methodology-taxonomy', 'taxonomy', tax.taxonomy),
       ...check('methodology-taxonomy', 'recommendationRules', tax.recommendationRules),
     ],

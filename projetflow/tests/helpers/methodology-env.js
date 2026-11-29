@@ -15,6 +15,11 @@ export async function methodologyEnv(options = {}) {
       projectService: base.projects.service,
       customFields: base.projects.customFields,
       notifications: base.projects.notifications,
+      planning: base.planning,
+      governance: base.governance,
+      documents: base.documents,
+      attachments: { write: (dirs, name, data) => env.onedrive.fileStore.writeAttachment(dirs, name, data) },
+      organization: async () => ({ name: 'Organisation Exemple' }),
       now: env.now,
     });
     return { ...base, ...methodology };
