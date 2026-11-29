@@ -40,7 +40,7 @@ const reboot = (env) => {
 
 test('l’Administrateur sélectionne le dossier : fichiers initialisés, référence mémorisée, indicateur à jour', async () => {
   const env = await adminWithFolder();
-  assert.equal(env.mockFs.names(env.folder).filter((n) => n.endsWith('.json')).length, 20);
+  assert.equal(env.mockFs.names(env.folder).filter((n) => n.endsWith('.json')).length, 23);
   await until(() => env.root.querySelector('[data-role="folder-name"]')?.textContent === 'ProjetFlow', { label: 'dossier affiché' });
   const saved = await env.app.onedrive.location.load();
   assert.equal(saved.folderName, 'ProjetFlow');

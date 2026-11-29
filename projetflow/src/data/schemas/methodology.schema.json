@@ -1,0 +1,585 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/methodology.schema.json",
+  "title": "methodology.json (schéma v1)",
+  "description": "Boîte à outils méthodologique : fiches méthode (contenu en blocs, versions, revues, liens) et réglages. Aucun HTML n'est stocké.",
+  "type": "object",
+  "required": ["schemaVersion", "revision"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "updatedAt": {
+      "type": ["string", "null"]
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "cards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "shortDescription": {
+            "type": "string"
+          },
+          "longDescription": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": ["paragraph", "heading", "list", "note"]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["type"]
+            }
+          },
+          "version": {
+            "type": "string"
+          },
+          "isLatest": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusBeforeArchive": {
+            "type": ["string", "null"]
+          },
+          "language": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "relatedPhases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "category": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "maturityLevel": {
+            "type": ["string", "null"]
+          },
+          "targetRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "objectives": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "whenToUse": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "title"]
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "responsibility": {
+                  "type": "string"
+                }
+              },
+              "required": ["role"]
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pitfalls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "successCriteria": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "deliverables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "standards": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "standard": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": ["standard", "reference"]
+            }
+          },
+          "linkedTemplates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "linkedDocuments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": ["title", "url"]
+            }
+          },
+          "relatedMethodCards": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "linkedObjects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "projectId": {
+                  "type": ["string", "null"]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "byId": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["kind", "id"]
+            }
+          },
+          "authorId": {
+            "type": ["string", "null"]
+          },
+          "contributors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reviewerId": {
+            "type": ["string", "null"]
+          },
+          "validatorId": {
+            "type": ["string", "null"]
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "reviewerId": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "comment": {
+                  "type": "string"
+                },
+                "requestedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "respondedAt": {
+                  "type": ["string", "null"]
+                },
+                "requestedById": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "reviewerId"]
+            }
+          },
+          "validation": {
+            "type": ["object", "null"],
+            "properties": {
+              "decision": {
+                "type": "string"
+              },
+              "byId": {
+                "type": ["string", "null"]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "comment": {
+                "type": "string"
+              },
+              "waiver": {
+                "type": "boolean"
+              }
+            }
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "authorId": {
+                  "type": ["string", "null"]
+                },
+                "authorLabel": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "parentId": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "text"]
+            }
+          },
+          "lock": {
+            "type": ["object", "null"],
+            "properties": {
+              "byId": {
+                "type": ["string", "null"]
+              },
+              "byLabel": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "byId": {
+                  "type": ["string", "null"]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "required": ["version"]
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": ["string", "null"]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": ["string", "null"]
+          },
+          "reviewedAt": {
+            "type": ["string", "null"]
+          },
+          "validatedAt": {
+            "type": ["string", "null"]
+          },
+          "publishedAt": {
+            "type": ["string", "null"]
+          },
+          "reviewDueAt": {
+            "type": ["string", "null"]
+          },
+          "deletedAt": {
+            "type": ["string", "null"]
+          },
+          "deletedReason": {
+            "type": "string"
+          },
+          "usageStats": {
+            "type": "object",
+            "properties": {
+              "duplications": {
+                "type": "integer"
+              },
+              "tasks": {
+                "type": "integer"
+              },
+              "risks": {
+                "type": "integer"
+              },
+              "decisions": {
+                "type": "integer"
+              },
+              "documents": {
+                "type": "integer"
+              },
+              "links": {
+                "type": "integer"
+              }
+            }
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "audit": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "actorId": {
+                  "type": ["string", "null"]
+                },
+                "action": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": ["at", "action"]
+            }
+          },
+          "statusBeforeDelete": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "title", "phase", "category", "type", "status"]
+      }
+    },
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "requireValidationBeforePublish": {
+            "type": "boolean"
+          },
+          "minReviewers": {
+            "type": "integer"
+          },
+          "lockMinutes": {
+            "type": "integer"
+          },
+          "reviewIntervalMonths": {
+            "type": "integer"
+          },
+          "allowedRoles": {
+            "type": "object",
+            "properties": {
+              "create": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "update": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "review": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "validate": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "publish": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "delete": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "allowPublishWithoutValidation": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id"]
+      }
+    }
+  }
+}

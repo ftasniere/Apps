@@ -22,6 +22,11 @@ export const EVENTS = Object.freeze(
     { code: 'communication.validation.requested', label: 'Communication à valider' },
     { code: 'communication.validated', label: 'Décision sur une communication' },
     { code: 'communication.sent', label: 'Diffusion d’une communication enregistrée' },
+    { code: 'methodology.review.requested', label: 'Demande de revue d’une fiche méthode' },
+    { code: 'methodology.review.completed', label: 'Revue d’une fiche méthode terminée' },
+    { code: 'methodology.validation.requested', label: 'Fiche méthode à valider' },
+    { code: 'methodology.validated', label: 'Décision sur une fiche méthode' },
+    { code: 'methodology.published', label: 'Publication d’une fiche méthode' },
   ].map((e) => Object.freeze(e)),
 );
 const ROLES = ['manager', 'admin'];
@@ -56,6 +61,29 @@ export const DEFAULT_RULES = Object.freeze([
   }),
   Object.freeze({ id: 'rule-communication-validated', event: 'communication.validated', roles: [], toInvolved: true, enabled: true }),
   Object.freeze({ id: 'rule-communication-sent', event: 'communication.sent', roles: [], toInvolved: true, enabled: true }),
+  Object.freeze({
+    id: 'rule-methodology-review-requested',
+    event: 'methodology.review.requested',
+    roles: [],
+    toInvolved: true,
+    enabled: true,
+  }),
+  Object.freeze({
+    id: 'rule-methodology-review-completed',
+    event: 'methodology.review.completed',
+    roles: [],
+    toInvolved: true,
+    enabled: true,
+  }),
+  Object.freeze({
+    id: 'rule-methodology-validation-requested',
+    event: 'methodology.validation.requested',
+    roles: [],
+    toInvolved: true,
+    enabled: true,
+  }),
+  Object.freeze({ id: 'rule-methodology-validated', event: 'methodology.validated', roles: [], toInvolved: true, enabled: true }),
+  Object.freeze({ id: 'rule-methodology-published', event: 'methodology.published', roles: [], toInvolved: true, enabled: true }),
 ]);
 
 export function validateRules(rules) {

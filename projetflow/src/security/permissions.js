@@ -60,6 +60,20 @@ export const PERMISSIONS = Object.freeze({
   'weather.templates': row(false, true, true),
   'weather.templates.delete': row(false, false, true),
   'weather.settings': row(false, false, true),
+  // Boîte à outils méthodologique : lecture des fiches publiées pour tous ; pilotage éditorial pour Gestionnaire et Administrateur.
+  'methodology.read': row(true, true, true),
+  'methodology.create': row(false, true, true),
+  'methodology.update': row(false, true, true),
+  'methodology.review': row(false, true, true),
+  'methodology.validate': row(false, true, true),
+  'methodology.publish': row(false, true, true),
+  'methodology.use': row(false, true, true),
+  'methodology.export': row(false, true, true),
+  'methodology.delete': row(false, false, true),
+  'methodology.taxonomy': row(false, false, true),
+  'methodology.rules': row(false, false, true),
+  'methodology.settings': row(false, false, true),
+  'methodology.import': row(false, false, true),
 });
 
 /**

@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/methodology-templates.schema.json",
+  "title": "methodology-templates.json (schéma v1)",
+  "description": "Modèles associés aux fiches méthode : modèle de document (variables fermées), checklist, tableau, formulaire ou lien externe.",
+  "type": "object",
+  "required": ["schemaVersion", "revision"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "updatedAt": {
+      "type": ["string", "null"]
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "templates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": ["document", "checklist", "table", "form", "link"]
+          },
+          "documentType": {
+            "type": ["string", "null"]
+          },
+          "body": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "text"]
+            }
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "label"]
+            }
+          },
+          "url": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": ["string", "null"]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": ["string", "null"]
+          },
+          "deletedAt": {
+            "type": ["string", "null"]
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "audit": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "actorId": {
+                  "type": ["string", "null"]
+                },
+                "action": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": ["at", "action"]
+            }
+          }
+        },
+        "required": ["id", "name", "kind"]
+      }
+    }
+  }
+}

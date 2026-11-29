@@ -53,6 +53,19 @@ const MATRIX = [
   ['weather.templates', false, true, true],
   ['weather.templates.delete', false, false, true],
   ['weather.settings', false, false, true],
+  ['methodology.read', true, true, true],
+  ['methodology.create', false, true, true],
+  ['methodology.update', false, true, true],
+  ['methodology.review', false, true, true],
+  ['methodology.validate', false, true, true],
+  ['methodology.publish', false, true, true],
+  ['methodology.use', false, true, true],
+  ['methodology.export', false, true, true],
+  ['methodology.delete', false, false, true],
+  ['methodology.taxonomy', false, false, true],
+  ['methodology.rules', false, false, true],
+  ['methodology.settings', false, false, true],
+  ['methodology.import', false, false, true],
 ];
 
 test('la matrice correspond exactement à la spécification', () => {

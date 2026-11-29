@@ -58,6 +58,7 @@ test('modules : activation et désactivation, noyau protégé, journalisé', asy
     documents: true,
     communication: true,
     weather: true,
+    methodology: true,
     settings: true,
   });
   await env.admin_.settings.setModule('governance', false);

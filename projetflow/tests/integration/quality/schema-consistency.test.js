@@ -345,3 +345,57 @@ test('R2 : météo projet écrit seulement des propriétés déclarées (déroga
     'propriétés écrites mais absentes des schémas de la météo et des présentations',
   );
 });
+
+test('R2 : boîte à outils méthodologique écrit seulement des propriétés déclarées (fiche complète, taxonomie, règles, réglages)', async () => {
+  const { methodologyEnv, publishedCard } = await import('../../helpers/methodology-env.js');
+  const env = await methodologyEnv();
+  const taxonomy = await env.madm.taxonomy.get();
+  await env.madm.taxonomy.saveList('tools', [{ code: 'excel', label: 'Tableur' }]);
+  await env.madm.taxonomy.saveList('deliverables', [{ code: 'risk_register', label: 'Registre des risques' }]);
+  await env.madm.taxonomy.saveMap('phaseMapping', { start: ['framing'] });
+  await env.madm.taxonomy.saveMap('expectedDocuments', { start: ['charter'] });
+  const rules = await env.madm.taxonomy.rules();
+  await env.madm.taxonomy.saveRules(rules.map((r) => ({ ...r, boost: r.boost + 1 })));
+  const other = await env.mmgr.cards.create(env.card({ title: 'Autre fiche' }));
+  const full = await publishedCard(env, {
+    title: 'Fiche complète',
+    relatedPhases: ['launch'],
+    maturityLevel: 'basic',
+    targetRoles: ['project_manager'],
+    whenToUse: ['Au lancement'],
+    inputs: ['Charte'],
+    outputs: ['Registre'],
+    roles: [{ role: 'Chef de projet', responsibility: 'Tient le registre' }],
+    rules: ['Revue mensuelle'],
+    pitfalls: ['Registre non mis à jour'],
+    successCriteria: ['Risques à jour'],
+    deliverables: ['risk_register'],
+    tools: ['excel'],
+    standards: ['pmbok'],
+    references: [{ standard: 'pmbok', reference: 'Chapitre 11', url: 'https://exemple.test/pmbok' }],
+    linkedDocuments: [{ title: 'Guide', url: 'https://exemple.test/guide', kind: 'resource' }],
+    relatedMethodCards: [other.id],
+    contributors: [env.sponsor.id],
+  });
+  await env.mmgr.cards.addComment(full.id, { text: 'Utile' });
+  await env.mmgr.usage.record(full.id, 'task', { objectId: 'tsk_1', projectId: env.project.id, label: 'Appliquer' });
+  const copy = await env.mmgr.cards.duplicate(full.id);
+  await env.mmgr.cards.lock(copy.id);
+  await env.mmgr.cards.archive(copy.id, 'Test');
+  await env.madm.cards.remove(other.id, 'Doublon');
+  await env.mmgr.versions.createVersion(full.id, { reason: 'Évolution' });
+  await env.madm.cards.saveSettings({ minReviewers: 2, allowedRoles: { create: ['manager', 'admin'] } });
+  const file = env.disk('methodology.json');
+  const tax = env.disk('methodology-taxonomy.json');
+  assert.ok(taxonomy.lists.phases.length);
+  assert.deepEqual(
+    [
+      ...check('methodology', 'cards', file.cards),
+      ...check('methodology', 'settings', file.settings),
+      ...check('methodology-taxonomy', 'taxonomy', tax.taxonomy),
+      ...check('methodology-taxonomy', 'recommendationRules', tax.recommendationRules),
+    ],
+    [],
+    'propriétés écrites mais absentes des schémas de la méthodologie',
+  );
+});

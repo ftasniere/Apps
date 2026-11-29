@@ -143,9 +143,8 @@ test('fiche document : détails, onglets, source sûre (http/https), cycle revue
   const pub = await until(topDialog);
   pub.querySelector('form').requestSubmit();
   await until(() => disk(env, 'documents.json').documents.find((d) => d.id === env.a.id).status === 'published', { label: 'publié' });
-  const actions = disk(env, 'audit.json').entries.map((e) => e.action);
   for (const a of ['document.review.request', 'document.review.respond', 'document.validate', 'document.publish'])
-    assert.ok(actions.includes(a), a);
+    await until(() => disk(env, 'audit.json').entries.some((e) => e.action === a), { label: a });
   env.app.stop();
 });
 

@@ -14,6 +14,7 @@ export const MODULES = Object.freeze(
     { code: 'documents', label: 'Documentation projet (bibliothèque, revues, modèles)', core: false },
     { code: 'communication', label: 'Communication projet (plan, parties prenantes, communications, réunions)', core: false },
     { code: 'weather', label: 'Météo projet et présentations PowerPoint', core: false },
+    { code: 'methodology', label: 'Boîte à outils méthodologique (fiches méthode, recommandations)', core: false },
     { code: 'settings', label: 'Paramétrage', core: true },
   ].map((m) => Object.freeze(m)),
 );
