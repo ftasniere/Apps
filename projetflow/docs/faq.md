@@ -272,3 +272,15 @@ Non. Il trace les actions importantes mais ne remplace pas le journal d'activit�
 Seuls les liens **http** et **https** sont acceptés ; les autres sont affichés en texte avec la mention « lien non autorisé ».
 
 Une question absente ? Contactez votre Administrateur, ou consultez le [guide utilisateur](user-guide.md), le [guide de l'Administrateur](admin-guide.md) et la [revue de sécurité](security-review.md).
+
+## Boîte à outils méthodologique
+
+**Je ne vois pas une fiche que mon collègue Gestionnaire voit.** Les Utilisateurs ne voient que les fiches publiées ou obsolètes ; les brouillons, fiches en revue ou validées sont réservés aux Gestionnaires et Administrateurs.
+
+**Pourquoi ne puis-je pas modifier une fiche publiée ?** Seul un brouillon est modifiable. Utilisez **Nouvelle version** (motif obligatoire) : la version publiée reste dans l'historique.
+
+**Aucune méthode n'est recommandée pour mon projet.** Les recommandations ne portent que sur les fiches **publiées** et dépendent de la phase du projet, de la correspondance des phases et des règles actives (écran **Taxonomie des méthodes**). Chaque recommandation affiche la raison qui la justifie.
+
+**Mes favoris et mon historique de recherche sont-ils partagés ?** Non : ils restent sur votre poste et ne sont jamais écrits dans OneDrive.
+
+**Le document créé depuis un modèle a-t-il écrasé un fichier ?** Jamais : un nom déjà pris reçoit un suffixe.

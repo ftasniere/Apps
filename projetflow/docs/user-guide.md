@@ -23,6 +23,7 @@ Ce guide s'adresse aux **collaborateurs** (profil Utilisateur) et aux **chefs de
 15. [Documentation projet](#15-documentation-projet)
 16. [Communication projet](#16-communication-projet)
 17. [Météo projet et PowerPoint](#17-météo-projet-et-powerpoint)
+18. [Boîte à outils méthodologique](#18-boîte-à-outils-méthodologique)
 
 **Comment lire les permissions.** Chaque procédure indique « **Qui peut ?** » : le ou les profils autorisés. Un profil supérieur a toujours les droits des profils inférieurs (Administrateur ⊃ Gestionnaire ⊃ Utilisateur).
 
@@ -217,7 +218,7 @@ Le choix du dossier est réservé à l'**Administrateur** et se fait **une fois 
 
 ### Suivre un projet : la fiche à onglets
 
-Menu **Projets** → cliquer sur un projet. La fiche a **douze onglets** (dont **Communication** et **Météo** si les modules sont activés) :
+Menu **Projets** → cliquer sur un projet. La fiche a **treize onglets** (dont **Communication**, **Météo** et **Méthodes** si les modules sont activés) :
 
 | Onglet         | Contenu                                                                                                                 |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -707,3 +708,37 @@ Menu **Météo projet** (module **Météo** activé par l'Administrateur) et ong
 3. Le **journal des générations** (date, fichier, modèle, livraison, emplacement, résultat) est affiché sous l'aperçu.
 
 Le modèle standard comporte 10 diapositives : garde, météo globale, dimensions, indicateurs clés, planning et jalons, risques, décisions demandées, points d'attention et actions, prochaines étapes, annexes. **Paramétrage → Modèles de présentation** : dupliquer le modèle standard puis le modifier (thème, logo PNG ou JPEG, diapositives, blocs de champs dynamiques, textes libres, images, liens). Seul l'Administrateur supprime un modèle.
+
+---
+
+## 18. Boîte à outils méthodologique
+
+Menu **Méthodes** (module activé par l'Administrateur) et onglet **Méthodes** de la fiche projet. La bibliothèque rassemble des **fiches de méthode** : objectifs, quand les utiliser, étapes, entrées et sorties, rôles, règles, pièges, critères de succès, références aux normes et modèles associés.
+
+### Consulter et rechercher
+
+**Qui peut ?** Tous les profils (un Utilisateur ne voit que les fiches **publiées** ou **obsolètes**).
+
+1. **Bibliothèque** : cartes ou tableau (**Afficher en tableau**), filtres par phase, catégorie et type, tri, **Afficher plus** pour la suite des résultats.
+2. **Recherche avancée** : tous les filtres (maturité, rôle, livrable, outil, norme, statut, fiches à revoir, archivées). Dans la zone de recherche, **ET** et **OU** combinent les mots, **-mot** exclut un mot et les guillemets cherchent une expression exacte.
+3. **Mes favoris**, **Consultées récemment**, l'historique de recherche et les **filtres enregistrés** sont propres à votre poste : rien n'est écrit dans OneDrive.
+4. Quand aucune fiche ne correspond, l'écran affiche « Aucune fiche ne correspond. Modifiez la recherche ou les filtres. ».
+
+### Créer, relire, valider et publier une fiche
+
+**Qui peut ?** Gestionnaire, Administrateur (les droits peuvent être restreints par l'Administrateur).
+
+1. **Nouvelle fiche** : titre, phase, catégorie et type sont obligatoires. Les listes se saisissent une entrée par ligne ; les étapes en « titre | description » ; la description détaillée en blocs séparés par une ligne vide (« # » titre, « > » remarque, lignes « - » liste). La fiche est créée en **brouillon**.
+2. **Demander une revue** : désignez les relecteurs et le validateur. Chaque relecteur répond (acceptée, à compléter, refusée) dans **Revue et validation** ; un commentaire est obligatoire sauf pour une acceptation. Une réponse négative renvoie la fiche en brouillon.
+3. Le validateur prend la **Décision de validation**, puis **Publier**. Une fiche ne peut pas être publiée sans validation, sauf dérogation motivée si l'Administrateur l'a autorisée.
+4. Une fiche publiée ne se modifie pas : **Nouvelle version** (motif obligatoire) la ramène en brouillon et conserve la version publiée dans l'historique. **Dépublier** et **Rendre obsolète** demandent aussi un motif.
+5. L'onglet **Versions** compare deux versions et restaure une version ancienne **sous forme de nouvelle version**.
+6. **Dupliquer**, **Archiver**, **Verrouiller** sont aussi proposés ; **Supprimer** est réservé à l'Administrateur (suppression logique, fiche récupérable).
+
+### Recommandations et création depuis une méthode
+
+**Qui peut ?** Lecture : tous les profils ; création : Gestionnaire, Administrateur.
+
+1. L'onglet **Méthodes** de la fiche projet et l'écran **Recommandations** proposent des fiches selon la phase du projet, ses risques, ses décisions et ses documents attendus manquants. Chaque suggestion indique **Pourquoi** elle est proposée.
+2. **Créer une tâche depuis une méthode** (la fiche entière ou une étape), **Créer un risque**, **Créer une décision** et **Créer un document depuis un modèle** créent l'objet dans le projet choisi. La fiche mémorise le lien et compte l'utilisation (onglet **Utilisation**).
+3. Un document généré est un fichier écrit dans `documents/<code du projet>/` du dossier OneDrive (jamais d'écrasement) et une fiche **brouillon** dans la bibliothèque documentaire.

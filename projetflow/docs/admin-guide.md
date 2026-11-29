@@ -23,6 +23,7 @@ Ce guide s'adresse aux **administrateurs fonctionnels** (profil Administrateur) 
 15. [Documentation projet](#15-documentation-projet)
 16. [Communication projet](#16-communication-projet)
 17. [Météo projet et PowerPoint](#17-météo-projet-et-powerpoint)
+18. [Boîte à outils méthodologique](#18-boîte-à-outils-méthodologique)
 
 **Principe commun du paramétrage.** Toute modification de configuration suit le même chemin : vous remplissez le formulaire → **Prévisualiser** → l'**aperçu des modifications** s'affiche → **Confirmer et appliquer** (ou **Annuler**). Une écriture conserve d'abord la **version précédente** de la configuration (20 versions conservées, restaurables). Rien n'est appliqué sans aperçu.
 
@@ -108,7 +109,7 @@ Les droits par action et par profil sont rappelés dans le [tableau du guide uti
    - cochez **Créer un sous-dossier de données dans le dossier choisi** si vous voulez qu'un sous-dossier soit créé (nom proposé : **ProjetFlow**, modifiable dans **Nom du sous-dossier de données**) ;
    - cliquez sur **Choisir le dossier OneDrive…**.
 3. Dans la fenêtre de sélection du navigateur, choisissez le dossier synchronisé et validez ; autorisez l'accès demandé par le navigateur.
-4. L'application affiche **« Dossier OneDrive configuré et initialisé. »** : les fichiers de données manquants sont créés (vingt fichiers `.json` : projets, tâches, risques, décisions, ressources, documents, communication, plan de communication, parties prenantes, réunions, notifications de communication, météo, modèles de présentation, générations de présentation, portefeuille, paramètres, utilisateurs, rôles, audit, paramètres d'application). L'indicateur passe à **« À jour »**.
+4. L'application affiche **« Dossier OneDrive configuré et initialisé. »** : les fichiers de données manquants sont créés (vingt-trois fichiers `.json` : projets, tâches, risques, décisions, ressources, documents, communication, plan de communication, parties prenantes, réunions, notifications de communication, météo, modèles de présentation, générations de présentation, fiches de méthode, taxonomie des méthodes, modèles de méthode, portefeuille, paramètres, utilisateurs, rôles, audit, paramètres d'application). L'indicateur passe à **« À jour »**.
 
 > 🖼️ **CAPTURE À INSÉRER — `emplacement-donnees.png`** : page « Emplacement des données » après sélection.
 
@@ -506,3 +507,16 @@ Pour tout autre cas, consultez la [FAQ](faq.md) et le [guide utilisateur, § 14]
 **Stockage.** Trois fichiers dans le dossier de données : `project-weather.json`, `presentation-templates.json`, `presentation-generation.json`. Les présentations enregistrées dans OneDrive sont écrites dans `presentations/<code du projet>/` (jamais écrasées) : prévoyez l'espace et la sauvegarde de ce dossier.
 
 **Sécurité.** La génération a lieu dans le navigateur ; la politique de sécurité du contenu interdit toute connexion réseau. Les images d'un modèle sont des PNG ou JPEG intégrés (256 Ko au plus). Voir la [documentation du module](weather.md).
+
+---
+
+## 18. Boîte à outils méthodologique
+
+**Qui peut ?** Administrateur (écran **Taxonomie des méthodes**, menu Paramétrage).
+
+1. **Activer le module** : Paramétrage des modules, case **Boîte à outils méthodologique** (module facultatif). Sans module activé, le menu **Méthodes** et l'onglet projet disparaissent.
+2. **Taxonomie** : choisissez une liste (phases, catégories, types, maturité, rôles, normes, outils, livrables, étiquettes) puis saisissez une entrée par ligne « code | libellé | actif ». Un code utilisé par une fiche ne peut pas être supprimé : passez-le en **inactif**.
+3. **Correspondances** : les phases méthodologiques proposées pour chaque phase de projet (démarrage, initialisation, réalisation, clôture), et les types de documents attendus par phase (un document attendu absent déclenche une recommandation).
+4. **Règles de recommandation** : activez ou désactivez chaque règle, réglez son poids (1 à 100) et ses critères (phases, catégories, types, étiquettes, mots-clés).
+5. **Réglages** : publication sans validation (dérogation motivée), nombre minimal de relecteurs, durée du verrou d'édition, intervalle de revue. Les droits de créer, modifier, relire, valider, publier et supprimer ne peuvent qu'être **restreints** : « Cette action a été restreinte par un Administrateur. » s'affiche aux profils exclus, et l'Administrateur conserve chaque droit.
+6. **Import et export** : **Exporter la bibliothèque** télécharge un fichier JSON (contenu seulement). **Contrôler le fichier** vérifie un import sans rien écrire ; **Importer en brouillon** crée les fiches valides en brouillon avec de nouveaux identifiants. Aucune fiche n'est fournie par défaut.

@@ -159,7 +159,7 @@ test('Projets (vrai navigateur) : création, liste, recherche, fiche à onglets 
   await page.getByRole('button', { name: 'Créer le projet' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Refonte du portail' })).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveCount(12);
+  await expect(page.getByRole('tab')).toHaveCount(13);
   await page.getByRole('tab', { name: 'Budget' }).click();
   await expect(page.getByRole('tabpanel', { name: 'Budget' })).toContainText('12');
 

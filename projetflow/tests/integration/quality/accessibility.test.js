@@ -134,6 +134,17 @@ test('accessibilité : aucune violation sur les écrans de l’application (bala
   });
   await wx.weather.validate(weatherRecord.id);
   const customTemplate = await wx.templates.duplicate('builtin-default');
+  const mt = env.app.methodology;
+  const methodCard = await mt.cards.create({
+    title: 'Registre des risques',
+    shortDescription: 'Suivre les risques',
+    phase: 'planning',
+    category: 'risks',
+    type: 'method',
+    steps: [{ id: 'st1', title: 'Identifier', description: '' }],
+    longDescription: [{ type: 'paragraph', text: 'Contenu' }],
+  });
+  await mt.templates.create({ name: 'Liste', kind: 'checklist', items: [{ text: 'Vérifier' }] });
   const pf = env.app.portfolio.portfolio;
   const p = await pf.createPortfolio({ name: 'T' });
   await pf.link(project.id, { portfolioId: p.id });
@@ -171,6 +182,15 @@ test('accessibilité : aucune violation sur les écrans de l’application (bala
     '/parametres/presentations/nouveau',
     `/parametres/presentations/${customTemplate.id}`,
     '/parametres/meteo',
+    '/methodes',
+    '/methodes/recherche',
+    '/methodes/recommandations',
+    '/methodes/tableau-de-bord',
+    '/methodes/modeles',
+    '/methodes/nouvelle',
+    `/methodes/${methodCard.id}`,
+    `/methodes/${methodCard.id}/modifier`,
+    '/parametres/methodes',
     `/projets/${project.id}/meteo`,
     '/communication',
     '/communication/plan',

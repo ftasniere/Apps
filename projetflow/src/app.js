@@ -35,6 +35,16 @@ import { createDocumentSettingsView } from './ui/pages/document-settings.js';
 import { documentProjectTab } from './ui/components/document-project-tab.js';
 import { createCommunication } from './composition/communication.js';
 import { createWeather } from './composition/weather.js';
+import { createMethodology } from './composition/methodology.js';
+import { createMethodologyPrefs } from './modules/methodology/methodology-prefs.js';
+import { methodologyProjectTab } from './ui/components/methodology-project-tab.js';
+import { createMethodologyLibraryPage } from './ui/pages/methodology-library.js';
+import { createMethodologyDetailPage } from './ui/pages/methodology-detail.js';
+import { createMethodologyFormPage } from './ui/pages/methodology-form.js';
+import { createMethodologyRecommendationsPage } from './ui/pages/methodology-recommendations.js';
+import { createMethodologyDashboardPage } from './ui/pages/methodology-dashboard.js';
+import { createMethodologySettingsPage } from './ui/pages/methodology-settings.js';
+import { createMethodologyTemplatesPage } from './ui/pages/methodology-templates.js';
 import { weatherProjectTab } from './ui/components/weather-project-tab.js';
 import { createProjectWeatherPage, createWeatherEditPage } from './ui/pages/project-weather.js';
 import { createWeatherHistoryPage } from './ui/pages/weather-history.js';
@@ -217,6 +227,21 @@ export function createApp({
     organization: () => config.settings.getOrg(),
     now,
   });
+  const methodologyModule = createMethodology({
+    engine: onedrive.engine,
+    auth,
+    audit,
+    projectService: projects.service,
+    customFields: projects.customFields,
+    notifications: projects.notifications,
+    planning,
+    governance,
+    documents: documentsModule,
+    attachments: { write: (dirs, name, data) => onedrive.fileStore.writeAttachment(dirs, name, data) },
+    organization: () => config.settings.getOrg(),
+    now,
+  });
+  const methodologyPrefs = createMethodologyPrefs({ kv: kvs.preferences, auth });
   const configuration = createSettings({ engine: onedrive.engine, auth, audit, projects, planning, governance, now });
   config.settings = configuration.settings;
   const portfolioModule = createPortfolio({
@@ -324,7 +349,11 @@ export function createApp({
   const communicationTab = (projectId) =>
     moduleEnabled('communication') ? communicationProjectTab({ comm: communicationModule, auth, projectId }) : null;
   const weatherTab = (projectId) => (moduleEnabled('weather') ? weatherProjectTab({ weather: weatherModule, auth, projectId }) : null);
-  const projectDetail = createProjectDetailPage({ ...pageDeps, router: nav0, documentsTab, communicationTab, weatherTab });
+  const methodologyTab = (projectId) =>
+    moduleEnabled('methodology') && auth.can('methodology.read')
+      ? methodologyProjectTab({ methods: methodologyModule, auth, notifier, projectId })
+      : null;
+  const projectDetail = createProjectDetailPage({ ...pageDeps, router: nav0, documentsTab, communicationTab, weatherTab, methodologyTab });
   const projectForm = createProjectFormPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
   const goToTemplates = () => router.navigate('/documents/modeles');
   const docPageDeps = {
@@ -363,6 +392,16 @@ export function createApp({
   const presentationTemplateCreatePage = createPresentationTemplateEditPage({ ...weatherDeps, mode: 'create' });
   const presentationTemplateEditPage = createPresentationTemplateEditPage({ ...weatherDeps, mode: 'edit' });
   const weatherSettingsPage = createWeatherSettingsPage(weatherDeps);
+  const methodDeps = { methods: methodologyModule, prefs: methodologyPrefs, auth, notifier, download, router: nav0, onDataChanged };
+  const methodLibraryPage = createMethodologyLibraryPage(methodDeps);
+  const methodSearchPage = createMethodologyLibraryPage({ ...methodDeps, mode: 'search' });
+  const methodDetailPage = createMethodologyDetailPage(methodDeps);
+  const methodCreatePage = createMethodologyFormPage({ ...methodDeps, mode: 'create' });
+  const methodEditPage = createMethodologyFormPage({ ...methodDeps, mode: 'edit' });
+  const methodRecommendationsPage = createMethodologyRecommendationsPage(methodDeps);
+  const methodDashboardPage = createMethodologyDashboardPage(methodDeps);
+  const methodTemplatesPage = createMethodologyTemplatesPage(methodDeps);
+  const methodSettingsPage = createMethodologySettingsPage(methodDeps);
   const communicationDashboardPage = createCommunicationDashboardPage({ comm: communicationModule, docs: documentsModule, router: nav0 });
   const communicationListPage = createCommunicationListPage({ comm: communicationModule, auth, router: nav0 });
   const communicationDetailPage = createCommunicationDetailPage(commDeps);
@@ -556,6 +595,69 @@ export function createApp({
         permission: 'projects.read',
         guard: guardFor('projects.read', 'governance'),
         render: alertsPage,
+      },
+      {
+        path: '/methodes',
+        title: 'Boîte à outils méthodologique',
+        permission: 'methodology.read',
+        guard: guardFor('methodology.read', 'methodology'),
+        render: methodLibraryPage,
+      },
+      {
+        path: '/methodes/recherche',
+        title: 'Recherche de fiches méthode',
+        permission: 'methodology.read',
+        guard: guardFor('methodology.read', 'methodology'),
+        render: methodSearchPage,
+      },
+      {
+        path: '/methodes/recommandations',
+        title: 'Méthodes recommandées',
+        permission: 'methodology.read',
+        guard: guardFor('methodology.read', 'methodology'),
+        render: methodRecommendationsPage,
+      },
+      {
+        path: '/methodes/tableau-de-bord',
+        title: 'Utilisation de la boîte à outils',
+        permission: 'methodology.read',
+        guard: guardFor('methodology.read', 'methodology'),
+        render: methodDashboardPage,
+      },
+      {
+        path: '/methodes/modeles',
+        title: 'Modèles méthodologiques',
+        permission: 'methodology.read',
+        guard: guardFor('methodology.read', 'methodology'),
+        render: methodTemplatesPage,
+      },
+      {
+        path: '/methodes/nouvelle',
+        title: 'Nouvelle fiche méthode',
+        permission: 'methodology.create',
+        guard: guardFor('methodology.create', 'methodology'),
+        render: methodCreatePage,
+      },
+      {
+        path: '/methodes/:id/modifier',
+        title: 'Modifier la fiche méthode',
+        permission: 'methodology.update',
+        guard: guardFor('methodology.update', 'methodology'),
+        render: methodEditPage,
+      },
+      {
+        path: '/methodes/:id',
+        title: 'Fiche méthode',
+        permission: 'methodology.read',
+        guard: guardFor('methodology.read', 'methodology'),
+        render: methodDetailPage,
+      },
+      {
+        path: '/parametres/methodes',
+        title: 'Taxonomie et réglages des méthodes',
+        permission: 'methodology.taxonomy',
+        guard: guardFor('methodology.taxonomy', 'methodology'),
+        render: methodSettingsPage,
       },
       {
         path: '/meteo',
@@ -942,6 +1044,7 @@ export function createApp({
       { path: '/rapports', label: 'Rapports', icon: 'documents', permission: 'projects.read' },
       { path: '/documents', label: 'Documents', icon: 'documents', permission: 'documents.read', module: 'documents' },
       { path: '/communication', label: 'Communication', icon: 'accueil', permission: 'communication.read', module: 'communication' },
+      { path: '/methodes', label: 'Méthodes', icon: 'documents', permission: 'methodology.read', module: 'methodology' },
       { path: '/meteo', label: 'Météo projet', icon: 'portefeuille', permission: 'weather.read', module: 'weather' },
       {
         path: '/parametres/presentations',
@@ -968,6 +1071,13 @@ export function createApp({
         icon: 'risque',
         permission: 'settings.global.update',
         module: 'governance',
+      },
+      {
+        path: '/parametres/methodes',
+        label: 'Taxonomie des méthodes',
+        icon: 'parametres',
+        permission: 'methodology.taxonomy',
+        module: 'methodology',
       },
       { path: '/parametres/meteo', label: 'Règles de la météo', icon: 'parametres', permission: 'weather.settings', module: 'weather' },
       {
@@ -1093,6 +1203,7 @@ export function createApp({
     documents: documentsModule,
     communication: communicationModule,
     weather: weatherModule,
+    methodology: methodologyModule,
     configuration,
     portfolio: portfolioModule,
     async start() {

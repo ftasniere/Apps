@@ -197,3 +197,12 @@ Revue du module sous l'angle de V1 (les rôles ne sont pas une frontière) : **a
 - **Contenus** : les textes du projet (titres de risques, décisions…) sont écrits **comme texte** dans le .pptx ; les liens d'un modèle sont limités à http et https ; un modèle ne peut contenir ni expression ni HTML.
 - **Journal** : `weather.*` et `presentation.*` recopiés dans `audit.json` ; le journal des générations ne contient que des métadonnées (jamais le fichier).
 - **Limite** : un fichier .pptx n'est pas chiffré ni signé ; il est enregistré dans le dossier de données, donc lisible par qui accède au dossier OneDrive (V1).
+
+## 15. Module « Boîte à outils méthodologique » (ajout)
+
+- **Contenu non fiable** : le contenu long est un tableau de blocs JSON rendu en nœuds texte (aucun `innerHTML`) ; les liens (références, liens utiles, modèles) sont limités à http et https à l'écriture **et** à l'affichage (`safeHref`).
+- **Droits** : actions déclarées dans la matrice figée et vérifiées dans la couche service ; l'Administrateur peut seulement **restreindre** les droits, jamais les élargir (un fichier modifié à la main ne peut pas non plus les élargir).
+- **Import** : analyse par `core/safe-json.js` (`__proto__` refusé), 5 Mo et 2 000 fiches au plus, brouillons uniquement, aucune fusion de taxonomie.
+- **Modèles de document** : variables fermées du moteur des documents (aucune expression) ; fichier généré écrit sans écrasement dans le dossier de données.
+- **Journal** : actions `methodology.*` recopiées dans `audit.json` ; les consultations restent locales au poste.
+- **Limite** : les rôles ne protègent pas le contenu des fichiers JSON, lisible par qui accède au dossier OneDrive (V1).

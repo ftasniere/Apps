@@ -6,7 +6,7 @@
 import { AppError } from '../../core/errors.js';
 import { newId } from '../../core/ids.js';
 import { parseJson } from '../../core/safe-json.js';
-import { searchCards, paginate } from './methodology-search.js';
+import { searchCards, paginate, suggest } from './methodology-search.js';
 import {
   DEFAULT_SETTINGS,
   LIMITS,
@@ -186,6 +186,19 @@ export function createMethodologyService(ctx, { repo, taxonomy, templatesRepo, c
       };
     },
     get: (id) => load(id).then(display),
+
+    /** Suggestions de recherche (titres, mots-clés, étiquettes, catégories) parmi les fiches visibles. */
+    async suggestions(prefix) {
+      auth.assertCan('methodology.read');
+      const [{ cards }, tax] = await Promise.all([repo.snapshot(), taxonomy.get()]);
+      const role = me().role;
+      const labels = Object.fromEntries(tax.lists.categories.map((c) => [c.code, c.label]));
+      return suggest(
+        cards.filter((c) => canSeeCard(c, role) && !c.deletedAt),
+        prefix,
+        { labels },
+      );
+    },
 
     async create(input) {
       await allow('create', 'methodology.create');
@@ -627,9 +640,16 @@ export function createMethodologyService(ctx, { repo, taxonomy, templatesRepo, c
 
     /** Données de référence pour les formulaires et filtres : taxonomie, personnes, réglages. */
     async directory() {
-      const [tax, people, cfg, mine] = await Promise.all([taxonomy.get(), ctx.resources(), settings(), ctx.myResource()]);
+      const [tax, people, cfg, mine, projects] = await Promise.all([
+        taxonomy.get(),
+        ctx.resources(),
+        settings(),
+        ctx.myResource(),
+        ctx.visibleProjects().catch(() => new Map()),
+      ]);
       return {
         taxonomy: tax,
+        projects: [...projects.values()].map((p) => ({ id: p.id, name: p.name, code: p.code })),
         people: people.map((p) => ({ id: p.id, displayName: p.displayName, accountLogin: p.accountLogin ?? null })),
         settings: cfg,
         me: { ...me(), resourceId: mine?.id ?? null },

@@ -15,7 +15,7 @@ test('l’Administrateur crée un compte : mot de passe temporaire affiché une 
   await openUsersPage(env);
 
   [...env.root.querySelectorAll('main button')].find((b) => /Nouveau compte/.test(b.textContent)).click();
-  const dlg = await until(dialog);
+  const dlg = await until(() => dialog()?.querySelector('[name="roleId"]') && dialog(), { label: 'formulaire de compte' });
   fill(dlg, { login: 'gest.test', displayName: 'Gestionnaire (test)', roleId: 'manager' });
   submit(dlg);
   const shown = await until(() => dialog()?.querySelector('code'), { label: 'mot de passe temporaire' });

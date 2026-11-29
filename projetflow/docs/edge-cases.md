@@ -106,3 +106,19 @@ Mesurés en Node sur faux système de fichiers (`integration/quality/performance
 | Texte contenant du HTML ou un script dans un titre, un risque ou un bloc | Écrit comme texte dans le fichier ; jamais interprété                                                                             | `unit/weather/deck`                                      |
 | Génération                                                               | Aucune écriture dans les données du projet (fichiers comparés avant et après)                                                     | `integration/weather/presentations`                      |
 | Dossier en lecture seule, hors ligne, verrouillé, tronqué, conflit       | Mêmes états que les autres modules ; une météo n'est jamais validée à moitié                                                      | `integration/weather/resilience`                         |
+
+## Boîte à outils méthodologique (ajout)
+
+| Cas                                                                             | Comportement                                                                          |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Fiche modifiée par deux postes                                                  | Conflit explicite (jamais d'écrasement silencieux) ; verrou d'édition à durée limitée |
+| Fichier `methodology.json` tronqué ou illisible                                 | Dernière copie saine affichée, fichier jamais réécrit                                 |
+| Code de taxonomie utilisé par une fiche                                         | Suppression refusée, désactivation possible ; la fiche reste valide                   |
+| Import contenant `__proto__` ou une valeur de taxonomie inconnue                | Fichier ou fiche rejetés avec le détail ; rien n'est écrit en mode contrôle           |
+| Import de fiches de statut publié                                               | Toujours créées en brouillon, avec de nouveaux identifiants                           |
+| Lien `javascript:` dans une fiche, un modèle ou une référence                   | Refusé à l'enregistrement et jamais cliquable à l'affichage                           |
+| HTML dans le contenu d'une fiche                                                | Affiché comme texte, jamais interprété                                                |
+| Création d'une tâche, d'un risque ou d'une décision refusée par le module cible | Aucune utilisation comptée                                                            |
+| Document généré dont le fichier ne peut pas être écrit                          | Aucune fiche document créée                                                           |
+| Projet sans phase reconnue ou sans règle active                                 | Aucune recommandation, message explicite                                              |
+| 5 000 fiches                                                                    | Recherche et liste paginée sous les budgets de performance                            |
