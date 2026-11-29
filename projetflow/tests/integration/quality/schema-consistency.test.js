@@ -239,6 +239,31 @@ test('R2 : communication, parties prenantes, plan et modèles de message écrive
   await env.mgr.plan.materialize(env.project.id, item.id);
   await env.mgr.templates.seedStandard();
   await env.adm.communications.saveSettings({ stakeholderThreshold: 4 });
+  const meeting = await env.mgr.meetings.create({
+    projectId: env.project.id,
+    type: 'workshop',
+    title: 'Atelier',
+    scheduledAt: '2020-03-02T09:00:00Z',
+    duration: 60,
+    location: 'Salle',
+    meetingUrl: 'https://teams.microsoft.com/l/meetup-join/x',
+    organizerId: env.manager.id,
+    secretaryId: env.sponsor.id,
+    participants: [env.manager.id],
+    absentees: [env.sponsor.id],
+    agenda: [{ title: 'Point', durationMinutes: 10, presenterId: env.manager.id }],
+    topics: [{ title: 'Sujet', notes: 'Notes' }],
+    decisions: [{ subject: 'Décision' }],
+    actions: [{ title: 'Action', ownerId: env.manager.id, dueDate: '2020-03-09' }],
+    risks: [{ title: 'Risque cité', riskId: risk.id }],
+    blockers: ['Un blocage'],
+    attachments: [{ name: 'Support', link: 'https://exemple.test/s.pptx' }],
+  });
+  await env.mgr.meetings.generateMinutes(meeting.id);
+  await env.mgr.meetings.saveMinutesAsDocument(meeting.id);
+  await env.mgr.meetings.actionToTask(meeting.id, meeting.actions[0].id);
+  await env.adm.notificationCenter.saveConfig('action.late', { channels: ['in_app', 'email'] });
+  await env.mgr.notificationCenter.evaluate();
   const read = (name) => env.disk(name);
   const problems = [
     ...check('communication', 'communications', read('communication.json').communications),
@@ -246,6 +271,9 @@ test('R2 : communication, parties prenantes, plan et modèles de message écrive
     ...check('communication', 'communicationSettings', read('communication.json').communicationSettings),
     ...check('stakeholders', 'stakeholders', read('stakeholders.json').stakeholders),
     ...check('communication-plan', 'plans', read('communication-plan.json').plans),
+    ...check('meetings', 'meetings', read('meetings.json').meetings),
+    ...check('notifications', 'notificationConfigs', read('comm-notifications.json').notificationConfigs),
+    ...check('notifications', 'notificationLog', read('comm-notifications.json').notificationLog),
   ];
   assert.deepEqual(problems, [], 'propriétés écrites mais absentes des schémas de communication');
 });

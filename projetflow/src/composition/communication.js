@@ -9,6 +9,8 @@ import { createCommunicationService } from '../modules/communication/communicati
 import { createStakeholderService } from '../modules/communication/stakeholder-service.js';
 import { createCommunicationPlanService } from '../modules/communication/communication-plan-service.js';
 import { createMessageTemplateService } from '../modules/communication/message-template-service.js';
+import { createMeetingService } from '../modules/communication/meeting-service.js';
+import { createNotificationService } from '../modules/communication/notification-service.js';
 
 export function createCommunication({
   engine,
@@ -66,5 +68,14 @@ export function createCommunication({
     planning,
     organization,
   });
-  return { repos, ctx, communications, stakeholders, plan, templates, linkResolvers };
+  const meetings = createMeetingService(ctx, {
+    repo: repos.meetings,
+    templatesRepo: repos.communication,
+    governance,
+    planning,
+    documents,
+    customFields,
+  });
+  const notificationCenter = createNotificationService(ctx, { repo: repos.notifications, governance, documents, meetings });
+  return { repos, ctx, communications, stakeholders, plan, templates, meetings, notificationCenter, linkResolvers };
 }
