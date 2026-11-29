@@ -36,6 +36,7 @@ import { documentProjectTab } from './ui/components/document-project-tab.js';
 import { createCommunication } from './composition/communication.js';
 import { createWeather } from './composition/weather.js';
 import { createMethodology } from './composition/methodology.js';
+import { createIntegration } from './composition/integration.js';
 import { createMethodologyPrefs } from './modules/methodology/methodology-prefs.js';
 import { methodologyProjectTab } from './ui/components/methodology-project-tab.js';
 import { createMethodologyLibraryPage } from './ui/pages/methodology-library.js';
@@ -240,6 +241,16 @@ export function createApp({
     attachments: { write: (dirs, name, data) => onedrive.fileStore.writeAttachment(dirs, name, data) },
     organization: () => config.settings.getOrg(),
     now,
+  });
+  const integrationModule = createIntegration({
+    auth,
+    projectService: projects.service,
+    planning,
+    governance,
+    documents: documentsModule,
+    communication: communicationModule,
+    weather: weatherModule,
+    methodology: methodologyModule,
   });
   const methodologyPrefs = createMethodologyPrefs({ kv: kvs.preferences, auth });
   const configuration = createSettings({ engine: onedrive.engine, auth, audit, projects, planning, governance, now });
@@ -1204,6 +1215,7 @@ export function createApp({
     communication: communicationModule,
     weather: weatherModule,
     methodology: methodologyModule,
+    integration: integrationModule,
     configuration,
     portfolio: portfolioModule,
     async start() {
