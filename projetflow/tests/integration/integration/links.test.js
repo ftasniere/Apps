@@ -144,3 +144,33 @@ test('droits : un brouillon de fiche est introuvable pour un Utilisateur ; un pr
   assert.ok((await env.mgr.entityLinks.resolve('methodology', draft.id)).label === 'Brouillon');
   await assert.rejects(env.usr.entityLinks.related('project', 'prj_inconnu'), (e) => e.code === 'E_NOT_FOUND');
 });
+
+test('météo : contexte du projet (risques, décisions, documents, communications) et raccourci vers la présentation PowerPoint', async () => {
+  const env = await integrationEnv();
+  const w = await env.world();
+  const weather = env.w('manager', 'usr_MANAGER').weather;
+  const evaluated = await weather.evaluate(env.project.id);
+  const dimensions = evaluated.dimensions
+    .filter((d) => d.computedStatus && d.computedStatus !== 'green')
+    .map((d) => ({ code: d.code, status: d.computedStatus, justification: 'Motif' }));
+  const created = await weather.create({
+    projectId: env.project.id,
+    period: { start: '2026-02-01', end: '2026-02-28', label: 'Février 2026' },
+    dimensions,
+    keyMessage: 'Message',
+    decisionsRequested: [{ text: 'Décider' }],
+    nextSteps: [{ text: 'Étape' }],
+  });
+  const r = await env.mgr.entityLinks.related('weather', created.id);
+  assert.deepEqual(ids(r.groups.risks), [w.risk.id]);
+  assert.deepEqual(ids(r.groups.decisions), [w.decision.id]);
+  assert.deepEqual(ids(r.groups.documents), [w.doc.id]);
+  assert.deepEqual(ids(r.groups.communications), [w.comm.id]);
+  assert.ok([...r.groups.risks, ...r.groups.documents].every((x) => x.relation === 'via' && x.via === 'projet'));
+  assert.deepEqual(
+    r.shortcuts.map((x) => x.route.path),
+    [`/meteo/${env.project.id}/presentation`],
+  );
+  const fromProject = await env.mgr.entityLinks.related('project', env.project.id);
+  assert.ok(ids(fromProject.groups.weathers).includes(created.id), 'la météo est aussi visible depuis le projet');
+});

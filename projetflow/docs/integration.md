@@ -25,3 +25,27 @@ Projet : météo, documents en attente de validation, communications programmée
 ## Interface
 
 `ui/components/main-menu.js` (groupes Pilotage, Collaboration, Paramétrage ; repliable sur petit écran), `breadcrumb.js`, `global-search.js` (raccourci « / »), `notification-bell.js`, `contextual-actions.js` (« Liens et méthodes »), `recommendation-panel.js`, `focus-highlight.js`, pages `search-results.js` et `unified-notifications.js` (`/recherche`, `/notifications`). Le routeur lit `?clé=valeur` dans `ctx.query`. Contraste élevé : `prefers-contrast: more` (clair et sombre).
+
+## Critères d'acceptation et preuves
+
+| Critère                                                                                                              | Preuve (tests permanents)                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tous les modules sont accessibles depuis la navigation                                                               | `tests/integration/integration/shell-ui.test.js` (menu groupé), `tests/e2e/cross-module.spec.js`                                                                                |
+| Les permissions sont respectées (menu et routes)                                                                     | `shell-ui.test.js` (Administrateur, Gestionnaire, Utilisateur), `tests/integration/security/route-guard.test.js`                                                                |
+| Recherche globale sur tous les objets principaux, ouverture directe, filtres par type, termes en évidence            | `search.test.js`, `shell-ui.test.js`, `tests/unit/integration/global-search-core.test.js`, E2E transverse                                                                       |
+| Liens entre modules (projet, document, communication, réunion, risque, décision, jalon, tâche, météo, fiche méthode) | `links.test.js`                                                                                                                                                                 |
+| Recommandations méthodologiques contextuelles                                                                        | `links.test.js` (risque), `dashboards.test.js` (phase du projet), `tests/integration/methodology/recommendations.test.js`                                                       |
+| Notifications unifiées (catégories, filtres, lu, préférences, journalisation)                                        | `notifications.test.js`, `unified-notification-service.test.js`, `shell-ui.test.js`                                                                                             |
+| Tableaux de bord projet et portefeuille cohérents                                                                    | `dashboards.test.js`, `dashboards-ui.test.js`                                                                                                                                   |
+| Aucune donnée dupliquée ni stockée                                                                                   | `tests/unit/integration/read-only.test.js`, `dashboards.test.js` (aucun fichier modifié), `links.test.js` (aucun libellé copié)                                                 |
+| Suppressions logiques et liens orphelins                                                                             | `links.test.js` (supprimé, manquant, réparation), `dashboards.test.js` (module désactivé)                                                                                       |
+| Accessibilité                                                                                                        | balayage `tests/integration/quality/accessibility.test.js` (routes `/recherche`, `/notifications`, `/methodes/*`…), E2E (clavier, `aria-expanded`, nom accessible de la cloche) |
+| Performance de la recherche                                                                                          | `tests/integration/quality/search-performance.test.js` (20 000 objets : recherche et compteur de notifications)                                                                 |
+| Interface fluide et responsive, mode sombre, contraste élevé                                                         | E2E transverse : 360 px sans débordement, `prefers-color-scheme: dark`, `prefers-contrast: more`                                                                                |
+
+## Limites connues
+
+- La recherche, les notifications et les tableaux de bord relisent les sources à chaque appel : le coût croît avec le volume (mesuré à 20 000 objets : recherche ≈ 0,4 s la première fois, compteur de notifications ≈ 0,15 s).
+- Le lien risque ↔ décision n'est stocké nulle part : il apparaît seulement quand un document ou une communication référence les deux.
+- « Liens et méthodes » est proposé dans le tableau de planning, pas dans les vues Gantt, Kanban et PERT.
+- Les notifications sont calculées à l'ouverture (pas de tâche planifiée) : il n'y a pas de notification pour une personne qui n'ouvre pas l'application.

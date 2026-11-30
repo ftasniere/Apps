@@ -28,12 +28,19 @@ export const GROUP_LABELS = Object.freeze({
 });
 
 /** Objets liés, groupés par type ; les liens « via » indiquent le document ou la communication qui relie les deux objets. */
-export function relatedPanel({ groups, onNavigate }) {
+export function relatedPanel({ groups, shortcuts = [], onNavigate }) {
   const filled = Object.entries(groups).filter(([, list]) => list.length);
-  if (!filled.length) return h('p', { class: 'empty', 'data-role': 'no-links' }, 'Aucun objet lié pour le moment.');
+  if (!filled.length && !shortcuts.length) return h('p', { class: 'empty', 'data-role': 'no-links' }, 'Aucun objet lié pour le moment.');
   return h(
     'div',
     { class: 'stack', 'data-role': 'related' },
+    shortcuts.length
+      ? h(
+          'ul',
+          { class: 'list', 'aria-label': 'Raccourcis' },
+          ...shortcuts.map((x) => h('li', {}, h('a', { href: hrefOf(x.route), onClick: onNavigate }, x.label))),
+        )
+      : null,
     ...filled.map(([group, list]) =>
       h(
         'section',
@@ -75,7 +82,7 @@ export function contextualActions({ entityLinks, methods = null, auth, notifier,
         const r = await entityLinks.related(type, id, { projectId });
         replace(
           body,
-          relatedPanel({ groups: r.groups, onNavigate: () => dialog.close() }),
+          relatedPanel({ groups: r.groups, shortcuts: r.shortcuts, onNavigate: () => dialog.close() }),
           methods ? recommendationPanel({ items: r.recommended, methods, auth, notify, projectId, reload: () => dialog.close() }) : null,
         );
       } catch (error) {

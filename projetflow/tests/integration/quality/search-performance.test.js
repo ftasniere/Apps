@@ -7,7 +7,7 @@ import { createEmptyEnvelope, sealEnvelope } from '../../../src/data/envelope.js
  * Budgets de performance de la recherche globale sur 20 000 objets (médiane de 3 mesures) : première recherche (texte normalisé à
  * construire) puis recherches suivantes (cache par enregistrement). Placés entre le pire cas sain mesuré et un seuil perceptible.
  */
-const BUDGET = { cold: 1000, warm: 500 };
+const BUDGET = { cold: 1000, warm: 500, bell: 500 };
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
 test('recherche globale sur 20 000 objets : première recherche et recherches suivantes sous les budgets', async () => {
@@ -128,4 +128,11 @@ test('recherche globale sur 20 000 objets : première recherche et recherches su
   );
   assert.ok(cold < BUDGET.cold, `première recherche : ${Math.round(cold)} ms`);
   assert.ok(warm < BUDGET.warm, `recherches suivantes : ${Math.round(warm)} ms`);
+  const bell = median([
+    await timed(() => env.adm.notifications.unreadCount()),
+    await timed(() => env.adm.notifications.unreadCount()),
+    await timed(() => env.adm.notifications.unreadCount()),
+  ]);
+  console.log(`# PERF compteur de notifications 20000 objets : ${Math.round(bell)} ms (budget ${BUDGET.bell})`);
+  assert.ok(bell < BUDGET.bell, `compteur de notifications : ${Math.round(bell)} ms`);
 });

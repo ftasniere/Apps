@@ -122,6 +122,19 @@ export function createEntityLinkService({ auth, projectService, sources, recomme
         for (const ownerType of ['document', 'communication', 'meeting', 'weather'])
           for (const row of (await scan.load(ownerType, id)).filter((r) => !r.deleted).slice(0, PROJECT_LIMIT)) add(row, 'direct');
       }
+      // Météo : le contexte du projet (risques les plus critiques, décisions en attente, documents, communications) et la présentation.
+      const shortcuts = [];
+      if (type === 'weather') {
+        const alive = async (t) => (await scan.load(t, pid)).filter((r) => !r.deleted);
+        for (const row of (await alive('risk'))
+          .filter((r) => r.raw.status !== 'closed')
+          .sort((a, b) => (b.raw.criticality ?? 0) - (a.raw.criticality ?? 0))
+          .slice(0, 5))
+          add(row, 'via', 'projet');
+        for (const row of (await alive('decision')).filter((r) => r.status === 'pending').slice(0, 5)) add(row, 'via', 'projet');
+        for (const t of ['document', 'communication']) for (const row of (await alive(t)).slice(0, 5)) add(row, 'via', 'projet');
+        shortcuts.push({ label: 'Générer la présentation PowerPoint', route: { path: `/meteo/${pid}/presentation`, focus: null } });
+      }
       const counts = Object.fromEntries(Object.entries(groups).map(([k, v]) => [k, v.length]));
       let recommended = [];
       if (recommendations && ['risk', 'decision', 'milestone', 'task', 'project'].includes(type)) {
@@ -134,7 +147,7 @@ export function createEntityLinkService({ auth, projectService, sources, recomme
           recommended = [];
         }
       }
-      return { entity: summaryOf(target), groups, counts, recommended };
+      return { entity: summaryOf(target), groups, counts, recommended, shortcuts };
     },
 
     /**
