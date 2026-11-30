@@ -4,12 +4,19 @@
  */
 import { createEntityLinkService } from '../modules/links/entity-link-service.js';
 import { canSeeCard, blocksToText } from '../modules/methodology/methodology-model.js';
+import { createUnifiedNotificationService } from '../modules/notifications/unified-notification-service.js';
+import { createNotificationPrefs } from '../modules/notifications/notification-prefs.js';
+import { createCollectors } from '../modules/notifications/notification-collectors.js';
 import { createGlobalSearchService } from '../modules/search/global-search-service.js';
 
 const frDate = (value) => (value ? String(value).slice(0, 10) : null);
 
 export function createIntegration({
   auth,
+  audit = null,
+  kv = null,
+  eventNotifications = null,
+  now = Date.now,
   projectService,
   planning,
   governance,
@@ -190,5 +197,22 @@ export function createIntegration({
       repairers,
     }),
     search: createGlobalSearchService({ auth, sources }),
+    notifications: createUnifiedNotificationService({
+      auth,
+      audit,
+      prefs: createNotificationPrefs({ kv, auth }),
+      collectors: createCollectors({
+        auth,
+        now,
+        governance,
+        documents,
+        communication,
+        methodology,
+        sources,
+        eventNotifications,
+        deliveryNotifications: communication?.notificationCenter ?? null,
+      }),
+      markers: { event: (id) => eventNotifications?.markRead(id) },
+    }),
   };
 }

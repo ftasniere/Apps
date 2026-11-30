@@ -3,21 +3,36 @@ import { fakeAuth } from './projects.js';
 import { createIntegration } from '../../src/composition/integration.js';
 
 /** Environnement « Intégration » : tous les modules pour chaque profil + service de liens `entityLinks` (jamais `links`, nom du service des documents). */
+/** Magasin clé/valeur en mémoire (préférences locales au poste). */
+export const memoryKv = () => {
+  const map = new Map();
+  return {
+    get: async (k) => (map.has(k) ? structuredClone(map.get(k)) : undefined),
+    set: async (k, v) => void map.set(k, structuredClone(v)),
+    map,
+  };
+};
+
 export async function integrationEnv(options = {}) {
   const env = await methodologyEnv(options);
+  const kv = memoryKv();
   const build = (role, userId) => {
     const m = env.m(role, userId);
     return {
       ...m,
       ...createIntegration({
         auth: fakeAuth(role, userId),
+        audit: env.audit,
+        kv,
+        eventNotifications: m.projects.notifications,
+        now: env.now,
         projectService: m.projects.service,
         planning: m.planning,
         governance: m.governance,
         documents: m.documents,
         communication: env.comm(role, userId),
         weather: env.w(role, userId),
-        methodology: { repos: m.repos, recommendations: m.recommendations },
+        methodology: { repos: m.repos, recommendations: m.recommendations, usage: m.usage },
       }),
     };
   };
@@ -71,6 +86,7 @@ export async function integrationEnv(options = {}) {
   }
   const integration = {
     ...env,
+    kv,
     il: build,
     mgr: build('manager', 'usr_MANAGER'),
     adm: build('admin', 'usr_ADMIN'),

@@ -242,8 +242,15 @@ export function createApp({
     organization: () => config.settings.getOrg(),
     now,
   });
+  const methodologyPrefs = createMethodologyPrefs({ kv: kvs.preferences, auth });
+  const configuration = createSettings({ engine: onedrive.engine, auth, audit, projects, planning, governance, now });
+  config.settings = configuration.settings;
   const integrationModule = createIntegration({
     auth,
+    audit,
+    kv: kvs.preferences,
+    eventNotifications: configuration.notifications,
+    now,
     projectService: projects.service,
     planning,
     governance,
@@ -252,9 +259,6 @@ export function createApp({
     weather: weatherModule,
     methodology: methodologyModule,
   });
-  const methodologyPrefs = createMethodologyPrefs({ kv: kvs.preferences, auth });
-  const configuration = createSettings({ engine: onedrive.engine, auth, audit, projects, planning, governance, now });
-  config.settings = configuration.settings;
   const portfolioModule = createPortfolio({
     engine: onedrive.engine,
     auth,

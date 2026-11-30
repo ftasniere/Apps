@@ -80,6 +80,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   'meeting.delete',
   'governance.settings.update',
   'alert.acknowledge',
+  'notification.important',
   // Paramétrage (transmises aussi à audit.json)
   'config.org.ignored',
   'document.create',
