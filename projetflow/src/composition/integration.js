@@ -3,10 +3,13 @@
  * et assemble le service de liens. Seul endroit qui lit les dépôts des modules pour distinguer « supprimé » de « inexistant ».
  */
 import { createEntityLinkService } from '../modules/links/entity-link-service.js';
+import { AppError } from '../core/errors.js';
 import { canSeeCard, blocksToText } from '../modules/methodology/methodology-model.js';
 import { createUnifiedNotificationService } from '../modules/notifications/unified-notification-service.js';
 import { createNotificationPrefs } from '../modules/notifications/notification-prefs.js';
 import { createCollectors } from '../modules/notifications/notification-collectors.js';
+import { createProjectDashboardService } from '../modules/dashboard/project-dashboard-service.js';
+import { createPortfolioDashboardService } from '../modules/dashboard/portfolio-dashboard-service.js';
 import { createGlobalSearchService } from '../modules/search/global-search-service.js';
 
 const frDate = (value) => (value ? String(value).slice(0, 10) : null);
@@ -17,6 +20,7 @@ export function createIntegration({
   kv = null,
   eventNotifications = null,
   now = Date.now,
+  enabled = () => true,
   projectService,
   planning,
   governance,
@@ -184,6 +188,27 @@ export function createIntegration({
       }),
     };
 
+  /** Un module désactivé par l'Administrateur n'alimente ni la recherche, ni les liens, ni les tableaux de bord. */
+  const MODULE_OF = {
+    document: 'documents',
+    communication: 'communication',
+    meeting: 'communication',
+    weather: 'weather',
+    methodology: 'methodology',
+  };
+  for (const [type, code] of Object.entries(MODULE_OF)) {
+    const source = sources[type];
+    if (!source) continue;
+    for (const fn of ['load', 'loadAll'])
+      if (source[fn]) {
+        const original = source[fn];
+        source[fn] = async (...args) => {
+          if (!enabled(code)) throw new AppError('E_MODULE_DISABLED', 'Ce module est désactivé.');
+          return original(...args);
+        };
+      }
+  }
+
   const repairers = {};
   if (documents) repairers.document = (id, link) => documents.links.unlink(id, link);
   if (communication) repairers.communication = (id, link) => communication.communications.unlink(id, link);
@@ -197,6 +222,8 @@ export function createIntegration({
       repairers,
     }),
     search: createGlobalSearchService({ auth, sources }),
+    projectDashboard: createProjectDashboardService({ auth, now, enabled, weather, documents, communication, governance, methodology }),
+    portfolioDashboard: createPortfolioDashboardService({ auth, now, sources, governance }),
     notifications: createUnifiedNotificationService({
       auth,
       audit,
@@ -204,6 +231,7 @@ export function createIntegration({
       collectors: createCollectors({
         auth,
         now,
+        enabled,
         governance,
         documents,
         communication,

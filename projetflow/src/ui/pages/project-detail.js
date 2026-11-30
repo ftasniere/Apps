@@ -43,6 +43,7 @@ export function createProjectDetailPage({
   communicationTab,
   weatherTab,
   methodologyTab,
+  overviewPanel,
   now = Date.now,
 }) {
   return function render(ctx) {
@@ -273,6 +274,7 @@ export function createProjectDetailPage({
           { class: 'field__hint' },
           `Éléments liés : ${related.tasks.length} tâche(s), ${related.risks.length} risque(s), ${related.decisions.length} décision(s), ${related.documents.length} document(s).`,
         ),
+        overviewPanel?.(id),
       );
 
       const cadrage = h(

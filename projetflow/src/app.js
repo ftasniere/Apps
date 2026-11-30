@@ -37,6 +37,7 @@ import { createCommunication } from './composition/communication.js';
 import { createWeather } from './composition/weather.js';
 import { createMethodology } from './composition/methodology.js';
 import { createIntegration } from './composition/integration.js';
+import { portfolioOverviewPanel, projectOverviewPanel } from './ui/components/dashboard-sections.js';
 import { createMethodologyPrefs } from './modules/methodology/methodology-prefs.js';
 import { methodologyProjectTab } from './ui/components/methodology-project-tab.js';
 import { createMethodologyLibraryPage } from './ui/pages/methodology-library.js';
@@ -251,6 +252,7 @@ export function createApp({
     kv: kvs.preferences,
     eventNotifications: configuration.notifications,
     now,
+    enabled: (code) => moduleEnabled(code),
     projectService: projects.service,
     planning,
     governance,
@@ -368,7 +370,15 @@ export function createApp({
     moduleEnabled('methodology') && auth.can('methodology.read')
       ? methodologyProjectTab({ methods: methodologyModule, auth, notifier, projectId })
       : null;
-  const projectDetail = createProjectDetailPage({ ...pageDeps, router: nav0, documentsTab, communicationTab, weatherTab, methodologyTab });
+  const projectDetail = createProjectDetailPage({
+    ...pageDeps,
+    router: nav0,
+    documentsTab,
+    communicationTab,
+    weatherTab,
+    methodologyTab,
+    overviewPanel: (projectId) => projectOverviewPanel({ dashboard: integrationModule.projectDashboard, projectId }),
+  });
   const projectForm = createProjectFormPage({ ...pageDeps, router: { navigate: (path) => router.navigate(path) } });
   const goToTemplates = () => router.navigate('/documents/modeles');
   const docPageDeps = {
@@ -480,7 +490,10 @@ export function createApp({
   });
   const nav = { navigate: (path) => router.navigate(path) };
   const pfDeps = { service: portfolioModule.portfolio, auth, notifier, router: nav, onDataChanged };
-  const portfolioDashboard = createPortfolioDashboardPage(pfDeps);
+  const portfolioDashboard = createPortfolioDashboardPage({
+    ...pfDeps,
+    overviewPanel: (projectIds) => portfolioOverviewPanel({ dashboard: integrationModule.portfolioDashboard, projectIds }),
+  });
   const prioritizationPage = createPrioritizationPage(pfDeps);
   const mappingPage = createMappingPage(pfDeps);
   const portfolioListPage = createPortfolioListPage({ ...pfDeps, listResources: projects.service.listResources });
@@ -1221,6 +1234,7 @@ export function createApp({
     methodology: methodologyModule,
     integration: integrationModule,
     configuration,
+    refreshConfig,
     portfolio: portfolioModule,
     async start() {
       root.replaceChildren(shell.element);

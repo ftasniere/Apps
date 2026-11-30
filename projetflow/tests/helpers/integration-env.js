@@ -16,6 +16,8 @@ export const memoryKv = () => {
 export async function integrationEnv(options = {}) {
   const env = await methodologyEnv(options);
   const kv = memoryKv();
+  /** Modules désactivés par l'Administrateur (modifiable pendant le test). */
+  const disabled = new Set();
   const build = (role, userId) => {
     const m = env.m(role, userId);
     return {
@@ -26,6 +28,7 @@ export async function integrationEnv(options = {}) {
         kv,
         eventNotifications: m.projects.notifications,
         now: env.now,
+        enabled: (code) => !disabled.has(code),
         projectService: m.projects.service,
         planning: m.planning,
         governance: m.governance,
@@ -87,6 +90,7 @@ export async function integrationEnv(options = {}) {
   const integration = {
     ...env,
     kv,
+    disabled,
     il: build,
     mgr: build('manager', 'usr_MANAGER'),
     adm: build('admin', 'usr_ADMIN'),

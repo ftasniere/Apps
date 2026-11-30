@@ -5,12 +5,8 @@
  */
 import { routeOf } from '../links/entity-link-model.js';
 import { EVENTS } from '../settings/notifications-service.js';
+import { ACTIVE_PROJECT_STATUSES, PREPARE_DAYS, WEATHER_STALE_DAYS, day, daysBetween } from '../dashboard/dashboard-rules.js';
 
-const DAY = 86_400_000;
-const PREPARE_DAYS = 7;
-const WEATHER_STALE_DAYS = 35;
-const day = (iso) => String(iso ?? '').slice(0, 10);
-const daysBetween = (from, to) => Math.round((Date.parse(`${day(to)}T00:00:00Z`) - Date.parse(`${day(from)}T00:00:00Z`)) / DAY);
 const quote = (title) => `« ${title} »`;
 
 const ALERT_CATEGORY = {
@@ -24,6 +20,7 @@ const ALERT_SEVERITY = { critical: 'critical', warning: 'warning' };
 export function createCollectors({
   auth,
   now = Date.now,
+  enabled = () => true,
   governance,
   documents = null,
   communication = null,
@@ -65,7 +62,7 @@ export function createCollectors({
     out.push({
       category: 'document_validation',
       async collect() {
-        if (!managing()) return [];
+        if (!managing() || !enabled('documents')) return [];
         const { items } = await documents.service.list({ filters: { statuses: ['to_validate', 'validated'] } }, { page: 1, size: 200 });
         return items.map((d) => ({
           id: `document_validation:${d.id}:${d.status}:${d.updatedAt}`,
@@ -84,7 +81,7 @@ export function createCollectors({
     out.push({
       category: 'communication_validation',
       async collect() {
-        if (!managing()) return [];
+        if (!managing() || !enabled('communication')) return [];
         const { items } = await communication.communications.list(
           { filters: { statuses: ['in_review', 'validated', 'scheduled'] } },
           { page: 1, size: 200 },
@@ -106,6 +103,7 @@ export function createCollectors({
     out.push({
       category: 'meeting_prepare',
       async collect() {
+        if (!enabled('communication')) return [];
         const upcoming = await communication.meetings.upcoming(null, 50);
         return upcoming
           .filter((m) => daysBetween(today(), m.scheduledAt) <= PREPARE_DAYS)
@@ -124,6 +122,7 @@ export function createCollectors({
     out.push({
       category: 'action_late',
       async collect() {
+        if (!enabled('communication')) return [];
         const late = await communication.meetings.overdueActions();
         return late.map((a) => ({
           id: `action_late:meeting:${a.meetingId}/${a.id}:${a.dueDate}`,
@@ -143,13 +142,13 @@ export function createCollectors({
     out.push({
       category: 'weather_update',
       async collect() {
-        if (!managing()) return [];
+        if (!managing() || !enabled('weather')) return [];
         const [projects, rows] = await Promise.all([sources.project.load(), sources.weather.loadAll()]);
         const latest = new Map();
         for (const w of rows.filter((r) => !r.deleted))
           if (!latest.get(w.projectId) || w.date > latest.get(w.projectId)) latest.set(w.projectId, w.date);
         return projects
-          .filter((p) => ['launched', 'in_progress', 'at_risk'].includes(p.status) && !p.deleted)
+          .filter((p) => ACTIVE_PROJECT_STATUSES.includes(p.status) && !p.deleted)
           .filter((p) => !latest.has(p.id) || daysBetween(latest.get(p.id), today()) > WEATHER_STALE_DAYS)
           .map((p) => ({
             id: `weather_update:${p.id}:${latest.get(p.id) ?? 'aucune'}`,
@@ -171,7 +170,7 @@ export function createCollectors({
     out.push({
       category: 'methodology_review',
       async collect() {
-        if (!managing()) return [];
+        if (!managing() || !enabled('methodology')) return [];
         const { reviewDue } = await methodology.usage.dashboard();
         return reviewDue.map((c) => ({
           id: `methodology_review:${c.id}:${c.reviewDueAt}`,

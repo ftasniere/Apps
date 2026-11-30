@@ -91,7 +91,7 @@ function createPortfolioPage({ title, path, service, auth, notifier, router, onD
 }
 
 /** Tableau de bord exécutif : indicateurs consolidés, graphiques, regroupements, charge, comparaison de périodes. */
-export function createPortfolioDashboardPage({ service, auth, notifier, router, onDataChanged }) {
+export function createPortfolioDashboardPage({ service, auth, notifier, router, onDataChanged, overviewPanel }) {
   let dimension = 'direction';
   let compareId = '';
   return createPortfolioPage({
@@ -227,6 +227,7 @@ export function createPortfolioDashboardPage({ service, auth, notifier, router, 
           `${rows.length} projet(s) dans le périmètre${rows.length === 0 ? ' : ajustez les filtres ou rattachez des projets à un portefeuille.' : '.'}`,
         ),
         kpiGrid(cards, 'Indicateurs consolidés du portefeuille'),
+        overviewPanel?.(rows.map((r) => r.project.id)),
         h(
           'div',
           { class: 'chart-grid' },

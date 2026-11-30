@@ -73,8 +73,8 @@ export function createGlobalSearchService({ auth, sources }) {
         let rows;
         try {
           rows = await (source.loadAll ? source.loadAll() : source.load());
-        } catch {
-          unavailable.push(type);
+        } catch (error) {
+          if (error?.code !== 'E_MODULE_DISABLED') unavailable.push(type);
           continue;
         }
         for (const row of rows) {
