@@ -31,7 +31,7 @@ const STATE_TONE = { late: 'danger', early: 'success', 'on-track': 'neutral', ad
  * Page de planification d'un projet : Gantt, Kanban, PERT, calendrier, tableau des tâches et baseline.
  * Toutes les modifications passent par `service` (droits, validation, recalcul du planning, journal).
  */
-export function createPlanningPage({ service, notifier, router, onDataChanged }) {
+export function createPlanningPage({ service, notifier, router, onDataChanged, contextual = null }) {
   return function render(ctx) {
     const projectId = ctx.params.id;
     const view = VIEWS.some(([slug]) => slug === ctx.params.vue) ? ctx.params.vue : 'gantt';
@@ -183,6 +183,7 @@ export function createPlanningPage({ service, notifier, router, onDataChanged })
       return table({
         caption: 'Tâches, phases et jalons',
         emptyText: 'Aucune tâche : créez la première.',
+        rowAttrs: (t) => (t.kind === 'phase' ? {} : { 'data-entity': `${t.isMilestone ? 'milestone' : 'task'}:${t.id}` }),
         columns: [
           {
             key: 'name',
@@ -211,44 +212,49 @@ export function createPlanningPage({ service, notifier, router, onDataChanged })
             key: 'actions',
             label: 'Actions',
             render: (t) =>
-              !editable()
+              !editable() && !contextual
                 ? '—'
                 : h(
                     'div',
                     { class: 'row-actions' },
-                    t.kind === 'phase'
+                    t.kind === 'phase' ? null : contextual?.(t.isMilestone ? 'milestone' : 'task', t.id, t.name, projectId),
+                    !editable()
                       ? null
-                      : button({
-                          label: 'Modifier',
-                          onClick: () => openItem(t),
-                          attrs: { 'aria-label': `Modifier ${t.name}`, 'data-action': 'edit-task' },
-                        }),
-                    t.kind === 'phase' || t.isMilestone
-                      ? null
-                      : button({
-                          label: 'Dupliquer',
-                          onClick: act(() => service.duplicateTask(t.id), 'Tâche dupliquée.'),
-                          attrs: { 'aria-label': `Dupliquer ${t.name}`, 'data-action': 'duplicate-task' },
-                        }),
-                    button({
-                      label: 'Supprimer',
-                      variant: 'danger',
-                      onClick: () =>
-                        confirmDialog({
-                          title: `Supprimer « ${t.name} »`,
-                          message:
-                            'Suppression logique : les dépendances qui pointaient vers cet élément sont retirées et le planning est recalculé.',
-                          confirmLabel: 'Supprimer',
-                          danger: true,
-                          reasonLabel: 'Motif (facultatif)',
-                          onConfirm: async (reason) => {
-                            await (t.isMilestone ? service.deleteMilestone(t.id, { reason }) : service.deleteTask(t.id, { reason }));
-                            notify('success', 'Élément supprimé.');
-                            await reload();
-                          },
-                        }),
-                      attrs: { 'aria-label': `Supprimer ${t.name}`, 'data-action': 'delete-task' },
-                    }),
+                      : [
+                          t.kind === 'phase'
+                            ? null
+                            : button({
+                                label: 'Modifier',
+                                onClick: () => openItem(t),
+                                attrs: { 'aria-label': `Modifier ${t.name}`, 'data-action': 'edit-task' },
+                              }),
+                          t.kind === 'phase' || t.isMilestone
+                            ? null
+                            : button({
+                                label: 'Dupliquer',
+                                onClick: act(() => service.duplicateTask(t.id), 'Tâche dupliquée.'),
+                                attrs: { 'aria-label': `Dupliquer ${t.name}`, 'data-action': 'duplicate-task' },
+                              }),
+                          button({
+                            label: 'Supprimer',
+                            variant: 'danger',
+                            onClick: () =>
+                              confirmDialog({
+                                title: `Supprimer « ${t.name} »`,
+                                message:
+                                  'Suppression logique : les dépendances qui pointaient vers cet élément sont retirées et le planning est recalculé.',
+                                confirmLabel: 'Supprimer',
+                                danger: true,
+                                reasonLabel: 'Motif (facultatif)',
+                                onConfirm: async (reason) => {
+                                  await (t.isMilestone ? service.deleteMilestone(t.id, { reason }) : service.deleteTask(t.id, { reason }));
+                                  notify('success', 'Élément supprimé.');
+                                  await reload();
+                                },
+                              }),
+                            attrs: { 'aria-label': `Supprimer ${t.name}`, 'data-action': 'delete-task' },
+                          }),
+                        ],
                   ),
           },
         ],

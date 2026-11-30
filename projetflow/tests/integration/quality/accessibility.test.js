@@ -218,6 +218,7 @@ test('accessibilité : aucune violation sur les écrans de l’application (bala
     '/parametres/utilisateurs',
     '/parametres/emplacement',
     '/notifications',
+    '/recherche?q=fournisseur',
     '/portefeuille',
     '/portefeuille/liste',
     `/portefeuille/${p.id}`,

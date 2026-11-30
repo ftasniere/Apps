@@ -38,6 +38,13 @@ import { createWeather } from './composition/weather.js';
 import { createMethodology } from './composition/methodology.js';
 import { createIntegration } from './composition/integration.js';
 import { portfolioOverviewPanel, projectOverviewPanel } from './ui/components/dashboard-sections.js';
+import { contextualActions } from './ui/components/contextual-actions.js';
+import { watchFocus } from './ui/components/focus-highlight.js';
+import { globalSearch } from './ui/components/global-search.js';
+import { notificationBell } from './ui/components/notification-bell.js';
+import { breadcrumb } from './ui/components/breadcrumb.js';
+import { createSearchResultsPage } from './ui/pages/search-results.js';
+import { createUnifiedNotificationsPage } from './ui/pages/unified-notifications.js';
 import { createMethodologyPrefs } from './modules/methodology/methodology-prefs.js';
 import { methodologyProjectTab } from './ui/components/methodology-project-tab.js';
 import { createMethodologyLibraryPage } from './ui/pages/methodology-library.js';
@@ -90,7 +97,7 @@ import { createReportsPage, createExportCenterPage } from './ui/pages/reports.js
 import { createCustomFieldsPage, createValueListsPage } from './ui/pages/custom-fields.js';
 import { createWorkflowsPage } from './ui/pages/workflows.js';
 import { createTemplatesPage } from './ui/pages/templates.js';
-import { createSettingsPage, createNotificationsPage } from './ui/pages/settings.js';
+import { createSettingsPage } from './ui/pages/settings.js';
 import { DEFAULT_ORG, isModuleEnabled } from './modules/settings/config.js';
 import { setDisplayFormat } from './ui/pages/page-helpers.js';
 import { downloadText } from './core/download.js';
@@ -406,8 +413,20 @@ export function createApp({
     prefs: documentPrefs,
     onDataChanged,
   });
-  const commDeps = { comm: communicationModule, auth, notifier, router: nav0, onDataChanged };
-  const weatherDeps = { comm: communicationModule, weather: weatherModule, auth, notifier, router: nav0, onDataChanged };
+  /** Action « Liens et méthodes » d'un objet (risque, décision, tâche, jalon, réunion, météo). */
+  const contextual = (type, id, label, projectId) =>
+    contextualActions({
+      entityLinks: integrationModule.entityLinks,
+      methods: moduleEnabled('methodology') && auth.can('methodology.read') ? methodologyModule : null,
+      auth,
+      notifier,
+      type,
+      id,
+      projectId,
+      label,
+    });
+  const commDeps = { comm: communicationModule, auth, notifier, router: nav0, onDataChanged, contextual };
+  const weatherDeps = { comm: communicationModule, weather: weatherModule, auth, notifier, router: nav0, onDataChanged, contextual };
   const projectWeatherPage = createProjectWeatherPage(weatherDeps);
   const weatherCreatePage = createWeatherEditPage({ ...weatherDeps, mode: 'create' });
   const weatherEditPage = createWeatherEditPage({ ...weatherDeps, mode: 'edit' });
@@ -449,6 +468,7 @@ export function createApp({
   const planningPage = createPlanningPage({
     ...pageDeps,
     service: planning.service,
+    contextual,
     router: { navigate: (path) => router.navigate(path) },
   });
   const planningSettingsView = createPlanningSettingsView({
@@ -468,6 +488,7 @@ export function createApp({
     },
     getProject: governance.getProject,
     listResources: governance.listResources,
+    contextual,
     docsHref: (type, id) => (moduleEnabled('documents') && auth.can('documents.read') ? `#/documents/lies/${type}/${id}` : null),
     auth,
     notifier,
@@ -536,7 +557,13 @@ export function createApp({
     download,
     onConfigChanged,
   });
-  const notificationsPage = createNotificationsPage({ notifications: configuration.notifications, notifier });
+  const bellHolder = {};
+  const notificationsPage = createUnifiedNotificationsPage({
+    notifications: integrationModule.notifications,
+    notifier,
+    onChanged: () => bellHolder.bell?.refresh(true),
+  });
+  const searchPage = createSearchResultsPage({ search: integrationModule.search, router: nav0 });
 
   const outlet = win.document.createElement('main');
   const router = createRouter({
@@ -1004,6 +1031,13 @@ export function createApp({
         render: templatesPage,
       },
       {
+        path: '/recherche',
+        title: 'Recherche',
+        permission: 'projects.read',
+        guard: guardFor('projects.read'),
+        render: searchPage,
+      },
+      {
         path: '/notifications',
         title: 'Notifications',
         permission: 'projects.read',
@@ -1059,35 +1093,98 @@ export function createApp({
       }),
   };
 
+  /** Nom de l'objet d'une page `/projets/:id`, `/documents/:id`, `/methodes/:id` (lecture directe, droits appliqués). */
+  const objectLabel = async (path) => {
+    const m = /^\/(projets|documents|methodes)\/([^/]+)$/.exec(path);
+    if (!m) return null;
+    try {
+      if (m[1] === 'projets') return (await projects.service.get(m[2])).name;
+      if (m[1] === 'documents') return (await documentsModule.service.get(m[2])).title;
+      return (await methodologyModule.cards.get(m[2])).title;
+    } catch {
+      return null;
+    }
+  };
+  const globalSearchBox = globalSearch({ router });
+  const bell = notificationBell({ notifications: integrationModule.notifications, router, now });
+  bellHolder.bell = bell;
+  const crumbs = breadcrumb({ router, resolveLabel: objectLabel });
+  let stopFocus = () => {};
+  router.onChange((route) => {
+    stopFocus();
+    stopFocus = watchFocus(outlet, route.query?.focus);
+  });
+  onedrive.engine.onRemoteChange(() => bell.schedule());
+  onedrive.engine.onChange(() => bell.schedule());
+  auth.onChange(() => bell.refresh(true));
   const shell = appShell({
     store,
     router,
     notifier,
     outlet,
+    search: globalSearchBox,
+    bell,
+    crumbs,
     navItems: [
       { path: '/', label: 'Accueil', icon: 'accueil' },
-      { path: '/projets', label: 'Projets', icon: 'projet', permission: 'projects.read' },
-      { path: '/projets/tableau-de-bord', label: 'Tableau de bord', icon: 'portefeuille', permission: 'projects.read' },
-      { path: '/portefeuille', label: 'Portefeuille', icon: 'portefeuille', permission: 'projects.read' },
-      { path: '/rapports', label: 'Rapports', icon: 'documents', permission: 'projects.read' },
-      { path: '/documents', label: 'Documents', icon: 'documents', permission: 'documents.read', module: 'documents' },
-      { path: '/communication', label: 'Communication', icon: 'accueil', permission: 'communication.read', module: 'communication' },
-      { path: '/methodes', label: 'Méthodes', icon: 'documents', permission: 'methodology.read', module: 'methodology' },
-      { path: '/meteo', label: 'Météo projet', icon: 'portefeuille', permission: 'weather.read', module: 'weather' },
+      { path: '/projets', group: 'pilotage', label: 'Projets', icon: 'projet', permission: 'projects.read' },
+      { path: '/projets/tableau-de-bord', group: 'pilotage', label: 'Tableau de bord', icon: 'portefeuille', permission: 'projects.read' },
+      { path: '/portefeuille', group: 'pilotage', label: 'Portefeuille', icon: 'portefeuille', permission: 'projects.read' },
+      { path: '/rapports', group: 'pilotage', label: 'Rapports', icon: 'documents', permission: 'projects.read' },
+      {
+        path: '/documents',
+        group: 'collaboration',
+        label: 'Documents',
+        icon: 'documents',
+        permission: 'documents.read',
+        module: 'documents',
+      },
+      {
+        path: '/communication',
+        group: 'collaboration',
+        label: 'Communication',
+        icon: 'accueil',
+        permission: 'communication.read',
+        module: 'communication',
+      },
+      {
+        path: '/methodes',
+        group: 'collaboration',
+        label: 'Méthodes',
+        icon: 'documents',
+        permission: 'methodology.read',
+        module: 'methodology',
+      },
+      {
+        path: '/meteo',
+        group: 'collaboration',
+        label: 'Météo projet',
+        icon: 'portefeuille',
+        permission: 'weather.read',
+        module: 'weather',
+      },
       {
         path: '/parametres/presentations',
+        group: 'parametrage',
         label: 'Modèles de présentation',
         icon: 'documents',
         permission: 'weather.read',
         module: 'weather',
       },
-      { path: '/alertes', label: 'Alertes', icon: 'risque', permission: 'projects.read', module: 'governance' },
-      { path: '/parametres/modeles', label: 'Modèles de projet', icon: 'projet', permission: 'projects.read' },
-      { path: '/notifications', label: 'Notifications', icon: 'accueil', permission: 'projects.read' },
-      { path: '/parametres/utilisateurs', label: 'Utilisateurs', icon: 'parametres', permission: 'users.manage' },
-      { path: '/parametres/emplacement', label: 'Emplacement des données', icon: 'nuage', permission: 'onedrive.select-folder' },
+      { path: '/alertes', group: 'pilotage', label: 'Alertes', icon: 'risque', permission: 'projects.read', module: 'governance' },
+      { path: '/parametres/modeles', group: 'parametrage', label: 'Modèles de projet', icon: 'projet', permission: 'projects.read' },
+      { path: '/notifications', group: 'collaboration', label: 'Notifications', icon: 'accueil', permission: 'projects.read' },
+      { path: '/parametres/utilisateurs', group: 'parametrage', label: 'Utilisateurs', icon: 'parametres', permission: 'users.manage' },
+      {
+        path: '/parametres/emplacement',
+        group: 'parametrage',
+        label: 'Emplacement des données',
+        icon: 'nuage',
+        permission: 'onedrive.select-folder',
+      },
       {
         path: '/parametres/planning',
+        group: 'parametrage',
         label: 'Réglages du planning',
         icon: 'planning',
         permission: 'settings.global.update',
@@ -1095,6 +1192,7 @@ export function createApp({
       },
       {
         path: '/parametres/gouvernance',
+        group: 'parametrage',
         label: 'Réglages de la gouvernance',
         icon: 'risque',
         permission: 'settings.global.update',
@@ -1102,23 +1200,44 @@ export function createApp({
       },
       {
         path: '/parametres/methodes',
+        group: 'parametrage',
         label: 'Taxonomie des méthodes',
         icon: 'parametres',
         permission: 'methodology.taxonomy',
         module: 'methodology',
       },
-      { path: '/parametres/meteo', label: 'Règles de la météo', icon: 'parametres', permission: 'weather.settings', module: 'weather' },
+      {
+        path: '/parametres/meteo',
+        group: 'parametrage',
+        label: 'Règles de la météo',
+        icon: 'parametres',
+        permission: 'weather.settings',
+        module: 'weather',
+      },
       {
         path: '/parametres/documents',
+        group: 'parametrage',
         label: 'Réglages des documents',
         icon: 'documents',
         permission: 'settings.global.update',
         module: 'documents',
       },
-      { path: '/parametres', label: 'Paramétrage', icon: 'parametres', permission: 'settings.global.update' },
-      { path: '/parametres/champs-personnalises', label: 'Champs personnalisés', icon: 'parametres', permission: 'settings.global.update' },
-      { path: '/parametres/workflows', label: 'Workflows', icon: 'decision', permission: 'settings.global.update' },
-      { path: '/parametres/listes-de-valeurs', label: 'Listes de valeurs', icon: 'taches', permission: 'settings.limited' },
+      { path: '/parametres', group: 'parametrage', label: 'Paramétrage', icon: 'parametres', permission: 'settings.global.update' },
+      {
+        path: '/parametres/champs-personnalises',
+        group: 'parametrage',
+        label: 'Champs personnalisés',
+        icon: 'parametres',
+        permission: 'settings.global.update',
+      },
+      { path: '/parametres/workflows', group: 'parametrage', label: 'Workflows', icon: 'decision', permission: 'settings.global.update' },
+      {
+        path: '/parametres/listes-de-valeurs',
+        group: 'parametrage',
+        label: 'Listes de valeurs',
+        icon: 'taches',
+        permission: 'settings.limited',
+      },
     ],
     moduleEnabled,
     profile: h(
@@ -1256,6 +1375,8 @@ export function createApp({
       }
     },
     stop() {
+      stopFocus();
+      globalSearchBox.destroy();
       router.stop();
       onedrive.engine.stop();
       removeErrorHandlers();

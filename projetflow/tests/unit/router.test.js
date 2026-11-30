@@ -86,3 +86,15 @@ test('une garde peut bloquer ou rediriger une navigation', () => {
   assert.equal(win.location.hash, '#/');
   router.stop();
 });
+
+test('paramètres de requête : lus dans le contexte et la route courante, texte seulement, __proto__ ignoré', () => {
+  const { win, router } = setup();
+  win.location.hash = '#/projets/p1?focus=risk%3Arsk_1&q=a%20b&__proto__=x';
+  router.start();
+  assert.deepEqual(router.current().query, { focus: 'risk:rsk_1', q: 'a b' });
+  assert.equal(router.current().params.id, 'p1');
+  assert.equal(Object.getPrototypeOf(router.current().query), Object.prototype);
+  win.location.hash = '#/';
+  router.refresh();
+  assert.deepEqual(router.current().query, {});
+});

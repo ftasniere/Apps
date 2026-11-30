@@ -140,7 +140,7 @@ export function createMeetingsPage({ comm, auth, notifier, router, onDataChanged
   };
 }
 
-export function createMeetingDetailPage({ comm, auth, notifier, router, onDataChanged }) {
+export function createMeetingDetailPage({ comm, auth, notifier, router, onDataChanged, contextual = null }) {
   return function render(ctx) {
     const host = h('div', { class: 'stack' }, loadingBlock());
     const id = ctx.params.id;
@@ -226,6 +226,7 @@ export function createMeetingDetailPage({ comm, auth, notifier, router, onDataCh
           h(
             'div',
             { class: 'toolbar' },
+            contextual?.('meeting', m.id, m.title, m.projectId),
             manage
               ? button({
                   label: 'Modifier',

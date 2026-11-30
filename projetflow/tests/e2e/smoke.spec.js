@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { goNav } from './helpers.js';
 
 const url = pathToFileURL(resolve('dist/projetflow.html')).href;
 
@@ -91,7 +92,7 @@ test('OneDrive (dossier synchronisé) : sélection, consentement, écriture rée
   await setup.getByLabel('Confirmer le mot de passe').fill(secret);
   await setup.getByRole('button', { name: 'Créer le compte' }).click();
 
-  await page.getByRole('link', { name: 'Emplacement des données' }).click();
+  await goNav(page, 'Emplacement des données');
   await page.getByRole('button', { name: /Choisir le dossier OneDrive/ }).click();
   const indicator = page.locator('[data-role="sync-status"]');
   await expect(indicator).toContainText('À jour');
@@ -142,11 +143,11 @@ test('Projets (vrai navigateur) : création, liste, recherche, fiche à onglets 
   await setup.getByLabel(/^Mot de passe/).fill(secret);
   await setup.getByLabel('Confirmer le mot de passe').fill(secret);
   await setup.getByRole('button', { name: 'Créer le compte' }).click();
-  await page.getByRole('link', { name: 'Emplacement des données' }).click();
+  await goNav(page, 'Emplacement des données');
   await page.getByRole('button', { name: /Choisir le dossier OneDrive/ }).click();
   await expect(page.locator('[data-role="sync-status"]')).toContainText('À jour');
 
-  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await goNav(page, 'Projets', { exact: true });
   await page.getByRole('link', { name: 'Nouveau projet' }).click();
   await page.getByRole('button', { name: 'Ajouter une personne' }).click();
   const person = page.getByRole('dialog', { name: 'Ajouter une personne' });
@@ -163,7 +164,7 @@ test('Projets (vrai navigateur) : création, liste, recherche, fiche à onglets 
   await page.getByRole('tab', { name: 'Budget' }).click();
   await expect(page.getByRole('tabpanel', { name: 'Budget' })).toContainText('12');
 
-  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await goNav(page, 'Projets', { exact: true });
   await expect(page.getByRole('row', { name: /Refonte du portail/ })).toBeVisible();
   await page.getByLabel(/^Rechercher/).fill('inexistant');
   await expect(page.getByText('Aucun projet ne correspond')).toBeVisible();
@@ -196,10 +197,10 @@ test('Planning (vrai navigateur) : tâches, dépendance, Gantt au clavier, Kanba
   await setup.getByLabel(/^Mot de passe/).fill(secret);
   await setup.getByLabel('Confirmer le mot de passe').fill(secret);
   await setup.getByRole('button', { name: 'Créer le compte' }).click();
-  await page.getByRole('link', { name: 'Emplacement des données' }).click();
+  await goNav(page, 'Emplacement des données');
   await page.getByRole('button', { name: /Choisir le dossier OneDrive/ }).click();
   await expect(page.locator('[data-role="sync-status"]')).toContainText('À jour');
-  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await goNav(page, 'Projets', { exact: true });
   await page.getByRole('link', { name: 'Nouveau projet' }).click();
   await page.getByRole('button', { name: 'Ajouter une personne' }).click();
   const person = page.getByRole('dialog', { name: 'Ajouter une personne' });
@@ -286,10 +287,10 @@ test('Gouvernance (vrai navigateur) : risque critique, alerte acquittée, décis
   await setup.getByLabel(/^Mot de passe/).fill(secret);
   await setup.getByLabel('Confirmer le mot de passe').fill(secret);
   await setup.getByRole('button', { name: 'Créer le compte' }).click();
-  await page.getByRole('link', { name: 'Emplacement des données' }).click();
+  await goNav(page, 'Emplacement des données');
   await page.getByRole('button', { name: /Choisir le dossier OneDrive/ }).click();
   await expect(page.locator('[data-role="sync-status"]')).toContainText('À jour');
-  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await goNav(page, 'Projets', { exact: true });
   await page.getByRole('link', { name: 'Nouveau projet' }).click();
   await page.getByRole('button', { name: 'Ajouter une personne' }).click();
   const person = page.getByRole('dialog', { name: 'Ajouter une personne' });
@@ -324,7 +325,7 @@ test('Gouvernance (vrai navigateur) : risque critique, alerte acquittée, décis
   await expect(page.locator('[data-role="alert-center"]')).toContainText('Alertes acquittées (1)');
 
   // Décision approuvée : figée
-  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await goNav(page, 'Projets', { exact: true });
   await page
     .getByRole('row', { name: /Projet gouvernance/ })
     .getByRole('link')
@@ -369,12 +370,12 @@ test('Paramétrage (vrai navigateur) : aperçu puis application, champ personnal
   await setup.getByLabel(/^Mot de passe/).fill(secret);
   await setup.getByLabel('Confirmer le mot de passe').fill(secret);
   await setup.getByRole('button', { name: 'Créer le compte' }).click();
-  await page.getByRole('link', { name: 'Emplacement des données' }).click();
+  await goNav(page, 'Emplacement des données');
   await page.getByRole('button', { name: /Choisir le dossier OneDrive/ }).click();
   await expect(page.locator('[data-role="sync-status"]')).toContainText('À jour');
 
   // Paramètres généraux : l'aperçu précède toute écriture
-  await page.getByRole('link', { name: 'Paramétrage', exact: true }).click();
+  await goNav(page, 'Paramétrage', { exact: true });
   const general = page.getByRole('form', { name: 'Paramètres généraux' });
   await general.getByLabel('Nom de l’organisation').fill('Acme Conseil');
   await general.getByRole('button', { name: 'Prévisualiser' }).click();
@@ -400,7 +401,7 @@ test('Paramétrage (vrai navigateur) : aperçu puis application, champ personnal
   await builder.getByLabel('Visible seulement si : opérateur').selectOption('eq');
   await builder.getByRole('button', { name: 'Créer le champ' }).click();
   await expect(page.getByRole('row', { name: /Justification/ })).toBeVisible();
-  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await goNav(page, 'Projets', { exact: true });
   await page.getByRole('link', { name: 'Nouveau projet' }).click();
   await expect(page.getByLabel('Justification')).toBeHidden();
   await page.getByLabel(/^Priorité/).selectOption('critical');
@@ -429,10 +430,10 @@ test('Portefeuille (vrai navigateur) : portefeuille, rattachement, indicateurs, 
   await setup.getByLabel(/^Mot de passe/).fill(secret);
   await setup.getByLabel('Confirmer le mot de passe').fill(secret);
   await setup.getByRole('button', { name: 'Créer le compte' }).click();
-  await page.getByRole('link', { name: 'Emplacement des données' }).click();
+  await goNav(page, 'Emplacement des données');
   await page.getByRole('button', { name: /Choisir le dossier OneDrive/ }).click();
   await expect(page.locator('[data-role="sync-status"]')).toContainText('À jour');
-  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await goNav(page, 'Projets', { exact: true });
   await page.getByRole('link', { name: 'Nouveau projet' }).click();
   await page.getByRole('button', { name: 'Ajouter une personne' }).click();
   const person = page.getByRole('dialog', { name: 'Ajouter une personne' });

@@ -122,3 +122,17 @@ Mesurés en Node sur faux système de fichiers (`integration/quality/performance
 | Document généré dont le fichier ne peut pas être écrit                          | Aucune fiche document créée                                                           |
 | Projet sans phase reconnue ou sans règle active                                 | Aucune recommandation, message explicite                                              |
 | 5 000 fiches                                                                    | Recherche et liste paginée sous les budgets de performance                            |
+
+## Intégration des modules (ajout)
+
+| Cas                                                       | Comportement                                                                                     |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Lien vers un objet supprimé logiquement                   | Lien conservé, objet signalé « supprimé », exclu des relations ; jamais de nouveau lien vers lui |
+| Lien vers un objet inexistant (fichier modifié à la main) | Signalé « manquant » ; retiré par `repair()` pour les documents et communications                |
+| Module désactivé                                          | Absent de la recherche, des notifications, des liens et des tableaux de bord, sans fausse alerte |
+| Source de données illisible                               | Section ou type signalé dans « indisponible », les autres continuent                             |
+| Terme de recherche contenant du HTML                      | Affiché en texte, jamais interprété ; surlignage insensible aux accents                          |
+| Requête de moins de 2 caractères                          | Message explicite, aucune lecture des données                                                    |
+| Lien `?focus=` vers un objet absent                       | Aucun effet (attente de 4 secondes au plus, pas de boucle)                                       |
+| Notification critique ouverte plusieurs fois              | Journalisée une seule fois par empreinte, jamais si la catégorie est masquée                     |
+| 20 000 objets                                             | Recherche sous budget (première recherche < 1 s, suivantes < 0,5 s)                              |

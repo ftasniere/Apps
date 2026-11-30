@@ -22,6 +22,8 @@ const REQUIRED = [
   'cadenas',
   'export',
   'recherche',
+  'cloche',
+  'menu',
   // Documentation projet
   'etoile',
   'etoile-pleine',

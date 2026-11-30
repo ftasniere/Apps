@@ -206,3 +206,10 @@ Revue du module sous l'angle de V1 (les rôles ne sont pas une frontière) : **a
 - **Modèles de document** : variables fermées du moteur des documents (aucune expression) ; fichier généré écrit sans écrasement dans le dossier de données.
 - **Journal** : actions `methodology.*` recopiées dans `audit.json` ; les consultations restent locales au poste.
 - **Limite** : les rôles ne protègent pas le contenu des fichiers JSON, lisible par qui accède au dossier OneDrive (V1).
+
+## 16. Intégration des modules (ajout)
+
+- **Droits** : la recherche, les notifications, les liens et les tableaux de bord lisent les **services** et sources des modules (visibilité des projets, confidentialité des documents, statut des fiches) : aucun contournement des droits par un index. Aucun index n'est stocké.
+- **Contenu non fiable** : résultats, extraits, notifications et libellés liés sont rendus en nœuds texte ; le paramètre `?focus=` est utilisé comme valeur de sélecteur après neutralisation des guillemets ; `__proto__` est ignoré dans la requête.
+- **Données personnelles** : « lu », catégories masquées et journal des notifications restent dans IndexedDB, par personne et par poste.
+- **Journal** : `notification.important` est local au poste (non recopié dans `audit.json`) pour qu'une simple ouverture n'écrive rien sur OneDrive.

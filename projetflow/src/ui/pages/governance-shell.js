@@ -27,6 +27,7 @@ export function createGovernanceShell({
   router,
   onDataChanged,
   docsHref,
+  contextual = null,
   now = Date.now,
 }) {
   return function render(ctx) {
@@ -47,6 +48,7 @@ export function createGovernanceShell({
           resourceName: (id) => names.get(id) ?? '—',
           /** Lien vers les documents liés à un objet (null si le module « Documents » est désactivé ou non autorisé). */
           docsHref,
+          contextual,
           can: (permission) => auth.can(permission, project),
           notify,
           reload,

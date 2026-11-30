@@ -37,7 +37,7 @@ export async function setupAdmin(page, url, { login = 'admin.e2e', secret = newS
   await setup.getByLabel(/^Mot de passe/).fill(secret);
   await setup.getByLabel('Confirmer le mot de passe').fill(secret);
   await setup.getByRole('button', { name: 'Créer le compte' }).click();
-  await page.getByRole('link', { name: 'Emplacement des données' }).click();
+  await goNav(page, 'Emplacement des données');
   await page.getByRole('button', { name: /Choisir le dossier OneDrive/ }).click();
   await expect(page.locator('[data-role="sync-status"]')).toContainText('À jour');
   return { login, secret };
@@ -45,7 +45,7 @@ export async function setupAdmin(page, url, { login = 'admin.e2e', secret = newS
 
 /** Crée un projet via l'interface (l'Administrateur doit être connecté, dossier prêt). */
 export async function createProject(page, name = 'Refonte du portail') {
-  await page.getByRole('link', { name: 'Projets', exact: true }).click();
+  await goNav(page, 'Projets', { exact: true });
   await page.getByRole('link', { name: 'Nouveau projet' }).click();
   await page.getByRole('button', { name: 'Ajouter une personne' }).click();
   const person = page.getByRole('dialog', { name: 'Ajouter une personne' });
@@ -61,3 +61,10 @@ export async function createProject(page, name = 'Refonte du portail') {
 /** Largeur du contenu au-delà de la fenêtre, en pixels (0 = aucun défilement horizontal de la page). */
 export const horizontalOverflow = (page) =>
   page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
+
+/** Ouvre le menu s'il est replié (petit écran), puis suit un lien du menu principal (jamais le fil d'Ariane, qui répète certains noms). */
+export async function goNav(page, name, { exact = false } = {}) {
+  const toggle = page.getByRole('button', { name: 'Menu', exact: true });
+  if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name, exact }).click();
+}

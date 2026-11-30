@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { sealEnvelope } from '../../src/data/envelope.js';
-import { serveBuild, useOpfsFolder, watchProblems, setupAdmin, createProject, newSecret } from './helpers.js';
+import { serveBuild, useOpfsFolder, watchProblems, setupAdmin, createProject, newSecret, goNav } from './helpers.js';
 
 let site;
 test.beforeAll(async () => {
@@ -51,7 +51,7 @@ test('parcours Administrateur puis Gestionnaire : gouvernance, paramétrage, dé
   });
 
   await test.step('paramétrage : changement du nom de l’organisation avec aperçu, visible dans l’en-tête', async () => {
-    await page.getByRole('link', { name: 'Paramétrage', exact: true }).click();
+    await goNav(page, 'Paramétrage', { exact: true });
     const form = page.getByRole('form', { name: 'Paramètres généraux' });
     await form.getByLabel(/^Nom/).first().fill('Acme Conseil');
     await form.getByRole('button', { name: /Aperçu|Enregistrer|Prévisualiser/ }).click();
@@ -96,7 +96,7 @@ test('parcours Administrateur puis Gestionnaire : gouvernance, paramétrage, dé
 
   await test.step('Gestionnaire : consultation et modification autorisées', async () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bienvenue dans ProjetFlow'); // la connexion ramène à l’accueil
-    await page.getByRole('link', { name: 'Projets', exact: true }).click();
+    await goNav(page, 'Projets', { exact: true });
     await page.getByRole('link', { name: 'Migration ERP' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Migration ERP' })).toBeVisible();
     await goto(page, `${project}/gouvernance/risques`);

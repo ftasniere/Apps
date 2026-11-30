@@ -151,6 +151,7 @@ export function createDecisionsView({ decisions }) {
                 can,
                 on,
                 docsHref: env.docsHref?.('decision', decision.id) ?? null,
+                contextual: env.contextual?.('decision', decision.id, decision.subject, env.projectId) ?? null,
               }),
             ),
           )

@@ -24,6 +24,7 @@ Ce guide s'adresse aux **administrateurs fonctionnels** (profil Administrateur) 
 16. [Communication projet](#16-communication-projet)
 17. [Météo projet et PowerPoint](#17-météo-projet-et-powerpoint)
 18. [Boîte à outils méthodologique](#18-boîte-à-outils-méthodologique)
+19. [Navigation et modules désactivés](#19-navigation-et-modules-désactivés)
 
 **Principe commun du paramétrage.** Toute modification de configuration suit le même chemin : vous remplissez le formulaire → **Prévisualiser** → l'**aperçu des modifications** s'affiche → **Confirmer et appliquer** (ou **Annuler**). Une écriture conserve d'abord la **version précédente** de la configuration (20 versions conservées, restaurables). Rien n'est appliqué sans aperçu.
 
@@ -520,3 +521,11 @@ Pour tout autre cas, consultez la [FAQ](faq.md) et le [guide utilisateur, § 14]
 4. **Règles de recommandation** : activez ou désactivez chaque règle, réglez son poids (1 à 100) et ses critères (phases, catégories, types, étiquettes, mots-clés).
 5. **Réglages** : publication sans validation (dérogation motivée), nombre minimal de relecteurs, durée du verrou d'édition, intervalle de revue. Les droits de créer, modifier, relire, valider, publier et supprimer ne peuvent qu'être **restreints** : « Cette action a été restreinte par un Administrateur. » s'affiche aux profils exclus, et l'Administrateur conserve chaque droit.
 6. **Import et export** : **Exporter la bibliothèque** télécharge un fichier JSON (contenu seulement). **Contrôler le fichier** vérifie un import sans rien écrire ; **Importer en brouillon** crée les fiches valides en brouillon avec de nouveaux identifiants. Aucune fiche n'est fournie par défaut.
+
+---
+
+## 19. Navigation et modules désactivés
+
+**Qui peut ?** Administrateur.
+
+Désactiver un module (Paramétrage, modules) le retire du menu, de la **recherche globale**, des **notifications**, des panneaux de **liens** et des **tableaux de bord**. Les données du module restent intactes dans leur fichier, et les liens qui y mènent ne sont pas signalés comme orphelins. Les notifications et préférences de lecture sont **locales au poste** de chaque personne : elles ne sont pas partagées et ne passent pas par OneDrive. Détails techniques : `docs/integration.md`.

@@ -171,6 +171,7 @@ export function createRisksView({ risks }) {
                 can,
                 on,
                 docsHref: env.docsHref?.('risk', risk.id) ?? null,
+                contextual: env.contextual?.('risk', risk.id, risk.title, env.projectId) ?? null,
               }),
             ),
           )

@@ -6,12 +6,12 @@ import { formatDate } from '../pages/page-helpers.js';
 
 const TONE = { pending: 'warning', approved: 'success', rejected: 'danger', deferred: 'info' };
 
-export function decisionCard({ decision, resourceName, can, on, docsHref = null }) {
+export function decisionCard({ decision, resourceName, can, on, docsHref = null, contextual = null }) {
   const locked = isLocked(decision);
   const status = DECISION_STATUSES.find((s) => s.code === decision.status);
   return h(
     'article',
-    { class: 'card decision-card', 'data-decision': decision.id, 'aria-label': decision.subject },
+    { class: 'card decision-card', 'data-decision': decision.id, 'data-entity': `decision:${decision.id}`, 'aria-label': decision.subject },
     h(
       'div',
       { class: 'card__body stack' },
@@ -57,6 +57,7 @@ export function decisionCard({ decision, resourceName, can, on, docsHref = null 
               'Documents liés',
             )
           : null,
+        contextual,
         can.decide && !locked
           ? button({ label: 'Décider', variant: 'primary', onClick: () => on.decide(decision), attrs: { 'data-action': 'decide' } })
           : null,

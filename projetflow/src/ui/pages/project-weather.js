@@ -94,7 +94,7 @@ const listTable = (caption, empty, items, directory) =>
   });
 
 // --- Tableau de bord ----------------------------------------------------------------------------------------------------------------
-export function createProjectWeatherPage({ comm, weather, auth, router }) {
+export function createProjectWeatherPage({ comm, weather, auth, router, contextual = null }) {
   return function render(ctx = { params: {} }) {
     const host = h('div', { class: 'stack' }, loadingBlock());
     const state = { projectId: ctx.params?.projectId ?? null };
@@ -137,6 +137,7 @@ export function createProjectWeatherPage({ comm, weather, auth, router }) {
                   'Modifier le brouillon',
                 )
               : null,
+            shown ? contextual?.('weather', shown.id, `Météo ${shown.period.label}`, state.projectId) : null,
           ),
           shown?.state === 'draft'
             ? alert({ level: 'warning', message: 'Cette météo est un brouillon : elle n’est pas encore validée.' })

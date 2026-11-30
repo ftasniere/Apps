@@ -284,3 +284,13 @@ Une question absente ? Contactez votre Administrateur, ou consultez le [guide ut
 **Mes favoris et mon historique de recherche sont-ils partagés ?** Non : ils restent sur votre poste et ne sont jamais écrits dans OneDrive.
 
 **Le document créé depuis un modèle a-t-il écrasé un fichier ?** Jamais : un nom déjà pris reçoit un suffixe.
+
+## Navigation, recherche et notifications
+
+**Je ne trouve pas un objet que je sais exister.** La recherche ne renvoie que ce que votre profil peut voir : un brouillon de fiche méthode, un document confidentiel ou un projet réservé sont invisibles pour un Utilisateur. Vérifiez aussi les filtres de type.
+
+**Pourquoi mes notifications ne sont-elles pas les mêmes que celles d'un collègue ?** Les notifications sont calculées selon votre profil et vos projets visibles, et « lu » reste sur votre poste.
+
+**Une notification que j'ai lue revient en non lue.** C'est voulu : l'état de l'objet a changé (par exemple la criticité d'un risque ou l'échéance d'une action).
+
+**Le raccourci / ne fonctionne pas.** Il est ignoré pendant la saisie dans un champ ; cliquez en dehors d'un champ puis appuyez sur la touche.

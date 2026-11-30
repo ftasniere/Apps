@@ -6,7 +6,7 @@
 const APP_NAME = 'ProjetFlow';
 const MAX_REDIRECTS = 5;
 
-function compile(path) {
+export function compile(path) {
   const names = [];
   const source = path
     .split('/')
@@ -21,6 +21,16 @@ function compile(path) {
   return { names, regex: new RegExp(`^${source}$`) };
 }
 
+/** Cherche la route qui correspond à un chemin (même règle que le routeur) ; `null` sans correspondance. */
+export function matchRoute(routes, path) {
+  for (const route of routes) {
+    const { names, regex } = compile(route.path);
+    const m = regex.exec(path);
+    if (m) return { route, params: Object.fromEntries(names.map((n, i) => [n, decodeURIComponent(m[i + 1])])) };
+  }
+  return null;
+}
+
 export function createRouter({ routes, outlet, notFound, win = window }) {
   const table = routes.map((route) => ({ route, ...compile(route.path) }));
   const listeners = new Set();
@@ -31,6 +41,15 @@ export function createRouter({ routes, outlet, notFound, win = window }) {
   const readPath = () => {
     const raw = win.location.hash.replace(/^#/, '');
     return raw === '' ? '/' : raw.split('?')[0];
+  };
+  /** Paramètres de requête (`#/recherche?q=risque&types=risk,task`) : texte seulement, jamais interprété. */
+  const readQuery = () => {
+    const raw = win.location.hash.replace(/^#/, '');
+    const at = raw.indexOf('?');
+    if (at === -1) return {};
+    const out = {};
+    for (const [key, value] of new URLSearchParams(raw.slice(at + 1))) if (!(key in out) && key !== '__proto__') out[key] = value;
+    return out;
   };
 
   function match(path) {
@@ -50,7 +69,8 @@ export function createRouter({ routes, outlet, notFound, win = window }) {
     lastHash = hash;
     const path = readPath();
     const { route, params } = match(path);
-    const ctx = { path, params, navigate };
+    const query = readQuery();
+    const ctx = { path, params, query, navigate };
 
     if (route.guard && redirects < MAX_REDIRECTS) {
       const target = route.guard(ctx);
@@ -61,7 +81,7 @@ export function createRouter({ routes, outlet, notFound, win = window }) {
       }
     }
 
-    currentRoute = { path: route.path, title: route.title, permission: route.permission, params, location: path };
+    currentRoute = { path: route.path, title: route.title, permission: route.permission, params, query, location: path };
     outlet.replaceChildren(route.render(ctx));
     win.document.title = `${route.title} – ${APP_NAME}`;
     for (const listener of [...listeners]) listener(currentRoute);
@@ -76,6 +96,7 @@ export function createRouter({ routes, outlet, notFound, win = window }) {
 
   return {
     navigate,
+    routes: () => routes,
     current: () => currentRoute,
     onChange(listener) {
       listeners.add(listener);

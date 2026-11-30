@@ -24,6 +24,7 @@ Ce guide s'adresse aux **collaborateurs** (profil Utilisateur) et aux **chefs de
 16. [Communication projet](#16-communication-projet)
 17. [Météo projet et PowerPoint](#17-météo-projet-et-powerpoint)
 18. [Boîte à outils méthodologique](#18-boîte-à-outils-méthodologique)
+19. [Navigation, recherche et notifications](#19-navigation-recherche-et-notifications)
 
 **Comment lire les permissions.** Chaque procédure indique « **Qui peut ?** » : le ou les profils autorisés. Un profil supérieur a toujours les droits des profils inférieurs (Administrateur ⊃ Gestionnaire ⊃ Utilisateur).
 
@@ -742,3 +743,37 @@ Menu **Méthodes** (module activé par l'Administrateur) et onglet **Méthodes**
 1. L'onglet **Méthodes** de la fiche projet et l'écran **Recommandations** proposent des fiches selon la phase du projet, ses risques, ses décisions et ses documents attendus manquants. Chaque suggestion indique **Pourquoi** elle est proposée.
 2. **Créer une tâche depuis une méthode** (la fiche entière ou une étape), **Créer un risque**, **Créer une décision** et **Créer un document depuis un modèle** créent l'objet dans le projet choisi. La fiche mémorise le lien et compte l'utilisation (onglet **Utilisation**).
 3. Un document généré est un fichier écrit dans `documents/<code du projet>/` du dossier OneDrive (jamais d'écrasement) et une fiche **brouillon** dans la bibliothèque documentaire.
+
+---
+
+## 19. Navigation, recherche et notifications
+
+### Menu et fil d'Ariane
+
+Le menu est regroupé en **Pilotage**, **Collaboration** et **Paramétrage**. Il n'affiche que ce que votre profil peut ouvrir et que l'Administrateur a activé. Sur petit écran, le bouton **Menu** déplie la liste (Échap la referme). Le **fil d'Ariane** sous l'en-tête indique où vous êtes ; chaque niveau parent est un lien.
+
+### Recherche globale
+
+**Qui peut ?** Tous les profils (vous ne trouvez que ce que vous avez le droit de voir).
+
+1. Cliquez dans le champ de l'en-tête ou appuyez sur la touche **/**, saisissez au moins 2 caractères, puis Entrée.
+2. La page **Recherche** liste les projets, tâches, jalons, risques, décisions, documents, communications, réunions et fiches méthode, avec le type, le projet, la phase, le statut et la date. Les termes trouvés sont surlignés.
+3. **ET** et **OU** combinent les mots, **-mot** exclut un mot, les guillemets cherchent une expression exacte. Cochez un ou plusieurs **types d'objets** pour restreindre la liste.
+4. Un clic ouvre directement l'objet ; dans la page d'un projet, l'objet est entouré. Sans résultat : « Aucun résultat. Essayez d’autres termes ou retirez un filtre de type. »
+
+### Liens et méthodes
+
+Le bouton **Liens et méthodes** des risques, décisions, tâches, jalons, réunions et météos ouvre un panneau avec les documents, communications, réunions, décisions, risques et fiches méthode liés, et les **méthodes recommandées**. Sans lien : « Aucun objet lié pour le moment. »
+
+### Notifications
+
+La **cloche** de l'en-tête indique le nombre de notifications non lues (et combien sont critiques). Elle ouvre les plus récentes ; **Voir toutes les notifications** ouvre la page complète.
+
+1. Filtrez par catégorie, importance, texte ou **non lues seulement**. **Marquer comme lue** (ou **Tout marquer comme lu**) enregistre la lecture **sur ce poste** seulement.
+2. Les catégories : documents à valider ou publier, communications à valider ou diffuser, réunions à préparer, actions en retard, risques critiques, décisions en attente, météo à mettre à jour, fiches méthode à revoir, autres alertes, événements, envois à confirmer.
+3. **Préférences de notification** : décochez une catégorie pour ne plus l'afficher ni la compter. Une notification dont l'état change (par exemple la criticité d'un risque) redevient non lue.
+4. Sans notification : « Aucune notification pour ces critères. »
+
+### Tableaux de bord
+
+L'onglet **Synthèse** d'un projet et le tableau de bord du portefeuille ajoutent une **Vue d'ensemble des modules** : météo, documents, communications, réunions, décisions, risques et méthodes (projet) ; météo consolidée, risques critiques, décisions, documents et communications en retard (portefeuille).
