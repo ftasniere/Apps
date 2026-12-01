@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/users.schema.json",
+  "title": "users.json (schéma v1)",
+  "description": "Comptes : provisoires, conservés dans IndexedDB du poste (voir security/account-store.js) ; fichier réservé pour la migration vers OneDrive.",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "users"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "users": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"]
+      }
+    }
+  }
+}

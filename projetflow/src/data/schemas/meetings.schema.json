@@ -1,0 +1,272 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/meetings.schema.json",
+  "title": "meetings.json (schéma v1)",
+  "description": "Réunions de projet (comités, revues, ateliers, points d'équipe), ordres du jour, décisions, actions et comptes rendus.",
+  "type": "object",
+  "required": ["schemaVersion", "revision"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "updatedAt": {
+      "type": ["string", "null"]
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "meetings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "integer"
+          },
+          "location": {
+            "type": "string"
+          },
+          "meetingUrl": {
+            "type": "string"
+          },
+          "organizerId": {
+            "type": ["string", "null"]
+          },
+          "secretaryId": {
+            "type": ["string", "null"]
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "absentees": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "agenda": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "durationMinutes": {
+                  "type": ["integer", "null"]
+                },
+                "presenterId": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "title"]
+            }
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "notes": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "title"]
+            }
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "decisionId": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "subject"]
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "ownerId": {
+                  "type": ["string", "null"]
+                },
+                "dueDate": {
+                  "type": ["string", "null"]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "taskId": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "title"]
+            }
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "riskId": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "title"]
+            }
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minutes": {
+            "type": ["object", "null"],
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "generatedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "templateId": {
+                "type": ["string", "null"]
+              },
+              "documentId": {
+                "type": ["string", "null"]
+              },
+              "validatedAt": {
+                "type": ["string", "null"]
+              }
+            }
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": ["name"]
+            }
+          },
+          "linkedCommitteeId": {
+            "type": ["string", "null"]
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "audit": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "actorId": {
+                  "type": ["string", "null"]
+                },
+                "action": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": ["at", "action"]
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": ["string", "null"]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "projectId", "type", "title", "scheduledAt"]
+      }
+    }
+  }
+}

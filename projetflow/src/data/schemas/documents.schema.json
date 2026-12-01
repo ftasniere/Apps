@@ -1,0 +1,526 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/documents.schema.json",
+  "title": "documents.json (schéma v2)",
+  "description": "Documentation projet : métadonnées, références, versions, revues et modèles. Les fichiers eux-mêmes restent dans OneDrive, SharePoint ou Teams.",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "documents"],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "code": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "description": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "category": {
+            "type": ["string", "null"]
+          },
+          "phase": {
+            "type": ["string", "null"]
+          },
+          "status": {
+            "enum": ["draft", "in_review", "to_validate", "validated", "published", "obsolete", "archived", "deleted"]
+          },
+          "version": {
+            "type": "string"
+          },
+          "isLatest": {
+            "type": "boolean"
+          },
+          "language": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "authorId": {
+            "type": ["string", "null"]
+          },
+          "contributors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reviewers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "validatorId": {
+            "type": ["string", "null"]
+          },
+          "ownerId": {
+            "type": ["string", "null"]
+          },
+          "diffuserId": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": ["string", "null"]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": ["string", "null"]
+          },
+          "reviewedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "validatedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": ["string", "null"]
+          },
+          "retentionYears": {
+            "type": ["integer", "null"]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confidentiality": {
+            "enum": ["public", "internal", "restricted", "confidential"]
+          },
+          "sourceType": {
+            "enum": ["onedrive", "sharepoint", "teams", "url", null]
+          },
+          "sourceUrl": {
+            "type": ["string", "null"],
+            "description": "http ou https uniquement"
+          },
+          "sourcePath": {
+            "type": ["string", "null"],
+            "description": "Chemin relatif d'un fichier généré, dans le dossier de données"
+          },
+          "fromTemplate": {
+            "type": ["string", "null"]
+          },
+          "oneDriveItemId": {
+            "type": ["string", "null"]
+          },
+          "fileName": {
+            "type": ["string", "null"]
+          },
+          "fileSize": {
+            "type": ["integer", "null"]
+          },
+          "mimeType": {
+            "type": ["string", "null"]
+          },
+          "checksum": {
+            "type": ["string", "null"],
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "indexedText": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "linkedEntities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": ["project", "phase", "milestone", "deliverable", "task", "risk", "decision", "change", "meeting"]
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["type", "id"]
+            }
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "authorId": {
+                  "type": ["string", "null"]
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "parentId": {
+                  "type": ["string", "null"]
+                },
+                "version": {
+                  "type": "string"
+                },
+                "authorLabel": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "text"]
+            }
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "reviewerId": {
+                  "type": "string"
+                },
+                "requestedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "requestedById": {
+                  "type": ["string", "null"]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": ["pending", "accepted", "refused", "needs_changes"]
+                },
+                "comment": {
+                  "type": "string"
+                },
+                "respondedAt": {
+                  "type": ["string", "null"],
+                  "format": "date-time"
+                },
+                "respondedById": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "version", "reviewerId", "status"]
+            }
+          },
+          "validation": {
+            "type": ["object", "null"],
+            "properties": {
+              "validatorId": {
+                "type": ["string", "null"]
+              },
+              "validatedById": {
+                "type": ["string", "null"]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "comment": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string"
+              }
+            }
+          },
+          "distribution": {
+            "type": "object",
+            "properties": {
+              "listIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "history": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "byId": {
+                      "type": ["string", "null"]
+                    },
+                    "recipients": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "lock": {
+            "type": ["object", "null"],
+            "properties": {
+              "byId": {
+                "type": ["string", "null"]
+              },
+              "byLabel": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "byId": {
+                  "type": ["string", "null"]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "Instantané des métadonnées versionnées (jamais les commentaires ni les revues)."
+                }
+              },
+              "required": ["version", "at"]
+            }
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Valeurs des champs personnalisés de l’entité « document » (clé → valeur)."
+          },
+          "audit": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "actorId": {
+                  "type": ["string", "null"]
+                },
+                "action": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": ["at", "action"]
+            }
+          },
+          "fromTemplate": {
+            "type": "string"
+          },
+          "archivedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "deletedBy": {
+            "type": ["string", "null"]
+          },
+          "deletionReason": {
+            "type": "string"
+          },
+          "statusBeforeDelete": {
+            "type": ["string", "null"]
+          },
+          "statusBeforeArchive": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "projectId", "title"]
+      }
+    },
+    "templates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "format": {
+            "enum": ["html", "markdown", "docx"]
+          },
+          "body": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": ["string", "null"]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "name", "body"]
+      }
+    },
+    "documentSettings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "label"]
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "label"]
+            }
+          },
+          "allowPublishWithoutValidation": {
+            "type": "boolean"
+          },
+          "lockMinutes": {
+            "type": "integer"
+          },
+          "consultationLog": {
+            "type": "boolean"
+          },
+          "expiryWarningDays": {
+            "type": "integer"
+          }
+        },
+        "required": ["id"]
+      }
+    }
+  }
+}

@@ -1,0 +1,419 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/decisions.schema.json",
+  "title": "decisions.json (schéma v2)",
+  "description": "Décisions (immuables une fois approuvées ou rejetées), demandes de changement, comités de pilotage, acquittements d'alertes. v1 → v2 : ajout de meetings et alertAcks (migration decisions-v1-to-v2.js).",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "decisions", "changeRequests", "meetings", "alertAcks"],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "projectId", "subject"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["pending", "approved", "rejected", "deferred"]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "rootId": {
+            "type": "string"
+          },
+          "previousId": {
+            "type": "string"
+          },
+          "supersededById": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "label"]
+            }
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "decidedById": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "chosenOptionId": {
+            "type": "string"
+          },
+          "deferredUntil": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "sourceMeetingId": {
+            "type": "string"
+          },
+          "changeRequestId": {
+            "type": "string"
+          },
+          "custom": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "changeRequests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "projectId", "title"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "evaluation": {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "enum": ["none", "low", "medium", "high"]
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": ["level"]
+              },
+              "schedule": {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "enum": ["none", "low", "medium", "high"]
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "days": {
+                    "type": "integer"
+                  }
+                },
+                "required": ["level"]
+              },
+              "budget": {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "enum": ["none", "low", "medium", "high"]
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "amountMinor": {
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  }
+                },
+                "required": ["level"]
+              },
+              "risks": {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "enum": ["none", "low", "medium", "high"]
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": ["level"]
+              },
+              "quality": {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "enum": ["none", "low", "medium", "high"]
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": ["level"]
+              }
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestedById": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "statusChangedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decisionId": {
+            "type": "string"
+          },
+          "decisionDate": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "meetings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "projectId", "title"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["planned", "held", "closed"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "string"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "agenda": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "title"]
+            }
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "resourceId": {
+                  "type": "string"
+                }
+              },
+              "required": ["resourceId"]
+            }
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string",
+                  "description": "Lien http ou https uniquement"
+                }
+              },
+              "required": ["id", "name", "link"]
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "ownerId": {
+                  "type": "string"
+                },
+                "dueDate": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": ["todo", "in_progress", "done", "cancelled"]
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "title", "ownerId", "dueDate", "status"]
+            }
+          },
+          "decisionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "alertAcks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "alertKey", "fingerprint"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "alertKey": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

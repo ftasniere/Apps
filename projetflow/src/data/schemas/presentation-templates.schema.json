@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/presentation-templates.schema.json",
+  "title": "presentation-templates.json (schéma v1)",
+  "description": "Modèles de présentation PowerPoint : thème, diapositives, ordre, blocs (champs dynamiques, textes libres, images, liens) et règles d'affichage.",
+  "type": "object",
+  "required": ["schemaVersion", "revision"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "updatedAt": {
+      "type": ["string", "null"]
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "templates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "object",
+            "properties": {
+              "primary": {
+                "type": "string"
+              },
+              "accent": {
+                "type": "string"
+              },
+              "background": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "font": {
+                "type": "string"
+              },
+              "logo": {
+                "type": ["string", "null"]
+              }
+            }
+          },
+          "slides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "hideIfEmpty": {
+                  "type": "boolean"
+                },
+                "blocks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": ["field", "text", "image", "link"]
+                      },
+                      "field": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string"
+                      },
+                      "image": {
+                        "type": "string"
+                      },
+                      "alt": {
+                        "type": "string"
+                      },
+                      "x": {
+                        "type": ["number", "null"]
+                      },
+                      "y": {
+                        "type": ["number", "null"]
+                      },
+                      "w": {
+                        "type": ["number", "null"]
+                      },
+                      "h": {
+                        "type": ["number", "null"]
+                      },
+                      "fontSize": {
+                        "type": ["number", "null"]
+                      },
+                      "bold": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": ["id", "type"]
+                  }
+                }
+              },
+              "required": ["id", "type"]
+            }
+          },
+          "footer": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "builtIn": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": ["string", "null"]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": ["string", "null"]
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "audit": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "actorId": {
+                  "type": ["string", "null"]
+                },
+                "action": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": ["at", "action"]
+            }
+          }
+        },
+        "required": ["id", "name", "slides"]
+      }
+    }
+  }
+}

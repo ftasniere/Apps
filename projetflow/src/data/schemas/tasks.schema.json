@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/tasks.schema.json",
+  "title": "Fichier tasks.json",
+  "description": "Documentation du modèle de planning (validation d'exécution : src/modules/planning/task-validator.js et dependency-service.js ; cohérence vérifiée par test).",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "updatedAt", "tasks", "milestones", "baselines"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "revision": { "type": "integer", "minimum": 0 },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "updatedBy": { "type": ["string", "null"] },
+    "contentHash": { "type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$" },
+    "tasks": { "type": "array", "items": { "$ref": "#/$defs/task" } },
+    "milestones": { "type": "array", "items": { "$ref": "#/$defs/milestone" } },
+    "baselines": { "type": "array", "items": { "$ref": "#/$defs/baseline" } }
+  },
+  "$defs": {
+    "isoDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "dependency": {
+      "type": "object",
+      "required": ["taskId", "type", "lagDays"],
+      "additionalProperties": false,
+      "properties": {
+        "taskId": { "type": "string", "description": "Tâche ou jalon prédécesseur (même projet)." },
+        "type": { "enum": ["FS", "SS", "FF", "SF"], "description": "Fin→Début, Début→Début, Fin→Fin, Début→Fin." },
+        "lagDays": { "type": "integer", "minimum": -365, "maximum": 365, "description": "Décalage en jours ouvrés (négatif = avance)." }
+      }
+    },
+    "constraint": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "enum": ["asap", "snet", "fnlt", "mso"] }, "date": { "$ref": "#/$defs/isoDate" } }
+    },
+    "task": {
+      "type": "object",
+      "required": ["id", "projectId", "name", "kind"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^tsk_[0-9A-HJKMNP-TV-Z]{26}$" },
+        "projectId": { "type": "string", "pattern": "^prj_" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "kind": { "enum": ["task", "phase"], "description": "Une phase cumule les dates et l'avancement de ses tâches." },
+        "parentId": { "type": "string", "description": "Phase parente." },
+        "order": { "type": "integer" },
+        "mode": { "enum": ["auto", "manual"] },
+        "durationDays": { "type": "integer", "minimum": 1, "maximum": 5000, "description": "Jours ouvrés." },
+        "start": { "$ref": "#/$defs/isoDate" },
+        "end": { "$ref": "#/$defs/isoDate" },
+        "constraint": { "$ref": "#/$defs/constraint" },
+        "dependencies": { "type": "array", "items": { "$ref": "#/$defs/dependency" } },
+        "assigneeId": { "type": "string", "pattern": "^res_" },
+        "status": { "type": "string", "description": "Code du workflow (settings.json › workflows)." },
+        "priority": { "enum": ["low", "medium", "high", "critical"] },
+        "progress": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "actualStart": { "$ref": "#/$defs/isoDate" },
+        "actualEnd": { "$ref": "#/$defs/isoDate" },
+        "labels": { "type": "array", "maxItems": 10, "items": { "type": "string", "minLength": 1, "maxLength": 30 } },
+        "deletedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "milestone": {
+      "type": "object",
+      "required": ["id", "projectId", "name"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^mst_[0-9A-HJKMNP-TV-Z]{26}$" },
+        "projectId": { "type": "string", "pattern": "^prj_" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mode": { "enum": ["auto", "manual"] },
+        "date": { "$ref": "#/$defs/isoDate" },
+        "status": { "type": "string" },
+        "deliverableId": { "type": "string" },
+        "ownerId": { "type": "string", "pattern": "^res_" },
+        "phaseId": { "type": "string" },
+        "dependencies": { "type": "array", "items": { "$ref": "#/$defs/dependency" } },
+        "constraint": { "$ref": "#/$defs/constraint" },
+        "deletedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "required": ["id", "projectId", "name", "createdAt", "tasks", "milestones"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^bsl_" },
+        "projectId": { "type": "string" },
+        "name": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": ["string", "null"] },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["taskId", "start", "end", "durationDays"],
+            "properties": {
+              "taskId": { "type": "string" },
+              "start": { "$ref": "#/$defs/isoDate" },
+              "end": { "$ref": "#/$defs/isoDate" },
+              "durationDays": { "type": "integer" }
+            }
+          }
+        },
+        "milestones": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["milestoneId", "date"],
+            "properties": { "milestoneId": { "type": "string" }, "date": { "$ref": "#/$defs/isoDate" } }
+          }
+        },
+        "deletedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/stakeholders.schema.json",
+  "title": "stakeholders.json (schéma v1)",
+  "description": "Parties prenantes d'un projet : coordonnées par référence, influence, intérêt, engagement et historique des interactions.",
+  "type": "object",
+  "required": ["schemaVersion", "revision"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "updatedAt": {
+      "type": ["string", "null"]
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "stakeholders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "organization": {
+            "type": "string"
+          },
+          "influence": {
+            "type": "integer"
+          },
+          "interest": {
+            "type": "integer"
+          },
+          "supportLevel": {
+            "type": "string"
+          },
+          "preferredChannel": {
+            "type": "string"
+          },
+          "communicationFrequency": {
+            "type": "string"
+          },
+          "contactReference": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "confidential": {
+            "type": "boolean"
+          },
+          "consent": {
+            "type": ["object", "null"],
+            "properties": {
+              "given": {
+                "type": "boolean"
+              },
+              "date": {
+                "type": ["string", "null"]
+              },
+              "basis": {
+                "type": "string"
+              }
+            }
+          },
+          "engagement": {
+            "type": ["object", "null"],
+            "properties": {
+              "objective": {
+                "type": "string"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "ownerId": {
+                      "type": ["string", "null"]
+                    },
+                    "dueDate": {
+                      "type": ["string", "null"]
+                    },
+                    "done": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "title"]
+                }
+              }
+            }
+          },
+          "interactions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "byId": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "date", "summary"]
+            }
+          },
+          "deletedAt": {
+            "type": ["string", "null"]
+          },
+          "deletedReason": {
+            "type": "string"
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "audit": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "actorId": {
+                  "type": ["string", "null"]
+                },
+                "action": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": ["at", "action"]
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": ["string", "null"]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "projectId", "name"]
+      }
+    }
+  }
+}

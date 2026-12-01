@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/audit.schema.json",
+  "title": "audit.json (schéma v1)",
+  "description": "Journal d'audit partagé, en ajout seul : une entrée n'est jamais modifiée ni supprimée.",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "entries"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "at", "action"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": ["string", "null"]
+          },
+          "action": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "oldValue": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Valeurs avant l’action (libres selon l’action)."
+          },
+          "newValue": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Valeurs après l’action (libres selon l’action)."
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

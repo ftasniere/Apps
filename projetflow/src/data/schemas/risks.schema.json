@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/risks.schema.json",
+  "title": "risks.json (schéma v1)",
+  "description": "Risques et opportunités ; actions intégrées. criticality = probabilité × impact.",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "risks"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "updatedBy": {
+      "type": ["string", "null"]
+    },
+    "contentHash": {
+      "type": ["string", "null"]
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "projectId", "title"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": ["risk", "opportunity"]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "probability": {
+            "type": "integer"
+          },
+          "impact": {
+            "type": "integer"
+          },
+          "criticality": {
+            "type": "integer"
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["open", "in_progress", "occurred", "closed"]
+          },
+          "reviewDate": {
+            "type": "string"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "ownerId": {
+                  "type": "string"
+                },
+                "dueDate": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": ["todo", "in_progress", "done", "cancelled"]
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "title", "ownerId", "dueDate", "status"]
+            }
+          },
+          "custom": {
+            "type": "object"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "response": {
+            "type": "string"
+          },
+          "residual": {
+            "type": "object",
+            "properties": {
+              "probability": {
+                "type": "integer"
+              },
+              "impact": {
+                "type": "integer"
+              }
+            }
+          },
+          "closureReason": {
+            "type": "string"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  }
+}

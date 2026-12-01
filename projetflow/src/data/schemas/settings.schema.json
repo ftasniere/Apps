@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projetflow.local/schemas/settings.schema.json",
+  "title": "settings.json (schéma v2)",
+  "description": "Configuration de l'application. v1 → v2 : ajout de orgSettings, modules, thresholds, valueLists, lifecycles, notificationRules, settingsVersions, approvals, notifications ; les champs personnalisés reçoivent `entity`. Migration : src/data/migrations/settings-v1-to-v2.js.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "revision",
+    "customFields",
+    "workflows",
+    "holidays",
+    "projectTemplates",
+    "governance",
+    "orgSettings",
+    "modules",
+    "thresholds",
+    "valueLists",
+    "lifecycles",
+    "notificationRules",
+    "settingsVersions",
+    "approvals",
+    "notifications"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "revision": { "type": "integer", "minimum": 0 },
+    "updatedAt": { "type": "string" },
+    "updatedBy": { "type": ["string", "null"] },
+    "contentHash": { "type": ["string", "null"] },
+    "customFields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "key", "label", "type", "entity"],
+        "properties": {
+          "id": { "type": "string" },
+          "entity": { "enum": ["project", "task", "risk", "resource", "decision"] },
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
+          "label": { "type": "string", "maxLength": 60 },
+          "type": { "enum": ["text", "number", "date", "list", "boolean", "user", "link", "formula"] },
+          "options": { "type": "array", "items": { "type": "string" } },
+          "listId": { "type": "string" },
+          "expression": { "type": "string", "maxLength": 300 },
+          "required": { "type": "boolean" },
+          "showInList": { "type": "boolean" },
+          "filterable": { "type": "boolean" },
+          "exportable": { "type": "boolean" },
+          "visibleWhen": { "$ref": "#/$defs/condition" },
+          "requiredWhen": { "$ref": "#/$defs/condition" },
+          "active": { "type": "boolean" },
+          "order": { "type": "integer" }
+        }
+      }
+    },
+    "orgSettings": { "type": "array", "maxItems": 1 },
+    "modules": { "type": "array", "maxItems": 1 },
+    "thresholds": { "type": "array", "maxItems": 1 },
+    "valueLists": { "type": "array" },
+    "lifecycles": { "type": "array" },
+    "notificationRules": { "type": "array", "maxItems": 1 },
+    "settingsVersions": { "type": "array", "maxItems": 20 },
+    "approvals": { "type": "array" },
+    "notifications": { "type": "array", "maxItems": 200 },
+    "workflows": { "type": "array" },
+    "holidays": { "type": "array" },
+    "projectTemplates": { "type": "array" },
+    "governance": { "type": "array" }
+  },
+  "$defs": {
+    "condition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["field", "op"],
+          "properties": { "field": { "type": "string" }, "op": { "type": "string" }, "value": {} }
+        },
+        { "type": "object", "required": ["all"], "properties": { "all": { "type": "array", "items": { "$ref": "#/$defs/condition" } } } },
+        { "type": "object", "required": ["any"], "properties": { "any": { "type": "array", "items": { "$ref": "#/$defs/condition" } } } }
+      ]
+    }
+  }
+}
