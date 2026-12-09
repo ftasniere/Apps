@@ -1,0 +1,1108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Parcours de conseil</title>
+<style>
+:root{--bg:#f5f6f8;--surface:#fff;--text:#1b1f24;--muted:#58606b;--border:#cfd4db;--primary:#1f5fbf;--primary-text:#fff;--danger:#b3261e;--ok:#1a7f37;--warn:#8a5a00;--focus:#ff9f1a;--radius:8px}
+@media (prefers-color-scheme:dark){:root{--bg:#14171b;--surface:#1e2228;--text:#eceff3;--muted:#a6adb8;--border:#3a414b;--primary:#6ea4f5;--primary-text:#0c1a2e;--danger:#ff8a80;--ok:#5fd07c;--warn:#f0b64d}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text)}
+.ic{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--surface);padding:8px;z-index:100}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+.brand{display:flex;gap:8px;align-items:center;font-weight:600}
+.brand small{color:var(--muted);font-weight:400}
+.tools,.badges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.badge{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:.85rem;color:var(--muted)}
+.badge.warn{border-color:var(--warn);color:var(--warn);font-weight:600}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+nav .btn[aria-current=page]{background:var(--primary);color:var(--primary-text);border-color:var(--primary)}
+main{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:.2em 0 .6em}
+h2{font-size:1.15rem;margin:1em 0 .4em}h3{margin:0;font-size:1.05rem}
+.btn{display:inline-flex;gap:6px;align-items:center;min-height:36px;padding:4px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;cursor:pointer}
+.btn:hover{border-color:var(--primary)}
+.btn.primary{background:var(--primary);color:var(--primary-text);border-color:var(--primary)}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn:disabled{opacity:.6;cursor:not-allowed}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.banner{margin:12px 16px 0;padding:10px 14px;border:1px solid var(--border);border-left-width:6px;border-radius:var(--radius);background:var(--surface);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.banner.error{border-left-color:var(--danger)}.banner.warn{border-left-color:var(--warn)}.banner.ok{border-left-color:var(--ok)}
+.banner .grow{flex:1 1 300px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.card h2:first-child{margin-top:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.pcard{display:flex;flex-direction:column;gap:8px;margin:0}
+.pcard .btn{margin-top:auto;align-self:flex-start}
+.fam{display:inline-flex;width:40px;height:40px;border-radius:50%;background:var(--bg);border:1px solid var(--border);align-items:center;justify-content:center;color:var(--primary);flex:none}
+.fam .ic{width:22px;height:22px}
+.ovd{display:inline-flex;align-items:center;gap:4px;color:var(--warn);vertical-align:middle}
+.msg{white-space:pre-line}
+.tw{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+table{border-collapse:collapse;width:100%}
+caption{text-align:left;padding:8px 12px;color:var(--muted)}
+th,td{text-align:left;padding:8px 12px;border-top:1px solid var(--border);vertical-align:top}
+th{font-size:.85rem;color:var(--muted)}
+td.act{white-space:nowrap}
+.stepper{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0 0 12px;counter-reset:s}
+.stepper li{counter-increment:s;padding:4px 10px;border:1px solid var(--border);border-radius:999px;font-size:.85rem;color:var(--muted)}
+.stepper li::before{content:counter(s) ". "}
+.stepper li.done{color:var(--text)}
+.stepper li[aria-current=step]{background:var(--primary);color:var(--primary-text);border-color:var(--primary)}
+dialog{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);padding:20px;max-width:min(520px,calc(100vw - 24px));width:100%;max-height:calc(100vh - 24px);overflow:auto}
+dialog.wide{max-width:min(780px,calc(100vw - 24px))}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2{margin:0 0 8px}
+.fld{display:flex;flex-direction:column;gap:4px;margin:12px 0}
+fieldset.fld{border:1px solid var(--border);border-radius:6px;padding:8px 10px;min-width:0}
+.fld input[type=text],.fld input[type=password],.fld input[type=date],.fld input[type=number],.fld select,.fld textarea,dialog select,dialog input[type=text],dialog input[type=date],dialog input[type=number]{font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);max-width:100%}
+.fld.chk{flex-direction:row;align-items:center;gap:8px}
+.chkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;max-height:200px;overflow:auto}
+.chkgrid label{display:flex;gap:6px;align-items:flex-start}
+.condrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.vbox{display:inline-flex;gap:6px;align-items:center}
+.stepbox{border:1px solid var(--border);border-radius:6px;padding:8px;margin:8px 0;display:flex;flex-direction:column;gap:6px}
+.steps{padding-left:20px;margin:0}
+.hint{color:var(--muted);font-size:.85rem}
+.err{color:var(--danger);min-height:1.2em;margin:4px 0}
+.dlgbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+#toasts{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;max-width:min(420px,calc(100vw - 24px));z-index:200}
+.toast{padding:10px 14px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border);border-left:6px solid var(--ok);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.toast.error{border-left-color:var(--danger)}.toast.warn{border-left-color:var(--warn)}
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;overflow-wrap:anywhere}
+.profbtn{display:flex;flex-direction:column;gap:8px}
+.profbtn .btn{justify-content:flex-start;padding:10px 14px}
+.profbtn .btn[aria-pressed=true]{border-color:var(--primary);border-width:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Impression : uniquement la fiche produit (les documents associés ont la classe noprint) */
+@media print{header,nav,.banner,.noprint,#toasts,.skip{display:none!important}body{background:#fff;color:#000}.card{border:0;padding:0}}
+</style>
+</head>
+<body>
+<!-- R9 : tous les pictogrammes sont des SVG inline (aucune police d'icônes, aucune image bitmap) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-brief" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.8-3.4L23 10M1 14l4.7 4.4A9 9 0 0 0 20.5 15"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.7-4 3-9 3s-9-1.3-9-3M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></symbol>
+<symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<!-- pictogrammes de familles de produits -->
+<symbol id="i-chart" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></symbol>
+<symbol id="i-umbrella" viewBox="0 0 24 24"><path d="M23 12a11 11 0 0 0-22 0zM12 12v7a3 3 0 0 1-6 0"/></symbol>
+<symbol id="i-coin" viewBox="0 0 24 24"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M3 17v-4l2-6h14l2 6v4zM3 13h18"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></symbol>
+<symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 4 13c0-6 7-10 16-10 0 9-4 17-9 17zM4 21c2-6 6-9 10-11"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></symbol>
+</defs></svg>
+
+<a class="skip" href="#main">Aller au contenu</a>
+<div id="app"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Parcours de conseil — application autonome (R1) : aucune donnée métier
+   dans ce fichier (R2). Tout est lu / écrit dans des fichiers JSON du
+   dossier OneDrive choisi (R3, R8).
+   ===================================================================== */
+
+/* ====== Configuration (aucune donnée métier) ====== */
+const APP = {name:'Parcours de conseil', version:'1.0.0'};
+const CFG = {iter:600000, minPwd:12, maxPwd:128};
+const PROFILES = {user:'Utilisateur', manager:'Gestionnaire', admin:'Administrateur'}; // R4
+const PROFILE_ICON = {user:'user', manager:'brief', admin:'shield'};
+const NS = 'http://www.w3.org/2000/svg';
+/* Un fichier JSON par domaine : { "version":1, "updatedAt":"...", "data":[...] } */
+const FILES = {users:'users.json', rights:'rights.json', settings:'settings.json', families:'families.json',
+  metadata:'metadata.json', documents:'documents.json', products:'products.json', journeys:'journeys.json', rules:'rules.json'};
+/* Droits paramétrables (matrice stockée dans rights.json) */
+const PERMS = {
+  'products.read':'Utiliser les parcours, consulter les produits et leurs fiches',
+  'documents.read':'Accéder aux documents associés aux produits',
+  'content.manage':'Gérer le contenu (familles, produits, documents, métadonnées, parcours, règles)'
+};
+/* Droits réservés à l'administrateur (non attribuables) */
+const ADMIN_ONLY = {'accounts.manage':'Gérer les comptes','rights.manage':'Gérer les droits','settings.manage':'Paramétrer le message « aucun produit »','folder.manage':'Choisir le dossier de données'};
+/* Matrice proposée à l'initialisation d'un nouveau dossier ; sert aussi de repli si rights.json est absent */
+const DEFAULT_RIGHTS = [
+  {profile:'user', permissions:['products.read','documents.read']},
+  {profile:'manager', permissions:['products.read','documents.read','content.manage']},
+  {profile:'admin', permissions:['products.read','documents.read']}
+];
+const DEFAULT_NO_PRODUCT = 'Aucun produit n’a été identifié.';
+const FAM_ICONS = [['shield','Protection'],['chart','Épargne / placement'],['home','Immobilier'],['card','Crédit'],['umbrella','Prévoyance'],
+  ['coin','Trésorerie'],['heart','Santé'],['brief','Professionnel'],['car','Mobilité'],['leaf','Durable'],['star','Autre']];
+const TYPES = {text:'Texte', number:'Nombre', date:'Date', boolean:'Booléen (oui / non)', list:'Liste de valeurs'};
+const OPS = {eq:'est égal à', neq:'est différent de', lt:'est inférieur à', lte:'est inférieur ou égal à', gt:'est supérieur à', gte:'est supérieur ou égal à',
+  between:'est compris entre', in:'appartient à la liste', present:'est renseigné', absent:'n’est pas renseigné'};
+const OPS_BY_TYPE = {
+  text:['eq','neq','in','present','absent'], list:['eq','neq','in','present','absent'],
+  number:['eq','neq','lt','lte','gt','gte','between','in','present','absent'],
+  date:['eq','neq','lt','lte','gt','gte','between','present','absent'], boolean:['eq','present','absent']};
+const TABS = [ // [vue, libellé, pictogramme, droit requis]
+  ['advice','Conseil','route','products.read'],['journeys','Parcours','list','content.manage'],['products','Produits','box','content.manage'],
+  ['families','Familles','grid','content.manage'],['documents','Documents','doc','content.manage'],['metadata','Métadonnées','tag','content.manage'],
+  ['rules','Règles','sliders','content.manage'],['accounts','Comptes','user','accounts.manage'],['rights','Droits','key','rights.manage'],
+  ['settings','Message','msg','settings.manage'],['data','Données','db','folder.manage']];
+
+/* ====== État (en mémoire uniquement : le profil actif n'est jamais persisté) ====== */
+const S = {handle:null, access:'LOADING', error:null, db:{}, mtime:{}, profile:'user', account:null, authAt:0,
+  view:'advice', run:null, failCount:0, blockedUntil:0};
+for (const k in FILES) { S.db[k] = []; S.mtime[k] = null; }
+
+/* ====== Utilitaires ====== */
+class AppError extends Error{constructor(code,title,msg,action){super(msg);this.code=code;this.title=title;this.action=action||'';}}
+function toAppError(e){
+  if(e instanceof AppError)return e;
+  if(e&&e.name==='NotAllowedError')return new AppError('FS-PERMISSION_DENIED','Accès refusé','Le navigateur a refusé l’accès au dossier.','Autoriser l’accès ou sélectionner à nouveau le dossier.');
+  if(e&&e.name==='NotFoundError')return new AppError('FS-NOT_FOUND','Dossier ou fichier introuvable','Un élément attendu est absent (dossier déplacé, fichier non synchronisé par OneDrive ?).','Vérifier OneDrive puis réessayer.');
+  return new AppError('FS-UNKNOWN','Erreur technique',(e&&e.message)||String(e),'Réessayer ; si le problème persiste, contacter l’administrateur.');
+}
+const uid=()=>crypto.randomUUID();
+const rid=()=>'i'+Math.random().toString(36).slice(2);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}; // date du jour (locale)
+const fmtDate=d=>{if(!d)return '—';const p=String(d).split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:d;};
+const fmtTs=t=>{try{return new Date(t).toLocaleString('fr-FR');}catch(e){return t;}};
+const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function h(tag,attrs,...kids){
+  const e=document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs||{})){
+    if(v==null||v===false)continue;
+    if(k.startsWith('on'))e.addEventListener(k.slice(2),v);
+    else if(k==='class')e.className=v;
+    else if(k==='value')e.value=v;
+    else if(v===true)e.setAttribute(k,'');
+    else e.setAttribute(k,v);
+  }
+  for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}
+  return e;
+}
+function icon(n){const s=document.createElementNS(NS,'svg');s.setAttribute('class','ic');s.setAttribute('aria-hidden','true');s.setAttribute('focusable','false');const u=document.createElementNS(NS,'use');u.setAttribute('href','#i-'+n);s.append(u);return s;}
+function btn(label,ic,onclick,cls){return h('button',{type:'button',class:'btn '+(cls||''),onclick},ic?icon(ic):null,h('span',null,label));}
+function iconBtn(label,ic,onclick,cls){return h('button',{type:'button',class:'btn '+(cls||''),'aria-label':label,title:label,onclick},icon(ic));}
+function notify(msg,type){
+  const t=h('div',{class:'toast '+(type||'')},msg);
+  document.getElementById('toasts').append(t);
+  if(type==='error'){t.addEventListener('click',()=>t.remove());t.title='Cliquer pour fermer';}else setTimeout(()=>t.remove(),6000);
+}
+function fail(e){
+  const ae=toAppError(e);
+  if(ae.code==='WRITE-CONFLICT'){conflictPrompt(ae);return;}
+  notify(`${ae.title} : ${ae.message}${ae.action?' '+ae.action:''}`,'error');
+}
+const run=fn=>async(...a)=>{try{await fn(...a);}catch(e){fail(e);}};
+function focusTitle(){setTimeout(()=>document.getElementById('vt')?.focus(),0);}
+
+/* ====== Droits ====== */
+const rightsOf=p=>(S.db.rights.find(r=>r.profile===p)||DEFAULT_RIGHTS.find(r=>r.profile===p)).permissions;
+function can(p){
+  if(S.access!=='READY')return false;
+  if(p in ADMIN_ONLY)return S.profile==='admin';
+  return rightsOf(S.profile).includes(p);
+}
+function need(p){if(!can(p))throw new AppError('AUTH-FORBIDDEN','Action non autorisée','Votre profil ne permet pas cette action.','Changer de profil.');}
+
+/* ====== Crypto : PBKDF2 (Web Crypto), sel aléatoire par compte, aucun mot de passe en clair ====== */
+const enc=new TextEncoder();
+const b64e=u=>btoa(String.fromCharCode(...u));
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(pwd,salt,iter){
+  const k=await crypto.subtle.importKey('raw',enc.encode(pwd),'PBKDF2',false,['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},k,256));
+}
+async function makeCred(pwd){const salt=crypto.getRandomValues(new Uint8Array(16));return {salt:b64e(salt),hash:b64e(await derive(pwd,salt,CFG.iter)),iterations:CFG.iter};}
+function eq(a,b){if(a.length!==b.length)return false;let r=0;for(let i=0;i<a.length;i++)r|=a[i]^b[i];return r===0;}
+const DUMMY_SALT=new Uint8Array(16);
+async function verifyLogin(login,pwd,profile){
+  const l=String(login).trim().toLowerCase();
+  const acc=S.db.users.find(a=>a.login.toLowerCase()===l);
+  const hh=await derive(pwd,acc?b64d(acc.salt):DUMMY_SALT,acc?acc.iterations:CFG.iter); // même durée si le compte n'existe pas
+  return (acc&&acc.active&&acc.profiles.includes(profile)&&eq(hh,b64d(acc.hash)))?acc:null;
+}
+function pwdError(p,p2){
+  if(p.length<CFG.minPwd)return `Le mot de passe doit contenir au moins ${CFG.minPwd} caractères.`;
+  if(p.length>CFG.maxPwd)return `Le mot de passe ne doit pas dépasser ${CFG.maxPwd} caractères.`;
+  if(p2!==undefined&&p!==p2)return 'Les deux mots de passe sont différents.';
+  return null;
+}
+
+/* ====== IndexedDB : un seul object store « settings », clé « dataDirHandle » (R8) ====== */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('parcours_conseil',1);r.onupgradeneeded=()=>r.result.createObjectStore('settings');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbGet(k){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('settings').objectStore('settings').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+async function idbSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('settings','readwrite');t.objectStore('settings').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
+
+/* ====== Accès aux fichiers JSON ====== */
+async function readFile(name){
+  try{const f=await (await S.handle.getFileHandle(name)).getFile();return {text:await f.text(),mtime:f.lastModified};}
+  catch(e){if(e.name==='NotFoundError')return null;throw e;}
+}
+async function mtimeOf(name){
+  try{return (await (await S.handle.getFileHandle(name)).getFile()).lastModified;}
+  catch(e){if(e.name==='NotFoundError')return null;throw e;}
+}
+/* Charge tous les fichiers. users.json absent => état NEEDS_INIT (création du premier administrateur). */
+async function loadAll(){
+  const db={},mt={};
+  for(const [key,name] of Object.entries(FILES)){
+    const r=await readFile(name);
+    if(!r){db[key]=[];mt[key]=null;continue;}
+    let doc;
+    try{doc=JSON.parse(r.text);}catch(e){throw new AppError('DB-JSON_INVALID','Fichier illisible',`${name} n’est pas un JSON valide.`,'Restaurer une version précédente depuis OneDrive.');}
+    if(!doc||doc.version!==1||!Array.isArray(doc.data)||!doc.data.every(x=>x&&typeof x==='object'))
+      throw new AppError('DB-SCHEMA','Fichier invalide',`${name} ne respecte pas le format attendu { version: 1, updatedAt, data: [...] }.`,'Restaurer une version précédente depuis OneDrive.');
+    db[key]=doc.data;mt[key]=r.mtime;
+  }
+  if(!db.users.every(a=>typeof a.login==='string'&&a.salt&&a.hash&&Number.isInteger(a.iterations)&&Array.isArray(a.profiles)))
+    throw new AppError('DB-SCHEMA','Fichier invalide','users.json ne respecte pas le format attendu.','Restaurer une version précédente depuis OneDrive.');
+  S.db=db;S.mtime=mt;S.error=null;
+  S.access=mt.users===null?'NEEDS_INIT':'READY';
+}
+/* Écriture : contrôle de conflit (date de modification) puis écriture en une seule opération. */
+async function save(key,arr){
+  const name=FILES[key];
+  const current=await mtimeOf(name);
+  if(current!==S.mtime[key])
+    throw new AppError('WRITE-CONFLICT','Conflit de synchronisation',`Le fichier ${name} a été modifié depuis son chargement (autre poste ou synchronisation OneDrive). Votre modification n’a pas été enregistrée : rechargez les données puis recommencez.`);
+  const doc={version:1,updatedAt:new Date().toISOString(),data:arr};
+  const fh=await S.handle.getFileHandle(name,{create:true});
+  const w=await fh.createWritable();
+  await w.write(JSON.stringify(doc,null,2));
+  await w.close();
+  S.mtime[key]=(await fh.getFile()).lastModified;
+  S.db[key]=arr;
+}
+async function upsert(key,item){
+  need('content.manage');
+  const arr=S.db[key].slice();const i=arr.findIndex(x=>x.id===item.id);
+  if(i<0)arr.push(item);else arr[i]=item;
+  await save(key,arr);
+}
+async function reload(){
+  try{await loadAll();}catch(e){S.access='ERROR';S.error=toAppError(e);}
+  if(S.account){
+    const a=S.db.users.find(x=>x.id===S.account.id);
+    if(a&&a.active&&a.profiles.includes(S.profile))S.account=a;
+    else{logout('Votre compte n’est plus valide : retour au profil utilisateur.');return;}
+  }
+  render();
+}
+let conflictOpen=false;
+async function conflictPrompt(ae){
+  if(conflictOpen)return;conflictOpen=true;
+  const r=await formDialog({title:'Conflit de synchronisation',intro:ae.message,fields:[],submit:'Recharger les données'});
+  conflictOpen=false;
+  if(r)await reload();
+}
+
+/* ====== Boîtes de dialogue ====== */
+/* fields : {name,label,type(text|password|date|number|textarea|select|checkbox|custom),required,hint,value,max,options,build()} */
+function formDialog({title,intro,fields,submit,onSubmit,danger,wide}){
+  return new Promise(resolve=>{
+    const tid=rid(),err=h('p',{class:'err',role:'alert'}),form=h('form',{novalidate:true});
+    const dlg=h('dialog',{'aria-labelledby':tid,class:wide?'wide':null});
+    const get={},chk={},el={};
+    form.append(h('h2',{id:tid},title));
+    if(intro)form.append(h('p',null,intro));
+    for(const f of fields||[]){
+      const id=rid(),hid=id+'h';let ctl,wrap;
+      const common={id,name:f.name,required:f.required,autocomplete:f.autocomplete||'off','aria-describedby':f.hint?hid:null};
+      if(f.type==='custom'){
+        const api=f.build();ctl=api.el;get[f.name]=api.get;chk[f.name]=api.check;
+        wrap=h('fieldset',{class:'fld'},h('legend',null,f.label),ctl);
+      }else{
+        if(f.type==='select')ctl=h('select',common,f.options.map(o=>h('option',{value:o[0],selected:o[0]===f.value},o[1])));
+        else if(f.type==='textarea')ctl=h('textarea',{...common,rows:f.rows||4,maxlength:f.max},f.value||'');
+        else if(f.type==='checkbox')ctl=h('input',{...common,type:'checkbox',checked:!!f.value});
+        else ctl=h('input',{...common,type:f.type||'text',value:f.value==null?'':f.value,maxlength:f.max,pattern:f.pattern});
+        get[f.name]=f.type==='checkbox'?()=>ctl.checked:f.type==='password'?()=>ctl.value:()=>ctl.value.trim();
+        if(f.type==='checkbox')wrap=h('div',{class:'fld chk'},ctl,h('label',{for:id},f.label));
+        else wrap=h('div',{class:'fld'},h('label',{for:id},f.label+(f.required?' *':'')),ctl);
+      }
+      el[f.name]=ctl;
+      if(f.hint)wrap.append(h('span',{class:'hint',id:hid},f.hint));
+      form.append(wrap);
+    }
+    form.append(err);
+    const ok=h('button',{type:'submit',class:'btn '+(danger?'danger':'primary')},submit||'Valider');
+    form.append(h('div',{class:'dlgbtns'},h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Annuler'),ok));
+    form.addEventListener('submit',async ev=>{
+      ev.preventDefault();err.textContent='';
+      const v={};
+      for(const f of fields||[]){
+        const x=get[f.name]();v[f.name]=x;
+        if(f.required&&f.type!=='checkbox'&&f.type!=='custom'&&!x){err.textContent=`Le champ « ${f.label} » est obligatoire.`;el[f.name].focus();return;}
+        const m=chk[f.name]&&chk[f.name]();if(m){err.textContent=m;return;}
+      }
+      ok.disabled=true;
+      try{const m=onSubmit?await onSubmit(v):null;if(m){err.textContent=m;ok.disabled=false;return;}}
+      catch(e){
+        const ae=toAppError(e);ok.disabled=false;
+        if(ae.code==='WRITE-CONFLICT'){dlg.close();fail(ae);return;}
+        err.textContent=`${ae.title} — ${ae.message}`;return;
+      }
+      resolve(v);dlg.close();
+    });
+    dlg.addEventListener('close',()=>{dlg.remove();resolve(null);});
+    dlg.append(form);document.body.append(dlg);dlg.showModal();
+    const first=form.querySelector('input,select,textarea,button');if(first)first.focus();
+  });
+}
+const confirmDialog=(title,msg,danger)=>formDialog({title,intro:msg,fields:[],submit:'Confirmer',danger});
+
+/* Cases à cocher pour une liste [[id,libellé],...] */
+function checkGroup(options,selected){
+  const sel=new Set(selected||[]);
+  if(!options.length)return {el:h('p',{class:'hint'},'Aucun élément disponible.'),get:()=>[]};
+  const boxes=options.map(([id,label])=>{const c=h('input',{type:'checkbox',value:id,checked:sel.has(id)});return {c,node:h('label',null,c,h('span',null,label))};});
+  return {el:h('div',{class:'chkgrid'},boxes.map(b=>b.node)),get:()=>boxes.filter(b=>b.c.checked).map(b=>b.c.value)};
+}
+
+/* ====== R7 : modale de validation AVANT toute demande d'autorisation au navigateur ====== */
+function accessModal(title,text,label,action){
+  if(document.getElementById('acct'))return Promise.resolve();
+  return new Promise(resolve=>{
+    const err=h('p',{class:'err',role:'alert'});
+    const go=h('button',{type:'button',class:'btn primary'},icon('folder'),h('span',null,label));
+    const dlg=h('dialog',{'aria-labelledby':'acct-t',id:'acct'},h('h2',{id:'acct-t'},title),h('p',null,text),
+      h('p',{class:'hint'},'Le navigateur vous demandera ensuite de confirmer l’autorisation.'),err,
+      h('div',{class:'dlgbtns'},h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Plus tard'),go));
+    // L'action (showDirectoryPicker / requestPermission) est lancée directement dans le clic : geste utilisateur obligatoire.
+    go.addEventListener('click',async()=>{
+      go.disabled=true;err.textContent='';
+      try{await action();dlg.close();}
+      catch(e){
+        if(e&&e.name==='AbortError')err.textContent='Sélection annulée.';
+        else{const a=toAppError(e);err.textContent=`${a.title} — ${a.message} ${a.action}`;}
+        go.disabled=false;
+      }
+    });
+    dlg.addEventListener('close',()=>{dlg.remove();resolve();});
+    document.body.append(dlg);dlg.showModal();go.focus();
+  });
+}
+async function pickDirectory(){
+  const dir=await window.showDirectoryPicker({id:'parcours-data',mode:'readwrite'});
+  await idbSet('dataDirHandle',dir);
+  S.handle=dir;
+  try{await loadAll();}catch(e){S.access='ERROR';S.error=toAppError(e);}
+  render();
+}
+async function grantAccess(){
+  const p=await S.handle.requestPermission({mode:'readwrite'});
+  if(p!=='granted')throw new AppError('FS-PERMISSION_DENIED','Accès refusé','L’autorisation n’a pas été accordée.','Cliquer à nouveau et accepter.');
+  try{await loadAll();}catch(e){S.access='ERROR';S.error=toAppError(e);}
+  render();
+}
+const pickModal=()=>accessModal('Accès aux données','Cet ordinateur n’est pas encore relié aux données. Sélectionnez le dossier OneDrive synchronisé qui contient les fichiers JSON (une seule fois par navigateur).','Choisir le dossier OneDrive',pickDirectory);
+const grantModal=()=>accessModal('Accès aux données',`L’application doit accéder au dossier « ${S.handle.name} » pour fonctionner.`,'Autoriser l’accès aux données',grantAccess);
+async function retry(){
+  try{
+    if(await S.handle.queryPermission({mode:'readwrite'})!=='granted'){S.access='NEEDS_PERMISSION';render();return grantModal();}
+    await loadAll();
+  }catch(e){S.access='ERROR';S.error=toAppError(e);}
+  render();
+}
+async function ensureAccess(){
+  if(S.access==='NO_HANDLE')return pickModal();
+  if(S.access==='NEEDS_PERMISSION')return grantModal();
+  if(S.access==='ERROR')return S.handle?retry():pickModal();
+}
+/* Démarrage : relire le handle, queryPermission, modale si besoin */
+async function start(){
+  if(!window.showDirectoryPicker||!window.indexedDB||!crypto.subtle){S.access='NO_API';render();return;}
+  let hd=null;try{hd=await idbGet('dataDirHandle');}catch(e){console.warn(e);}
+  if(!hd){S.access='NO_HANDLE';render();ensureAccess();return;}
+  S.handle=hd;
+  try{
+    if(await hd.queryPermission({mode:'readwrite'})==='granted')await loadAll();
+    else{S.access='NEEDS_PERMISSION';render();ensureAccess();return;}
+  }catch(e){S.access='ERROR';S.error=toAppError(e);}
+  render();
+}
+
+/* ====== Profils et sessions (R4, R5, R6) ====== */
+function throttle(){const d=S.blockedUntil-Date.now();return d>0?`Trop de tentatives. Réessayez dans ${Math.ceil(d/1000)} s.`:null;}
+function loginResult(acc){
+  if(acc){S.failCount=0;return null;}
+  S.failCount++;S.blockedUntil=Date.now()+Math.min(30000,500*2**S.failCount);
+  return 'Identifiants incorrects.';
+}
+const tabsFor=()=>TABS.filter(t=>can(t[3]));
+function startSession(profile,acc){
+  S.profile=profile;S.account=acc;S.authAt=Date.now();
+  S.view=(tabsFor()[0]||['advice'])[0];
+  render();
+}
+function logout(msg){
+  S.profile='user';S.account=null;S.authAt=0;S.view='advice';
+  document.querySelectorAll('dialog[open]:not(#acct)').forEach(d=>d.close());
+  render();if(msg)notify(msg,'warn');
+}
+async function selectProfile(p){
+  if(p==='user'){if(S.profile!=='user')logout();return;}
+  if(S.profile===p)return;
+  if(S.access!=='READY'){
+    if(p!=='admin'){notify('Les données ne sont pas accessibles : connexion impossible.','warn');return;}
+    await ensureAccess();                       // sélection du dossier ou autorisation si nécessaire
+    if(S.access==='NEEDS_INIT'){await firstAdmin();return;}
+    if(S.access!=='READY')return;
+  }
+  let acc=null;
+  const r=await formDialog({title:`Connexion — ${PROFILES[p]}`,
+    fields:[{name:'login',label:'Identifiant',required:true,autocomplete:'username'},{name:'pwd',label:'Mot de passe',type:'password',required:true,autocomplete:'current-password'}],submit:'Se connecter',
+    onSubmit:async v=>{const w=throttle();if(w)return w;acc=await verifyLogin(v.login,v.pwd,p);return loginResult(acc);}});
+  if(!r||!acc)return;
+  startSession(p,acc);
+  if(acc.mustChange)await changeOwnPassword(true);
+}
+/* Premier compte administrateur si users.json n'existe pas */
+async function firstAdmin(){
+  let acc=null;
+  const r=await formDialog({title:'Créer le premier compte administrateur',intro:'Aucun compte n’existe dans ce dossier. Créez le premier compte administrateur ; les fichiers de données seront initialisés.',
+    fields:[{name:'login',label:'Identifiant',required:true,max:40,hint:'3 à 40 caractères : lettres, chiffres, . _ -',autocomplete:'username'},
+      {name:'name',label:'Nom affiché',required:true,max:80},
+      {name:'pwd',label:'Mot de passe',type:'password',required:true,hint:`${CFG.minPwd} caractères minimum (phrase de passe conseillée)`,autocomplete:'new-password'},
+      {name:'pwd2',label:'Confirmer le mot de passe',type:'password',required:true,autocomplete:'new-password'}],submit:'Créer',
+    onSubmit:async v=>{
+      if(!/^[A-Za-z0-9._-]{3,40}$/.test(v.login))return 'Identifiant invalide.';
+      const pe=pwdError(v.pwd,v.pwd2);if(pe)return pe;
+      acc=await initData(v);
+    }});
+  if(r&&acc){startSession('admin',acc);notify('Données initialisées.');}
+}
+async function initData(v){
+  await loadAll(); // relit les dates de modification des fichiers déjà présents
+  if(S.access==='READY')throw new AppError('DB-ALREADY_INIT','Données déjà initialisées','Un compte existe déjà dans ce dossier.','Se connecter avec ce compte.');
+  if(S.mtime.rights===null)await save('rights',DEFAULT_RIGHTS);
+  if(S.mtime.settings===null)await save('settings',[{key:'noProductMessage',value:DEFAULT_NO_PRODUCT}]);
+  for(const k of ['families','metadata','documents','products','journeys','rules'])if(S.mtime[k]===null)await save(k,[]);
+  const cred=await makeCred(v.pwd);
+  const acc={id:uid(),login:v.login,displayName:v.name,profiles:['admin'],active:true,mustChange:false,...cred};
+  await save('users',[acc]);   // users.json en dernier : tant qu'il manque, l'initialisation est reproposée
+  S.access='READY';
+  return acc;
+}
+async function changeOwnPassword(forced){
+  const r=await formDialog({title:forced?'Mot de passe à remplacer':'Changer mon mot de passe',intro:forced?'Votre mot de passe est temporaire. Choisissez-en un nouveau pour continuer.':null,
+    fields:[{name:'p1',label:'Nouveau mot de passe',type:'password',required:true,hint:`${CFG.minPwd} caractères minimum`,autocomplete:'new-password'},{name:'p2',label:'Confirmer',type:'password',required:true,autocomplete:'new-password'}],submit:'Enregistrer',
+    onSubmit:async v=>{const pe=pwdError(v.p1,v.p2);if(pe)return pe;
+      const cred=await makeCred(v.p1);const data=structuredClone(S.db.users);
+      Object.assign(data.find(x=>x.id===S.account.id),cred,{mustChange:false});
+      await save('users',data);S.account=S.db.users.find(x=>x.id===S.account.id);}});
+  if(r)notify('Mot de passe modifié.');
+  else if(forced)logout('Changement de mot de passe annulé : déconnecté.');
+}
+async function requireRecentAuth(){
+  if(Date.now()-S.authAt<5*60e3)return true;
+  const r=await formDialog({title:'Confirmer votre identité',intro:'Cette action sensible nécessite une authentification récente.',
+    fields:[{name:'pwd',label:'Mot de passe',type:'password',required:true,autocomplete:'current-password'}],submit:'Confirmer',
+    onSubmit:async v=>{const w=throttle();if(w)return w;const a=await verifyLogin(S.account.login,v.pwd,S.profile);return loginResult(a);}});
+  if(r)S.authAt=Date.now();
+  return !!r;
+}
+function profileDialog(){
+  const dlg=h('dialog',{'aria-labelledby':'pt'});
+  dlg.append(h('h2',{id:'pt'},'Choisir le profil'),
+    h('div',{class:'profbtn'},Object.keys(PROFILES).map(k=>h('button',{type:'button',class:'btn','aria-pressed':String(S.profile===k),onclick:()=>{dlg.close();selectProfile(k).catch(fail);}},icon(PROFILE_ICON[k]),h('span',null,PROFILES[k]+(S.profile===k?' (actif)':''))))),
+    h('div',{class:'dlgbtns'},h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fermer')));
+  dlg.addEventListener('close',()=>dlg.remove());
+  document.body.append(dlg);dlg.showModal();
+}
+
+/* ====== Dates de révision des documents ====== */
+/* « Dépassé » = date de révision strictement antérieure à la date du jour (une date absente est traitée comme dépassée). */
+const isOverdue=d=>!d.reviewDate||d.reviewDate<today();
+function docStats(){const o=S.db.documents.filter(isOverdue).length;return {ok:S.db.documents.length-o,overdue:o};}
+
+/* ====== Moteur de règles ====== */
+const metaById=id=>S.db.metadata.find(m=>m.id===id);
+function coerce(t,v){
+  if(v==null||v==='')return null;
+  if(t==='number'){const n=Number(String(v).replace(',','.'));return Number.isFinite(n)?n:null;}
+  if(t==='boolean')return v===true||v==='true';
+  if(t==='date')return String(v);
+  return String(v).trim().toLowerCase();
+}
+function leafMatch(l,eff){
+  const m=metaById(l.meta);if(!m)return false;
+  const a=coerce(m.type,eff[l.meta]);
+  if(l.op==='present')return a!==null;
+  if(l.op==='absent')return a===null;
+  if(a===null)return false;
+  if(l.op==='in')return String(l.value).split(',').map(s=>coerce(m.type,s)).includes(a);
+  const x=coerce(m.type,l.value);if(x===null)return false;
+  switch(l.op){
+    case 'eq':return a===x;case 'neq':return a!==x;
+    case 'lt':return a<x;case 'lte':return a<=x;case 'gt':return a>x;case 'gte':return a>=x;
+    case 'between':{const y=coerce(m.type,l.value2);return y!==null&&a>=x&&a<=y;}
+  }
+  return false;
+}
+/* Conditions : {mode:'all'|'any', items:[{meta,op,value,value2}]} ; aucune condition = toujours vrai */
+function condMatch(c,eff){
+  const it=(c&&c.items)||[];if(!it.length)return true;
+  return c.mode==='any'?it.some(l=>leafMatch(l,eff)):it.every(l=>leafMatch(l,eff));
+}
+function condText(c,empty){
+  const it=(c&&c.items)||[];if(!it.length)return empty;
+  return it.map(i=>{const m=metaById(i.meta);const none=i.op==='present'||i.op==='absent';
+    return `${m?m.label:'(métadonnée supprimée)'} ${OPS[i.op]||i.op}${none?'':' '+(i.op==='between'?`${i.value} et ${i.value2}`:i.value)}`;}).join(c.mode==='any'?' OU ':' ET ');
+}
+/* Réponses effectives : seules les métadonnées visibles (condition d'affichage vraie) comptent */
+function resolve(j,answers){
+  const eff={},vis=new Set();
+  for(const s of j.steps)for(const id of s.metadataIds){
+    const m=metaById(id);
+    if(m&&condMatch(m.showIf,eff)){vis.add(id);const a=answers[id];if(a!==undefined&&a!=='')eff[id]=a;}
+  }
+  return {eff,vis};
+}
+/* Règles évaluées par priorité croissante ; un produit est éligible si au moins une règle le désignant est vraie */
+function eligible(eff){
+  const prio=r=>Number.isFinite(+r.priority)?+r.priority:100;
+  const seen=new Set(),out=[];
+  for(const r of S.db.rules.slice().sort((a,b)=>prio(a)-prio(b)))
+    if(condMatch(r.condition,eff))for(const id of r.productIds||[]){
+      const p=S.db.products.find(x=>x.id===id);if(p&&!seen.has(id)){seen.add(id);out.push(p);}
+    }
+  return out;
+}
+function checkMeta(m,v){
+  v=(v==null?'':String(v)).trim();
+  if(v==='')return m.required?'Ce champ est obligatoire.':null;
+  const has=x=>x!==''&&x!=null;
+  if(m.type==='number'){
+    const n=Number(v.replace(',','.'));if(!Number.isFinite(n))return 'Saisir un nombre.';
+    if(has(m.min)&&n<Number(m.min))return `La valeur doit être supérieure ou égale à ${m.min}.`;
+    if(has(m.max)&&n>Number(m.max))return `La valeur doit être inférieure ou égale à ${m.max}.`;
+  }else if(m.type==='date'){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return 'Saisir une date valide.';
+    if(has(m.min)&&v<m.min)return `La date doit être postérieure ou égale au ${fmtDate(m.min)}.`;
+    if(has(m.max)&&v>m.max)return `La date doit être antérieure ou égale au ${fmtDate(m.max)}.`;
+  }else if(m.type==='text'){
+    if(has(m.max)&&v.length>Number(m.max))return `Maximum ${m.max} caractères.`;
+    if(m.pattern){let ok=true;try{ok=new RegExp('^(?:'+m.pattern+')$').test(v);}catch(e){}
+      if(!ok)return 'Format invalide'+(m.hint?` — ${m.hint}`:'')+'.';}
+  }else if(m.type==='list'&&!(m.options||[]).includes(v))return 'Valeur non reconnue.';
+  return null;
+}
+function boundsError(type,min,max){
+  const has=x=>x!=='';
+  if(type==='number'){
+    for(const x of [min,max])if(has(x)&&!Number.isFinite(Number(x)))return 'Minimum et maximum doivent être des nombres.';
+    if(has(min)&&has(max)&&Number(min)>Number(max))return 'Le minimum dépasse le maximum.';
+  }else if(type==='date'){
+    for(const x of [min,max])if(has(x)&&!/^\d{4}-\d{2}-\d{2}$/.test(x))return 'Les bornes d’une date s’écrivent AAAA-MM-JJ.';
+    if(has(min)&&has(max)&&min>max)return 'Le minimum dépasse le maximum.';
+  }else if(type==='text'&&has(max)&&!(Number.isInteger(Number(max))&&Number(max)>0))return 'La longueur maximale doit être un entier positif.';
+  return null;
+}
+
+/* ====== Éditeurs réutilisables : conditions et étapes ====== */
+function valCtl(m,op,val,label){
+  let el;
+  if(op==='in')el=h('input',{type:'text',placeholder:'valeur1, valeur2…'});
+  else if(m.type==='boolean')el=h('select',null,h('option',{value:'true'},'Oui'),h('option',{value:'false'},'Non'));
+  else if(m.type==='list')el=h('select',null,(m.options||[]).map(o=>h('option',{value:o},o)));
+  else el=h('input',{type:m.type==='number'?'number':m.type==='date'?'date':'text',step:m.type==='number'?'any':null});
+  el.setAttribute('aria-label',label);
+  if(val!=null&&val!=='')el.value=val;
+  return el;
+}
+function condEditor(init,metas){
+  if(!metas.length)return {el:h('p',{class:'hint'},'Aucune métadonnée disponible : créez-en d’abord.'),get:()=>({mode:'all',items:[]}),check:()=>null};
+  const mode=h('select',{'aria-label':'Combinaison des conditions'},h('option',{value:'all'},'Toutes les conditions doivent être vraies (ET)'),h('option',{value:'any'},'Au moins une condition doit être vraie (OU)'));
+  mode.value=init&&init.mode==='any'?'any':'all';
+  const rows=h('div'),apis=[];
+  const add=c=>{
+    const mSel=h('select',{'aria-label':'Métadonnée'},metas.map(m=>h('option',{value:m.id},m.label)));
+    const oSel=h('select',{'aria-label':'Opérateur'});
+    const vBox=h('span',{class:'vbox'});
+    let v1=null,v2=null;
+    const cur=()=>metas.find(m=>m.id===mSel.value);
+    const fillOps=()=>{const ops=OPS_BY_TYPE[cur().type],keep=oSel.value;oSel.replaceChildren(...ops.map(o=>h('option',{value:o},OPS[o])));if(ops.includes(keep))oSel.value=keep;};
+    const fillVal=(a,b)=>{
+      const m=cur(),op=oSel.value;v1=v2=null;vBox.replaceChildren();
+      if(op==='present'||op==='absent')return;
+      v1=valCtl(m,op,a,'Valeur');vBox.append(v1);
+      if(op==='between'){v2=valCtl(m,op,b,'Valeur maximale');vBox.append(' et ',v2);}
+    };
+    if(c&&metas.some(m=>m.id===c.meta))mSel.value=c.meta;
+    fillOps();if(c&&OPS_BY_TYPE[cur().type].includes(c.op))oSel.value=c.op;
+    fillVal(c&&c.value,c&&c.value2);
+    mSel.addEventListener('change',()=>{fillOps();fillVal();});
+    oSel.addEventListener('change',()=>fillVal());
+    const api={get:()=>({meta:mSel.value,op:oSel.value,value:v1?v1.value:'',value2:v2?v2.value:''})};
+    const row=h('div',{class:'condrow'},mSel,oSel,vBox,h('button',{type:'button',class:'btn','aria-label':'Retirer la condition',onclick:()=>{row.remove();apis.splice(apis.indexOf(api),1);}},icon('trash')));
+    apis.push(api);rows.append(row);
+  };
+  (init&&init.items||[]).forEach(add);
+  const el=h('div',null,mode,rows,h('button',{type:'button',class:'btn',onclick:()=>add()},icon('plus'),h('span',null,'Ajouter une condition')),
+    h('p',{class:'hint'},'Sans condition : toujours vrai.'));
+  return {el,get:()=>({mode:mode.value,items:apis.map(a=>a.get())}),
+    check:()=>{for(const a of apis){const c=a.get();
+      if(c.op!=='present'&&c.op!=='absent'&&String(c.value).trim()==='')return 'Chaque condition doit comporter une valeur.';
+      if(c.op==='between'&&String(c.value2).trim()==='')return 'Un intervalle nécessite deux valeurs.';}return null;}};
+}
+function stepsEditor(init,metas){
+  const list=h('ol',{class:'steps'});
+  const add=s=>{
+    const title=h('input',{type:'text','aria-label':'Titre de l’étape',placeholder:'Titre de l’étape',maxlength:80,value:s?s.title:''});
+    const cg=checkGroup(metas.map(m=>[m.id,m.label]),s?s.metadataIds:[]);
+    const li=h('li',null,h('div',{class:'stepbox'},title,h('span',{class:'hint'},'Métadonnées demandées à cette étape :'),cg.el,
+      h('div',{class:'bar'},
+        iconBtn('Monter l’étape','left',()=>{if(li.previousElementSibling)li.previousElementSibling.before(li);}),
+        iconBtn('Descendre l’étape','right',()=>{if(li.nextElementSibling)li.nextElementSibling.after(li);}),
+        iconBtn('Supprimer l’étape','trash',()=>li.remove(),'danger'))));
+    li._get=()=>({title:title.value.trim(),metadataIds:cg.get()});
+    list.append(li);
+  };
+  (init||[]).forEach(add);
+  const get=()=>[...list.children].map(li=>li._get());
+  return {el:h('div',null,list,h('button',{type:'button',class:'btn',onclick:()=>add()},icon('plus'),h('span',null,'Ajouter une étape'))),get,
+    check:()=>{const st=get();if(!st.length)return 'Ajouter au moins une étape.';
+      if(st.some(s=>!s.title))return 'Chaque étape doit avoir un titre.';
+      if(st.some(s=>!s.metadataIds.length))return 'Chaque étape doit comporter au moins une métadonnée.';return null;}};
+}
+
+/* ====== Gestion du contenu (profil gestionnaire) ====== */
+function usedBy(key,id){
+  const D=S.db,refs=c=>((c&&c.items)||[]).map(i=>i.meta);
+  if(key==='families')return D.products.filter(p=>p.familyId===id).map(p=>p.name);
+  if(key==='documents')return D.products.filter(p=>(p.documentIds||[]).includes(id)).map(p=>p.name);
+  if(key==='products')return D.rules.filter(r=>(r.productIds||[]).includes(id)).map(r=>r.name);
+  if(key==='metadata')return [...D.journeys.filter(j=>j.steps.some(s=>s.metadataIds.includes(id))).map(j=>j.name),
+    ...D.rules.filter(r=>refs(r.condition).includes(id)).map(r=>r.name),...D.metadata.filter(m=>m.id!==id&&refs(m.showIf).includes(id)).map(m=>m.label)];
+  return [];
+}
+async function removeItem(key,it,label){
+  need('content.manage');
+  const used=usedBy(key,it.id);
+  if(used.length){notify(`Suppression impossible : « ${label} » est utilisé par ${used.join(', ')}.`,'warn');return;}
+  if(!await confirmDialog('Supprimer cet élément ?',`« ${label} »`,true))return;
+  await save(key,S.db[key].filter(x=>x.id!==it.id));notify('Supprimé.');render();
+}
+function entityView(c){
+  const list=S.db[c.key];
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},c.title),
+    h('div',{class:'bar'},btn(c.newLabel,'plus',run(()=>c.form()),'primary')),
+    h('div',{class:'tw'},h('table',null,h('caption',null,`${list.length} élément(s)`),
+      h('thead',null,h('tr',null,[...c.cols.map(x=>x[0]),'Actions'].map(t=>h('th',{scope:'col'},t)))),
+      h('tbody',null,list.length?list.map(it=>h('tr',null,c.cols.map(x=>h('td',null,x[1](it))),
+        h('td',{class:'act'},...(c.actions?c.actions(it):[]),' ',iconBtn('Modifier '+c.label(it),'edit',run(()=>c.form(it))),' ',iconBtn('Supprimer '+c.label(it),'trash',run(()=>removeItem(c.key,it,c.label(it))),'danger'))))
+        :h('tr',null,h('td',{colspan:c.cols.length+1},'Aucun élément.'))))));
+}
+const famById=id=>S.db.families.find(f=>f.id===id);
+function famIcon(id){const f=famById(id);return h('span',{class:'fam',title:f?f.label:'Famille inconnue'},icon(f?f.icon:'star'),h('span',{class:'sr'},'Famille : '+(f?f.label:'inconnue')));}
+
+async function familyForm(f){
+  const b=f||{id:uid(),label:'',icon:'shield'};
+  const r=await formDialog({title:f?'Modifier la famille':'Nouvelle famille de produits',
+    fields:[{name:'label',label:'Libellé',required:true,max:80,value:b.label},{name:'icon',label:'Pictogramme',type:'select',options:FAM_ICONS,value:b.icon}],submit:'Enregistrer',
+    onSubmit:async v=>{await upsert('families',{...b,label:v.label,icon:v.icon});}});
+  if(r){notify('Enregistré.');render();}
+}
+const viewFamilies=()=>entityView({title:'Familles de produits',key:'families',newLabel:'Nouvelle famille',form:familyForm,label:f=>f.label,
+  cols:[['Libellé',f=>f.label],['Pictogramme',f=>h('span',null,famIcon(f.id),' ',(FAM_ICONS.find(x=>x[0]===f.icon)||[])[1]||f.icon)]]});
+
+const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s));
+async function documentForm(d){
+  const b=d||{id:uid(),title:'',url:'',reviewDate:''};
+  const r=await formDialog({title:d?'Modifier le document':'Nouveau document',
+    fields:[{name:'title',label:'Titre',required:true,max:120,value:b.title},
+      {name:'url',label:'Lien d’accès (https://…)',required:true,max:1000,value:b.url,hint:'Lien vers le document (par exemple un lien de partage OneDrive ou SharePoint).'},
+      {name:'reviewDate',label:'Date de révision du document',type:'date',required:true,value:b.reviewDate}],submit:'Enregistrer',
+    onSubmit:async v=>{
+      let u;try{u=new URL(v.url);}catch(e){return 'Lien invalide.';}
+      if(!/^https?:$/.test(u.protocol))return 'Le lien doit commencer par http:// ou https://.';
+      if(!validDate(v.reviewDate))return 'La date de révision est obligatoire.';
+      await upsert('documents',{...b,title:v.title,url:v.url,reviewDate:v.reviewDate});}});
+  if(r){notify('Enregistré.');render();}
+}
+/* Mettre à jour la date de révision acte que le document a été revu */
+async function reviewForm(d){
+  const r=await formDialog({title:'Actualiser la date de révision',intro:`« ${d.title} » — mettre à jour la date acte que le document a été revu. Date actuelle : ${fmtDate(d.reviewDate)}.`,
+    fields:[{name:'reviewDate',label:'Nouvelle date de révision',type:'date',required:true}],submit:'Enregistrer',
+    onSubmit:async v=>{if(!validDate(v.reviewDate))return 'Date invalide.';await upsert('documents',{...d,reviewDate:v.reviewDate});}});
+  if(r){
+    if(r.reviewDate<today())notify('Cette date reste antérieure à aujourd’hui : le document reste dépassé.','warn');else notify('Révision enregistrée.');
+    render();
+  }
+}
+const ovdMark=d=>h('span',{class:'ovd',title:'Date de révision dépassée'},icon('alert'),h('span',null,'Révision dépassée'));
+const viewDocuments=()=>entityView({title:'Documents',key:'documents',newLabel:'Nouveau document',form:documentForm,label:d=>d.title,
+  cols:[['Titre',d=>d.title],['Lien',d=>d.url],['Date de révision',d=>h('span',null,fmtDate(d.reviewDate),' ',isOverdue(d)?ovdMark(d):null)]],
+  actions:d=>[iconBtn('Actualiser la date de révision de '+d.title,'clock',run(()=>reviewForm(d)))]});
+
+function boundHint(){return 'Facultatif. Nombre pour un type nombre, date AAAA-MM-JJ pour un type date.';}
+async function metaForm(m){
+  const b=m||{id:uid(),label:'',type:'text',required:false,options:[],min:'',max:'',pattern:'',hint:'',showIf:{mode:'all',items:[]}};
+  const others=S.db.metadata.filter(x=>x.id!==b.id);
+  const r=await formDialog({wide:true,title:m?'Modifier la métadonnée':'Nouvelle métadonnée',
+    fields:[{name:'label',label:'Libellé (question posée)',required:true,max:100,value:b.label},
+      {name:'type',label:'Type de donnée',type:'select',options:Object.entries(TYPES),value:b.type},
+      {name:'required',label:'Saisie obligatoire',type:'checkbox',value:b.required},
+      {name:'options',label:'Valeurs possibles (type liste : une par ligne)',type:'textarea',value:(b.options||[]).join('\n')},
+      {name:'min',label:'Minimum',max:20,value:b.min,hint:boundHint()},
+      {name:'max',label:'Maximum',max:20,value:b.max,hint:boundHint()+' Pour un texte : longueur maximale.'},
+      {name:'pattern',label:'Format attendu (texte, expression régulière)',max:200,value:b.pattern,hint:'Facultatif. Exemple : [0-9]{5} pour un code postal.'},
+      {name:'hint',label:'Aide à la saisie',max:200,value:b.hint},
+      {name:'showIf',label:'Condition d’affichage selon les réponses précédentes',type:'custom',build:()=>condEditor(b.showIf,others)}],submit:'Enregistrer',
+    onSubmit:async v=>{
+      const opts=lines(v.options);
+      if(v.type==='list'&&!opts.length)return 'Un type liste nécessite au moins une valeur.';
+      const be=boundsError(v.type,v.min,v.max);if(be)return be;
+      if(v.type==='text'&&v.pattern){try{new RegExp('^(?:'+v.pattern+')$');}catch(e){return 'Expression régulière invalide.';}}
+      await upsert('metadata',{...b,label:v.label,type:v.type,required:v.required,options:v.type==='list'?opts:[],
+        min:v.type==='text'?'':v.min,max:v.max,pattern:v.type==='text'?v.pattern:'',hint:v.hint,showIf:v.showIf});}});
+  if(r){notify('Enregistré.');render();}
+}
+const viewMetadata=()=>entityView({title:'Métadonnées client',key:'metadata',newLabel:'Nouvelle métadonnée',form:metaForm,label:m=>m.label,
+  cols:[['Libellé',m=>m.label],['Type',m=>TYPES[m.type]],['Obligatoire',m=>m.required?'Oui':'Non'],['Affichage',m=>condText(m.showIf,'Toujours')]]});
+
+async function productForm(p){
+  if(!S.db.families.length){notify('Créez d’abord une famille de produits.','warn');return;}
+  const b=p||{id:uid(),name:'',familyId:S.db.families[0].id,description:'',keyPoints:[],salesArguments:[],vigilance:[],documentIds:[]};
+  const r=await formDialog({wide:true,title:p?'Modifier le produit':'Nouveau produit',
+    fields:[{name:'name',label:'Nom du produit',required:true,max:120,value:b.name},
+      {name:'familyId',label:'Famille de produits',type:'select',options:S.db.families.map(f=>[f.id,f.label]),value:b.familyId},
+      {name:'description',label:'Descriptif',type:'textarea',rows:5,max:3000,value:b.description},
+      {name:'keyPoints',label:'Points clés (un par ligne)',type:'textarea',value:(b.keyPoints||[]).join('\n')},
+      {name:'salesArguments',label:'Arguments de vente (un par ligne)',type:'textarea',value:(b.salesArguments||[]).join('\n')},
+      {name:'vigilance',label:'Points de vigilance (un par ligne)',type:'textarea',value:(b.vigilance||[]).join('\n')},
+      {name:'documentIds',label:'Documents associés',type:'custom',build:()=>checkGroup(S.db.documents.map(d=>[d.id,d.title]),b.documentIds)}],submit:'Enregistrer',
+    onSubmit:async v=>{await upsert('products',{...b,name:v.name,familyId:v.familyId,description:v.description,keyPoints:lines(v.keyPoints),
+      salesArguments:lines(v.salesArguments),vigilance:lines(v.vigilance),documentIds:v.documentIds});}});
+  if(r){notify('Enregistré.');render();}
+}
+const viewProducts=()=>entityView({title:'Produits',key:'products',newLabel:'Nouveau produit',form:productForm,label:p=>p.name,
+  cols:[['Nom',p=>p.name],['Famille',p=>h('span',null,famIcon(p.familyId),' ',(famById(p.familyId)||{}).label||'—')],['Documents',p=>String((p.documentIds||[]).length)]]});
+
+async function journeyForm(j){
+  if(!S.db.metadata.length){notify('Créez d’abord des métadonnées.','warn');return;}
+  const b=j||{id:uid(),name:'',description:'',steps:[]};
+  const r=await formDialog({wide:true,title:j?'Modifier le parcours':'Nouveau parcours',
+    fields:[{name:'name',label:'Nom du parcours',required:true,max:100,value:b.name},
+      {name:'description',label:'Description',type:'textarea',rows:3,max:500,value:b.description},
+      {name:'steps',label:'Étapes successives',type:'custom',build:()=>stepsEditor(b.steps,S.db.metadata)}],submit:'Enregistrer',
+    onSubmit:async v=>{await upsert('journeys',{...b,name:v.name,description:v.description,steps:v.steps});}});
+  if(r){notify('Enregistré.');render();}
+}
+const viewJourneys=()=>entityView({title:'Parcours',key:'journeys',newLabel:'Nouveau parcours',form:journeyForm,label:j=>j.name,
+  cols:[['Nom',j=>j.name],['Étapes',j=>j.steps.map(s=>s.title).join(' → ')]]});
+
+async function ruleForm(r0){
+  if(!S.db.metadata.length||!S.db.products.length){notify('Créez d’abord des métadonnées et des produits.','warn');return;}
+  const b=r0||{id:uid(),name:'',priority:100,productIds:[],condition:{mode:'all',items:[]}};
+  const r=await formDialog({wide:true,title:r0?'Modifier la règle':'Nouvelle règle d’éligibilité',
+    fields:[{name:'name',label:'Nom de la règle',required:true,max:100,value:b.name},
+      {name:'priority',label:'Priorité (les règles sont évaluées par ordre croissant)',type:'number',required:true,value:b.priority},
+      {name:'condition',label:'Conditions d’éligibilité',type:'custom',build:()=>condEditor(b.condition,S.db.metadata)},
+      {name:'productIds',label:'Produits rendus éligibles',type:'custom',build:()=>checkGroup(S.db.products.map(p=>[p.id,p.name]),b.productIds)}],submit:'Enregistrer',
+    onSubmit:async v=>{
+      if(!Number.isFinite(Number(v.priority)))return 'La priorité doit être un nombre.';
+      if(!v.productIds.length)return 'Choisir au moins un produit.';
+      await upsert('rules',{...b,name:v.name,priority:Number(v.priority),condition:v.condition,productIds:v.productIds});}});
+  if(r){notify('Enregistré.');render();}
+}
+const viewRules=()=>entityView({title:'Règles d’éligibilité',key:'rules',newLabel:'Nouvelle règle',form:ruleForm,label:r=>r.name,
+  cols:[['Nom',r=>r.name],['Priorité',r=>String(r.priority)],['Conditions',r=>condText(r.condition,'Toujours (aucune condition)')],
+    ['Produits',r=>(r.productIds||[]).map(id=>(S.db.products.find(p=>p.id===id)||{name:'(supprimé)'}).name).join(', ')]]});
+
+/* ====== Administration (profil administrateur) ====== */
+async function saveUsers(mut){
+  need('accounts.manage');
+  const data=structuredClone(S.db.users);mut(data);
+  if(!data.some(a=>a.active&&a.profiles.includes('admin')))throw new AppError('AUTH-LAST_ADMIN','Dernier administrateur','Il doit toujours rester au moins un administrateur actif.','Créer ou conserver un autre administrateur.');
+  await save('users',data);
+}
+async function accountForm(){
+  if(!await requireRecentAuth())return;
+  const r=await formDialog({title:'Nouveau compte',
+    fields:[{name:'login',label:'Identifiant',required:true,max:40,hint:'3 à 40 caractères : lettres, chiffres, . _ -'},{name:'name',label:'Nom affiché',required:true,max:80},
+      {name:'mgr',label:'Profil Gestionnaire',type:'checkbox',value:true},{name:'adm',label:'Profil Administrateur',type:'checkbox'},
+      {name:'pwd',label:'Mot de passe temporaire',type:'password',required:true,hint:`${CFG.minPwd} caractères minimum ; à remplacer à la première connexion`,autocomplete:'new-password'}],submit:'Créer',
+    onSubmit:async v=>{
+      if(!/^[A-Za-z0-9._-]{3,40}$/.test(v.login))return 'Identifiant invalide.';
+      if(!v.mgr&&!v.adm)return 'Choisir au moins un profil.';
+      const pe=pwdError(v.pwd);if(pe)return pe;
+      if(S.db.users.some(a=>a.login.toLowerCase()===v.login.toLowerCase()))return 'Cet identifiant existe déjà.';
+      const cred=await makeCred(v.pwd);
+      await saveUsers(d=>d.push({id:uid(),login:v.login,displayName:v.name,profiles:[v.mgr&&'manager',v.adm&&'admin'].filter(Boolean),active:true,mustChange:true,...cred}));}});
+  if(r){notify('Compte créé.');render();}
+}
+async function toggleAccount(a){
+  if(!await requireRecentAuth())return;
+  await saveUsers(d=>{const x=d.find(y=>y.id===a.id);x.active=!x.active;});render();
+}
+async function resetPassword(a){
+  if(!await requireRecentAuth())return;
+  const r=await formDialog({title:`Réinitialiser — ${a.login}`,fields:[{name:'pwd',label:'Nouveau mot de passe temporaire',type:'password',required:true,autocomplete:'new-password'}],submit:'Réinitialiser',
+    onSubmit:async v=>{const pe=pwdError(v.pwd);if(pe)return pe;const cred=await makeCred(v.pwd);await saveUsers(d=>Object.assign(d.find(y=>y.id===a.id),cred,{mustChange:true}));}});
+  if(r)notify('Mot de passe réinitialisé.');
+}
+function viewAccounts(){
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Comptes'),
+    h('div',{class:'bar'},btn('Nouveau compte','plus',run(accountForm),'primary')),
+    h('div',{class:'tw'},h('table',null,h('caption',null,`${S.db.users.length} compte(s)`),
+      h('thead',null,h('tr',null,['Identifiant','Nom','Profils','État','Actions'].map(t=>h('th',{scope:'col'},t)))),
+      h('tbody',null,S.db.users.map(a=>h('tr',null,h('td',null,a.login),h('td',null,a.displayName),h('td',null,a.profiles.map(p=>PROFILES[p]).join(', ')),h('td',null,a.active?'Actif':'Désactivé'),
+        h('td',{class:'act'},btn(a.active?'Désactiver':'Activer',null,run(()=>toggleAccount(a))),' ',btn('Réinitialiser le mot de passe','lock',run(()=>resetPassword(a))))))))));
+}
+function viewRights(){
+  const profs=Object.keys(PROFILES);
+  const saveRights=async()=>{
+    need('rights.manage');
+    await save('rights',profs.map(p=>({profile:p,permissions:Object.keys(PERMS).filter(k=>document.getElementById(`r_${p}_${k}`).checked)})));
+    notify('Droits enregistrés.');render();
+  };
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Droits des profils'),
+    h('div',{class:'tw'},h('table',null,h('caption',null,'Cocher les droits accordés à chaque profil.'),
+      h('thead',null,h('tr',null,h('th',{scope:'col'},'Droit'),profs.map(p=>h('th',{scope:'col'},PROFILES[p])))),
+      h('tbody',null,Object.entries(PERMS).map(([k,label])=>h('tr',null,h('th',{scope:'row'},label),
+        profs.map(p=>h('td',null,h('input',{type:'checkbox',id:`r_${p}_${k}`,checked:rightsOf(p).includes(k),'aria-label':`${label} — ${PROFILES[p]}`}))))),
+        Object.entries(ADMIN_ONLY).map(([k,label])=>h('tr',null,h('th',{scope:'row'},label),h('td',{colspan:3},'Administrateur uniquement')))))),
+    h('div',{class:'bar',style:'margin-top:12px'},btn('Enregistrer les droits','check',run(saveRights),'primary')));
+}
+function getSetting(k,d){const s=S.db.settings.find(x=>x.key===k);return (s&&s.value)||d;}
+function viewSettings(){
+  const ta=h('textarea',{id:'nopm',rows:4,maxlength:500},getSetting('noProductMessage',DEFAULT_NO_PRODUCT));
+  const saveMsg=async()=>{
+    need('settings.manage');
+    const v=ta.value.trim();if(!v){notify('Le message ne peut pas être vide.','warn');return;}
+    await save('settings',[...S.db.settings.filter(s=>s.key!=='noProductMessage'),{key:'noProductMessage',value:v}]);
+    notify('Message enregistré.');
+  };
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Message « aucun produit identifié »'),
+    h('div',{class:'card'},h('div',{class:'fld'},h('label',{for:'nopm'},'Message affiché lorsque aucun produit n’est éligible'),ta),
+      h('div',{class:'bar'},btn('Enregistrer','check',run(saveMsg),'primary'))));
+}
+async function changeFolder(){
+  need('folder.manage');
+  if(!await requireRecentAuth())return;
+  const before=S.handle;
+  await accessModal('Changer de dossier de données','Sélectionnez le dossier OneDrive qui contient (ou contiendra) les fichiers JSON.','Choisir le dossier OneDrive',pickDirectory);
+  if(S.handle!==before)logout('Dossier changé : reconnectez-vous.');
+}
+function viewData(){
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Données'),
+    h('div',{class:'card'},h('dl',{class:'kv'},h('dt',null,'Dossier'),h('dd',null,S.handle.name))),
+    h('div',{class:'tw'},h('table',null,h('caption',null,'Fichiers JSON du dossier'),
+      h('thead',null,h('tr',null,['Fichier','Éléments','Dernière modification'].map(t=>h('th',{scope:'col'},t)))),
+      h('tbody',null,Object.entries(FILES).map(([k,n])=>h('tr',null,h('td',null,n),h('td',null,String(S.db[k].length)),h('td',null,S.mtime[k]?fmtTs(S.mtime[k]):'absent')))))),
+    h('div',{class:'bar',style:'margin-top:12px'},btn('Changer de dossier','folder',run(changeFolder),'primary'),btn('Recharger','refresh',run(reload))));
+}
+
+/* ====== Parcours de conseil (tous profils autorisés) ====== */
+function startRun(id){S.run={journeyId:id,step:0,answers:{},errors:{},productId:null};render();focusTitle();}
+async function abandon(fn){if(await confirmDialog('Abandonner le parcours ?','Les informations saisies seront perdues.',true))fn();}
+function pickJourney(){
+  const js=S.db.journeys;
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Choisir un parcours'),
+    js.length?h('div',{class:'cards'},js.map(j=>h('article',{class:'card pcard'},h('h3',null,j.name),h('p',{class:'hint'},`${j.steps.length} étape(s)`),j.description?h('p',null,j.description):null,
+      h('button',{type:'button',class:'btn primary','aria-label':'Démarrer le parcours '+j.name,onclick:()=>startRun(j.id)},h('span',null,'Démarrer'),icon('right')))))
+    :h('div',{class:'card'},h('p',null,'Aucun parcours disponible.')));
+}
+const sig=s=>[...s].join('|');
+function field(j,m,vis,error,repaint){
+  const id='m_'+m.id,hid=id+'_h',eid=id+'_e',val=S.run.answers[m.id]??'';
+  const common={id,name:id,'aria-describedby':[m.hint?hid:'',error?eid:''].filter(Boolean).join(' ')||null,'aria-invalid':error?'true':null,'aria-required':m.required?'true':null};
+  let ctl;
+  if(m.type==='boolean')ctl=h('select',common,h('option',{value:''},'— Non renseigné —'),h('option',{value:'true'},'Oui'),h('option',{value:'false'},'Non'));
+  else if(m.type==='list')ctl=h('select',common,h('option',{value:''},'— Sélectionner —'),(m.options||[]).map(o=>h('option',{value:o},o)));
+  else ctl=h('input',{...common,type:m.type==='number'?'number':m.type==='date'?'date':'text',step:m.type==='number'?'any':null,maxlength:m.type==='text'&&m.max?m.max:null,value:val});
+  if(ctl.tagName==='SELECT')ctl.value=val;
+  const store=()=>{S.run.answers[m.id]=ctl.value;};           // les saisies sont conservées au fil du parcours
+  ctl.addEventListener('input',store);
+  ctl.addEventListener('change',()=>{store();
+    if(sig(resolve(j,S.run.answers).vis)!==sig(vis))repaint(ctl.tagName==='SELECT'?id:null); // champs dépendants : seuls les champs sont redessinés
+  });
+  return h('div',{class:'fld'},h('label',{for:id},m.label+(m.required?' *':'')),ctl,m.hint?h('span',{class:'hint',id:hid},m.hint):null,error?h('span',{class:'err',id:eid},error):null);
+}
+function go(i){S.run.errors={};S.run.step=i;render();focusTitle();}
+const stepMetas=(j,idx)=>{const {vis}=resolve(j,S.run.answers);return j.steps[idx].metadataIds.map(metaById).filter(m=>m&&vis.has(m.id));};
+function next(j,idx){
+  const metas=stepMetas(j,idx),errs={};
+  for(const m of metas){const e=checkMeta(m,S.run.answers[m.id]);if(e)errs[m.id]=e;}
+  S.run.errors=errs;
+  const bad=metas.find(m=>errs[m.id]);
+  if(bad){render();document.getElementById('m_'+bad.id)?.focus();return;}
+  go(idx+1);
+}
+function stepForm(j,idx){
+  const step=j.steps[idx];
+  const form=h('form',{novalidate:true,class:'card',onsubmit:e=>{e.preventDefault();next(j,idx);}});
+  const box=h('div');
+  const paint=focusId=>{
+    const {vis}=resolve(j,S.run.answers),errs=S.run.errors||{},metas=stepMetas(j,idx);
+    box.replaceChildren(...[
+      metas.some(m=>errs[m.id])?h('div',{class:'err',role:'alert'},'Merci de corriger : '+metas.filter(m=>errs[m.id]).map(m=>m.label).join(', ')+'.'):null,
+      metas.length?null:h('p',{class:'hint'},'Aucune information à saisir pour cette étape.'),
+      ...metas.map(m=>field(j,m,vis,errs[m.id],paint))].filter(Boolean));
+    if(focusId)document.getElementById(focusId)?.focus();
+  };
+  paint();
+  form.append(h('h2',null,step.title),box,h('div',{class:'dlgbtns'},idx>0?btn('Précédent','left',()=>go(idx-1)):null,
+    h('button',{type:'submit',class:'btn primary'},h('span',null,idx===j.steps.length-1?'Voir les produits éligibles':'Suivant'),icon('right'))));
+  return form;
+}
+function fmtAnswer(m,v){return m.type==='boolean'?(v==='true'?'Oui':'Non'):m.type==='date'?fmtDate(v):v;}
+function viewResults(j){
+  const {eff,vis}=resolve(j,S.run.answers),prods=eligible(eff);
+  const recap=[];for(const s of j.steps)for(const id of s.metadataIds){const m=metaById(id);if(m&&vis.has(id)&&eff[id]!==undefined)recap.push([m.label,fmtAnswer(m,eff[id])]);}
+  return h('div',null,
+    recap.length?h('details',{class:'card'},h('summary',null,'Informations saisies'),h('dl',{class:'kv',style:'margin-top:8px'},recap.map(([k,v])=>[h('dt',null,k),h('dd',null,v)]))):null,
+    prods.length?h('div',null,h('h2',null,`${prods.length} produit(s) éligible(s)`),
+      h('div',{class:'cards'},prods.map(p=>h('article',{class:'card pcard'},h('div',{class:'bar',style:'margin:0'},famIcon(p.familyId),h('div',null,h('h3',null,p.name),h('span',{class:'hint'},(famById(p.familyId)||{}).label||''))),
+        h('p',null,(p.description||'').length>160?p.description.slice(0,160)+'…':p.description),
+        h('button',{type:'button',class:'btn primary','aria-label':'Découvrir la solution : '+p.name,onclick:()=>{S.run.productId=p.id;render();focusTitle();}},h('span',null,'Découvrir la solution'),icon('right'))))))
+      :h('div',{class:'card',role:'status'},h('p',{class:'msg'},getSetting('noProductMessage',DEFAULT_NO_PRODUCT))),   // message paramétrable
+    h('div',{class:'dlgbtns'},btn('Précédent','left',()=>go(j.steps.length-1))));
+}
+function viewAdvice(){
+  if(S.run&&!S.db.journeys.some(j=>j.id===S.run.journeyId))S.run=null;
+  if(!S.run)return pickJourney();
+  const j=S.db.journeys.find(x=>x.id===S.run.journeyId),n=j.steps.length;
+  if(S.run.productId){const p=S.db.products.find(x=>x.id===S.run.productId);if(p)return viewFiche(p);S.run.productId=null;}
+  if(S.run.step>n)S.run.step=n;
+  const st=S.run.step;
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},j.name),
+    h('div',{class:'bar'},btn('Changer de parcours','left',()=>abandon(()=>{S.run=null;render();focusTitle();})),btn('Recommencer','refresh',()=>abandon(()=>startRun(j.id)))),
+    h('ol',{class:'stepper','aria-label':'Étapes du parcours'},[...j.steps.map(s=>s.title),'Produits éligibles'].map((t,i)=>h('li',{'aria-current':i===st?'step':null,class:i<st?'done':null},t))),
+    st===n?viewResults(j):stepForm(j,st));
+}
+
+/* ====== Fiche produit, documents, export / impression / partage (fiche uniquement) ====== */
+const ficheSections=p=>[{t:'Descriptif',text:p.description},{t:'Points clés',items:p.keyPoints},{t:'Arguments de vente',items:p.salesArguments},{t:'Points de vigilance',items:p.vigilance}];
+function ficheText(p){
+  const f=famById(p.familyId);
+  return [p.name,f?`Famille : ${f.label}`:'',...ficheSections(p).filter(s=>s.text||(s.items&&s.items.length)).map(s=>`\n${s.t}\n${s.text||s.items.map(i=>'- '+i).join('\n')}`)].filter(Boolean).join('\n');
+}
+function ficheHtml(p){
+  const f=famById(p.familyId);
+  const body=ficheSections(p).filter(s=>s.text||(s.items&&s.items.length)).map(s=>`<h2>${s.t}</h2>${s.text?`<p>${esc(s.text).replace(/\n/g,'<br>')}</p>`:`<ul>${s.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`}`).join('');
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(p.name)}</title><style>body{font:16px/1.5 system-ui,Arial,sans-serif;max-width:800px;margin:2rem auto;padding:0 1rem}h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:1.5rem}</style></head><body><h1>${esc(p.name)}</h1>${f?`<p><em>${esc(f.label)}</em></p>`:''}${body}</body></html>`;
+}
+function exportFiche(p){
+  const a=h('a',{href:URL.createObjectURL(new Blob([ficheHtml(p)],{type:'text/html;charset=utf-8'})),download:(p.name.replace(/[^\w-]+/g,'_')||'fiche')+'.html'});
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+async function shareFiche(p){
+  const text=ficheText(p);
+  if(navigator.share){try{await navigator.share({title:p.name,text});return;}catch(e){if(e.name==='AbortError')return;}}
+  try{await navigator.clipboard.writeText(text);notify('Fiche copiée dans le presse-papiers.');}
+  catch(e){await formDialog({title:'Partager la fiche',intro:'Copiez le texte ci-dessous pour le partager.',fields:[{name:'t',label:'Fiche produit',type:'textarea',rows:12,value:text}],submit:'Fermer'});}
+}
+/* Accès aux documents : droit contrôlé avant d'afficher le lien ET avant l'ouverture effective */
+function openDoc(d){need('documents.read');window.open(d.url,'_blank','noopener,noreferrer');}
+function docSection(p){
+  const sec=h('section',{class:'card noprint'},h('h2',null,'Documents associés'));
+  if(!can('documents.read')){sec.append(h('p',{class:'hint'},'Votre profil ne donne pas accès aux documents.'));return sec;}
+  const docs=(p.documentIds||[]).map(id=>S.db.documents.find(d=>d.id===id)).filter(Boolean);
+  if(!docs.length){sec.append(h('p',null,'Aucun document associé.'));return sec;}
+  sec.append(h('ul',null,docs.map(d=>h('li',null,
+    h('a',{href:d.url,target:'_blank',rel:'noopener noreferrer',onclick:ev=>{ev.preventDefault();try{openDoc(d);}catch(e){fail(e);}}},d.title,' ',icon('ext')),
+    ' ',isOverdue(d)?h('span',{class:'ovd'},icon('alert'),h('small',null,`Date de révision dépassée (${fmtDate(d.reviewDate)})`)):h('small',{class:'hint'},`Révision : ${fmtDate(d.reviewDate)}`)))));
+  return sec;
+}
+function viewFiche(p){
+  const f=famById(p.familyId);
+  return h('section',null,
+    h('div',{class:'bar noprint'},btn('Retour aux produits','left',()=>{S.run.productId=null;render();focusTitle();}),btn('Imprimer la fiche','print',()=>window.print()),
+      btn('Exporter la fiche','down',run(async()=>exportFiche(p))),btn('Partager la fiche','share',run(()=>shareFiche(p)))),
+    h('article',{class:'card',id:'fiche'},h('div',{class:'bar'},famIcon(p.familyId),h('div',null,h('h1',{tabindex:'-1',id:'vt',style:'margin:0'},p.name),h('span',{class:'hint'},f?f.label:''))),
+      ficheSections(p).map(s=>h('div',null,h('h2',null,s.t),
+        s.text?h('p',{class:'msg'},s.text):(s.items&&s.items.length?h('ul',null,s.items.map(i=>h('li',null,i))):h('p',{class:'hint'},'Non renseigné.'))))),
+    docSection(p));
+}
+
+/* ====== Rendu ====== */
+function render(){
+  const app=document.getElementById('app'),ready=S.access==='READY';
+  if(ready&&!tabsFor().some(t=>t[0]===S.view))S.view=(tabsFor()[0]||['advice'])[0];
+  const st=ready?docStats():null;
+  const header=h('header',null,
+    h('div',{class:'brand'},icon('route'),APP.name,h('small',null,'v'+APP.version)),
+    h('div',{class:'tools'},
+      S.handle?h('span',{class:'badge'},icon('folder'),S.handle.name):null,
+      // Badges de suivi des documents à réviser (recalculés à chaque rendu à partir de la date du jour)
+      ready?h('span',{class:'badges',role:'group','aria-label':'Documents à réviser'},h('span',{class:'hint'},'Documents à réviser :'),
+        h('span',{class:'badge'},icon('check'),`À jour : ${st.ok}`),
+        h('span',{class:'badge'+(st.overdue?' warn':'')},icon('alert'),`Dépassés : ${st.overdue}`)):null,
+      ready?btn('Actualiser','refresh',run(reload)):null,
+      h('button',{type:'button',class:'btn',onclick:profileDialog,'aria-haspopup':'dialog'},icon(PROFILE_ICON[S.profile]),h('span',null,'Profil : '+PROFILES[S.profile]+(S.account?` (${S.account.login})`:''))),
+      S.profile!=='user'?btn('Mon mot de passe','lock',run(()=>changeOwnPassword(false))):null,
+      S.profile!=='user'?btn('Déconnexion','logout',()=>logout()):null));
+  const tabs=ready?tabsFor():[];
+  const nav=tabs.length>1?h('nav',{'aria-label':'Navigation principale'},tabs.map(t=>h('button',{type:'button',class:'btn','aria-current':S.view===t[0]?'page':null,onclick:()=>{S.view=t[0];render();focusTitle();}},icon(t[2]),h('span',null,t[1])))):null;
+  const msg=(cls,ic,text,...btns)=>h('div',{class:'banner '+cls,role:cls==='error'?'alert':'status'},icon(ic),h('span',{class:'grow'},text),...btns);
+  const unavailable=extra=>h('div',{class:'card'},h('h1',null,'Données indisponibles'),extra);
+  const pick=btn('Administrateur : sélectionner le dossier','folder',run(pickModal));
+  let banner,main;
+  switch(S.access){
+    case 'READY':{
+      banner=null;
+      const views={advice:viewAdvice,journeys:viewJourneys,products:viewProducts,families:viewFamilies,documents:viewDocuments,metadata:viewMetadata,rules:viewRules,accounts:viewAccounts,rights:viewRights,settings:viewSettings,data:viewData};
+      main=views[S.view]();break;}
+    case 'LOADING':main=h('p',null,'Chargement…');break;
+    case 'NO_API':
+      banner=msg('error','alert','Navigateur non compatible : la File System Access API est indisponible.');
+      main=unavailable(h('p',null,'Cette application nécessite Chrome ou Edge récent, ouverte depuis un fichier local ou en HTTPS.'));break;
+    case 'NO_HANDLE':
+      banner=msg('warn','alert','Données non configurées, contactez l’administrateur.',pick);
+      main=unavailable(h('p',null,'Aucun dossier de données n’est relié à ce navigateur.'));break;
+    case 'NEEDS_PERMISSION':
+      banner=msg('warn','lock','Autorisation d’accès aux données requise.',btn('Autoriser l’accès','folder',run(grantModal),'primary'));
+      main=unavailable(h('p',null,'Validez l’accès au dossier de données pour continuer.'));break;
+    case 'NEEDS_INIT':
+      banner=msg('warn','alert','Données non configurées, contactez l’administrateur.',btn('Créer le premier compte administrateur','shield',run(firstAdmin),'primary'));
+      main=unavailable(h('p',null,'Le dossier sélectionné ne contient pas encore de données.'));break;
+    default:
+      banner=msg('error','alert',S.error?`${S.error.title}`:'Erreur',btn('Réessayer','refresh',run(retry)),pick);
+      main=unavailable(S.error?h('p',null,S.error.message,' ',S.error.action):null);
+  }
+  app.replaceChildren(...[header,nav,banner,h('main',{id:'main',tabindex:'-1'},main)].filter(Boolean));
+}
+
+window.addEventListener('unhandledrejection',e=>{e.preventDefault();fail(e.reason);});
+let lastDay=today();
+setInterval(()=>{if(today()!==lastDay){lastDay=today();render();}},60000); // les badges suivent le changement de jour
+render();
+start();
+</script>
+</body>
+</html>
