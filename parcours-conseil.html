@@ -140,7 +140,7 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}d
    ===================================================================== */
 
 /* ====== Configuration (aucune donnée métier) ====== */
-const APP = {name:'Parcours de conseil', version:'1.0.0'};
+const APP = {name:'Parcours de conseil', version:'1.0.1'};
 const CFG = {iter:600000, minPwd:12, maxPwd:128};
 const PROFILES = {user:'Utilisateur', manager:'Gestionnaire', admin:'Administrateur'}; // R4
 const PROFILE_ICON = {user:'user', manager:'brief', admin:'shield'};
@@ -228,7 +228,7 @@ const run=fn=>async(...a)=>{try{await fn(...a);}catch(e){fail(e);}};
 function focusTitle(){setTimeout(()=>document.getElementById('vt')?.focus(),0);}
 
 /* ====== Droits ====== */
-const rightsOf=p=>(S.db.rights.find(r=>r.profile===p)||DEFAULT_RIGHTS.find(r=>r.profile===p)).permissions;
+const rightsOf=p=>{const r=S.db.rights.find(x=>x.profile===p)||DEFAULT_RIGHTS.find(x=>x.profile===p);return Array.isArray(r.permissions)?r.permissions:[];};
 function can(p){
   if(S.access!=='READY')return false;
   if(p in ADMIN_ONLY)return S.profile==='admin';
@@ -288,8 +288,18 @@ async function loadAll(){
   }
   if(!db.users.every(a=>typeof a.login==='string'&&a.salt&&a.hash&&Number.isInteger(a.iterations)&&Array.isArray(a.profiles)))
     throw new AppError('DB-SCHEMA','Fichier invalide','users.json ne respecte pas le format attendu.','Restaurer une version précédente depuis OneDrive.');
+  normalize(db);
   S.db=db;S.mtime=mt;S.error=null;
   S.access=mt.users===null?'NEEDS_INIT':'READY';
+}
+/* Tolère un JSON modifié à la main : valeurs manquantes remplacées par des valeurs vides valides */
+function normalize(db){
+  const arr=x=>Array.isArray(x)?x:[];
+  const cond=c=>({mode:c&&c.mode==='any'?'any':'all',items:arr(c&&c.items)});
+  db.journeys.forEach(j=>{j.steps=arr(j.steps).map(s=>({...s,title:s.title||'',metadataIds:arr(s.metadataIds)}));});
+  db.rules.forEach(r=>{r.productIds=arr(r.productIds);r.condition=cond(r.condition);});
+  db.metadata.forEach(m=>{m.options=arr(m.options);m.showIf=cond(m.showIf);if(!TYPES[m.type])m.type='text';});
+  db.products.forEach(p=>{for(const k of ['keyPoints','salesArguments','vigilance','documentIds'])p[k]=arr(p[k]);});
 }
 /* Écriture : contrôle de conflit (date de modification) puis écriture en une seule opération. */
 async function save(key,arr){
@@ -506,6 +516,9 @@ async function firstAdmin(){
 }
 async function initData(v){
   await loadAll(); // relit les dates de modification des fichiers déjà présents
+  const ours=new Set(Object.values(FILES));let foreign=false,known=false;
+  for await(const [n] of S.handle.entries()){if(ours.has(n))known=true;else foreign=true;}
+  if(foreign&&!known)throw new AppError('DB-NOT_EMPTY','Dossier non vide','Ce dossier contient d’autres fichiers et aucune donnée de l’application.','Choisir un dossier vide ou dédié.');
   if(S.access==='READY')throw new AppError('DB-ALREADY_INIT','Données déjà initialisées','Un compte existe déjà dans ce dossier.','Se connecter avec ce compte.');
   if(S.mtime.rights===null)await save('rights',DEFAULT_RIGHTS);
   if(S.mtime.settings===null)await save('settings',[{key:'noProductMessage',value:DEFAULT_NO_PRODUCT}]);
@@ -867,7 +880,9 @@ async function accountForm(){
 }
 async function toggleAccount(a){
   if(!await requireRecentAuth())return;
-  await saveUsers(d=>{const x=d.find(y=>y.id===a.id);x.active=!x.active;});render();
+  await saveUsers(d=>{const x=d.find(y=>y.id===a.id);x.active=!x.active;});
+  if(S.account&&a.id===S.account.id&&!S.db.users.find(x=>x.id===a.id).active){logout('Votre compte a été désactivé.');return;}
+  render();
 }
 async function resetPassword(a){
   if(!await requireRecentAuth())return;
@@ -947,10 +962,11 @@ function field(j,m,vis,error,repaint){
   else ctl=h('input',{...common,type:m.type==='number'?'number':m.type==='date'?'date':'text',step:m.type==='number'?'any':null,maxlength:m.type==='text'&&m.max?m.max:null,value:val});
   if(ctl.tagName==='SELECT')ctl.value=val;
   const store=()=>{S.run.answers[m.id]=ctl.value;};           // les saisies sont conservées au fil du parcours
-  ctl.addEventListener('input',store);
-  ctl.addEventListener('change',()=>{store();
-    if(sig(resolve(j,S.run.answers).vis)!==sig(vis))repaint(ctl.tagName==='SELECT'?id:null); // champs dépendants : seuls les champs sont redessinés
-  });
+  // Saisie conservée à chaque frappe ; si elle change la visibilité d'autres champs, seuls les champs sont redessinés
+  // (immédiatement, pour éviter un décalage de mise en page entre l'appui et le relâchement d'un clic sur « Suivant »).
+  const sync=()=>{store();if(sig(resolve(j,S.run.answers).vis)!==sig(vis))repaint(id);};
+  ctl.addEventListener('input',sync);
+  ctl.addEventListener('change',sync);
   return h('div',{class:'fld'},h('label',{for:id},m.label+(m.required?' *':'')),ctl,m.hint?h('span',{class:'hint',id:hid},m.hint):null,error?h('span',{class:'err',id:eid},error):null);
 }
 function go(i){S.run.errors={};S.run.step=i;render();focusTitle();}
@@ -973,7 +989,7 @@ function stepForm(j,idx){
       metas.some(m=>errs[m.id])?h('div',{class:'err',role:'alert'},'Merci de corriger : '+metas.filter(m=>errs[m.id]).map(m=>m.label).join(', ')+'.'):null,
       metas.length?null:h('p',{class:'hint'},'Aucune information à saisir pour cette étape.'),
       ...metas.map(m=>field(j,m,vis,errs[m.id],paint))].filter(Boolean));
-    if(focusId)document.getElementById(focusId)?.focus();
+    if(focusId){const f=document.getElementById(focusId);if(f){f.focus();try{f.setSelectionRange(f.value.length,f.value.length);}catch(e){}}}
   };
   paint();
   form.append(h('h2',null,step.title),box,h('div',{class:'dlgbtns'},idx>0?btn('Précédent','left',()=>go(idx-1)):null,
@@ -1018,7 +1034,7 @@ function ficheHtml(p){
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(p.name)}</title><style>body{font:16px/1.5 system-ui,Arial,sans-serif;max-width:800px;margin:2rem auto;padding:0 1rem}h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:1.5rem}</style></head><body><h1>${esc(p.name)}</h1>${f?`<p><em>${esc(f.label)}</em></p>`:''}${body}</body></html>`;
 }
 function exportFiche(p){
-  const a=h('a',{href:URL.createObjectURL(new Blob([ficheHtml(p)],{type:'text/html;charset=utf-8'})),download:(p.name.replace(/[^\w-]+/g,'_')||'fiche')+'.html'});
+  const a=h('a',{href:URL.createObjectURL(new Blob([ficheHtml(p)],{type:'text/html;charset=utf-8'})),download:(p.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w-]+/g,'_')||'fiche')+'.html'});
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 async function shareFiche(p){
@@ -1028,14 +1044,18 @@ async function shareFiche(p){
   catch(e){await formDialog({title:'Partager la fiche',intro:'Copiez le texte ci-dessous pour le partager.',fields:[{name:'t',label:'Fiche produit',type:'textarea',rows:12,value:text}],submit:'Fermer'});}
 }
 /* Accès aux documents : droit contrôlé avant d'afficher le lien ET avant l'ouverture effective */
-function openDoc(d){need('documents.read');window.open(d.url,'_blank','noopener,noreferrer');}
+const safeUrl=u=>{try{return /^https?:$/.test(new URL(u).protocol);}catch(e){return false;}};
+function openDoc(d){
+  need('documents.read');
+  if(!safeUrl(d.url))throw new AppError('DOC-URL','Lien invalide','Le lien de ce document n’est pas une adresse http(s).','Contacter le gestionnaire.');
+  window.open(d.url,'_blank','noopener,noreferrer');}
 function docSection(p){
   const sec=h('section',{class:'card noprint'},h('h2',null,'Documents associés'));
   if(!can('documents.read')){sec.append(h('p',{class:'hint'},'Votre profil ne donne pas accès aux documents.'));return sec;}
   const docs=(p.documentIds||[]).map(id=>S.db.documents.find(d=>d.id===id)).filter(Boolean);
   if(!docs.length){sec.append(h('p',null,'Aucun document associé.'));return sec;}
   sec.append(h('ul',null,docs.map(d=>h('li',null,
-    h('a',{href:d.url,target:'_blank',rel:'noopener noreferrer',onclick:ev=>{ev.preventDefault();try{openDoc(d);}catch(e){fail(e);}}},d.title,' ',icon('ext')),
+    h('a',{href:safeUrl(d.url)?d.url:null,target:'_blank',rel:'noopener noreferrer',onclick:ev=>{ev.preventDefault();try{openDoc(d);}catch(e){fail(e);}}},d.title,' ',icon('ext')),
     ' ',isOverdue(d)?h('span',{class:'ovd'},icon('alert'),h('small',null,`Date de révision dépassée (${fmtDate(d.reviewDate)})`)):h('small',{class:'hint'},`Révision : ${fmtDate(d.reviewDate)}`)))));
   return sec;
 }
@@ -1077,7 +1097,8 @@ function render(){
     case 'READY':{
       banner=null;
       const views={advice:viewAdvice,journeys:viewJourneys,products:viewProducts,families:viewFamilies,documents:viewDocuments,metadata:viewMetadata,rules:viewRules,accounts:viewAccounts,rights:viewRights,settings:viewSettings,data:viewData};
-      main=views[S.view]();break;}
+      const tab=TABS.find(t=>t[0]===S.view);
+      main=tab&&can(tab[3])?views[S.view]():h('div',{class:'card'},h('h1',null,'Accès non autorisé'),h('p',null,'Votre profil ne donne accès à aucune fonction de l’application.'));break;}
     case 'LOADING':main=h('p',null,'Chargement…');break;
     case 'NO_API':
       banner=msg('error','alert','Navigateur non compatible : la File System Access API est indisponible.');
