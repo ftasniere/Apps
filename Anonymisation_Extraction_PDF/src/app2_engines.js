@@ -156,7 +156,7 @@ function nirOk(v){
 }
 /* Règles intégrées : activables / désactivables dans « Règles DCP » (dcp-rules.json). group = groupe capturé à masquer. */
 const BUILTIN_RULES=[
-  {id:'EMAIL',type:'EMAIL',label:'Adresses électroniques',enabled:true,re:/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g},
+  {id:'EMAIL',type:'EMAIL',label:'Adresses électroniques',enabled:true,re:/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/gu},
   {id:'TEL',type:'TELEPHONE',label:'Téléphones (France)',enabled:true,re:/(?<![\d])(?:(?:\+|00)33[\s.]?(?:\(0\))?[\s.]?[1-9]|0[1-9])(?:[\s.-]?\d{2}){4}(?!\d)/g},
   {id:'NIR',type:'NIR',label:'Numéro de sécurité sociale (NIR)',enabled:true,re:/(?<![\d])[12]\s?\d{2}\s?(?:0[1-9]|1[0-2]|[2-9]\d)\s?(?:\d{2}|2[AB])\s?\d{3}\s?\d{3}(?:\s?\d{2})?(?![\d])/g,check:nirOk},
   {id:'IBAN',type:'IBAN',label:'IBAN (clé contrôlée)',enabled:true,re:/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,3})?\b/g,check:ibanOk},
@@ -164,7 +164,7 @@ const BUILTIN_RULES=[
   {id:'NAISS',type:'DATE_NAISSANCE',label:'Dates de naissance (après « né le », « date de naissance »…)',enabled:true,
     re:new RegExp(`(?:n[ée]e?(?:\\(e\\))?\\s+le|date\\s+de\\s+naissance|n[ée]e?\\s+en)\\s*:?\\s*(\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-]\\d{2,4}|\\d{1,2}(?:er)?\\s+(?:${MOIS})\\s+\\d{4})`,'giu'),group:1},
   {id:'CIVIL',type:'PERSONNE',label:'Personnes précédées d’une civilité (M., Mme, Dr…)',enabled:true,
-    re:new RegExp(`(?<![\\p{L}])(?:M\\.|Mr\\.?|MM\\.|Mme|Mmes|Mlle|Madame|Monsieur|Mademoiselle|Maître|Me|Dr|Docteur|Pr|Professeur)\\s+(${NAMEW}(?:\\s+${NAMEW}){0,3})`,'gu'),group:1},
+    re:new RegExp(`(?<![\\p{L}])(?:M\\.|Mr\\.?|MM\\.|Mme|Mmes|Mlle|Madame|Monsieur|Mademoiselle|Maître|Me|Dr|Docteur|Pr|Professeur)[ \\t]+(${NAMEW}(?:[ \\t]+${NAMEW}){0,3})`,'gu'),group:1},
   {id:'LIBNOM',type:'PERSONNE',label:'Noms après un libellé (Nom :, Prénom :, Patient :…)',enabled:true,
     re:new RegExp(`(?<![\\p{L}])(?:${LABELS_NOM})\\s*:\\s*(${NAMEW}(?:[ \\t]+${NAMEW}){0,3})`,'gu'),group:1},
   {id:'ADR',type:'ADRESSE',label:'Adresses (numéro et voie)',enabled:true,
@@ -175,7 +175,16 @@ const BUILTIN_RULES=[
   {id:'DATE',type:'DATE',label:'Toutes les dates',enabled:false,re:new RegExp(`\\b(?:\\d{1,2}[\\/.]\\d{1,2}[\\/.]\\d{2,4}|\\d{1,2}(?:er)?\\s+(?:${MOIS})\\s+\\d{4})\\b`,'giu')},
   {id:'SIRET',type:'SIRET',label:'SIREN / SIRET (entreprises individuelles)',enabled:false,re:/(?<![\d])\d{3}\s?\d{3}\s?\d{3}(?:\s?\d{5})?(?![\d])/g,check:v=>luhn(v.replace(/\D/g,''))}];
 /* Mots jamais propagés seuls (faux positifs fréquents) */
-const STOP=new Set(['monsieur','madame','mademoiselle','docteur','maitre','le','la','les','de','du','des','et','rue','avenue','page','date','nom','prenom','france','paris']);
+const LABEL_WORDS=new Set(['adresse','patient','patiente','assure','assuree','beneficiaire','souscripteur','titulaire','demandeur','signataire','client','cliente',
+  'nom','prenom','prenoms','date','naissance','ne','nee','tel','telephone','mobile','fax','courriel','email','mail','iban','bic','numero','n','sexe','age',
+  'profession','objet','motif','observations','diagnostic','signature','fait','lieu','ville','code','postal','reference','dossier','contact','compte','carte','vehicule']);
+const STOP=new Set(['monsieur','madame','mademoiselle','docteur','maitre','le','la','les','de','du','des','et','rue','avenue','page','france','paris',...LABEL_WORDS]);
+/* Un nom capturé ne doit pas se terminer par un libellé du formulaire (« Martin Adresse » → « Martin »). */
+function trimLabelWords(v){
+  const t=v.split(/\s+/);
+  while(t.length&&LABEL_WORDS.has(fold(t[t.length-1])))t.pop();
+  return t.join(' ');
+}
 
 /* Règles effectives = règles intégrées (état lu dans dcp-rules.json) + règles personnalisées (regex, dictionnaires). */
 function effectiveRules(){
@@ -196,7 +205,8 @@ function runRule(r,text){
   const out=[];re.lastIndex=0;let m,guard=0;
   while((m=re.exec(text))&&guard++<20000){
     if(m[0]==='') {re.lastIndex++;continue;}
-    const v=(r.group&&!r.whole&&m[r.group])?m[r.group]:(r.kind==='regex'&&m[1]?m[1]:m[0]);
+    let v=(r.group&&!r.whole&&m[r.group])?m[r.group]:(r.kind==='regex'&&m[1]?m[1]:m[0]);
+    if(r.type==='PERSONNE'&&r.kind==='builtin'){v=trimLabelWords(v);if(!v)continue;}
     if(r.check&&!r.check(v))continue;
     out.push(v);
   }

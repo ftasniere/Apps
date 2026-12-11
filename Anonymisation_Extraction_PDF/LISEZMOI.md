@@ -1,4 +1,4 @@
-# Anonymisation & Extraction PDF — v2.0.0
+# Anonymisation & Extraction PDF — v2.0.1
 
 Application locale (`file://`), sans serveur, sans base de données, sans réseau.
 

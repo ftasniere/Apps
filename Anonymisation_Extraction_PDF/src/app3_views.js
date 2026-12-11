@@ -762,9 +762,26 @@ const TABS=[
   ['data','Données','db',()=>canData('folder.manage')],
   ['diag','Diagnostic','cpu',()=>true]];
 const VIEWS={anon:viewAnon,models:viewModels,batch:viewBatch,rules:viewRules,rights:viewRights,accounts:viewAccounts,audit:viewAudit,data:viewData,diag:viewDiag};
+/* Mémorise l'élément focalisé dans #app (par id, sinon par chemin dans l'arbre) pour le retrouver après reconstruction. */
+function focusSnapshot(app){
+  const el=document.activeElement;
+  if(!el||el===document.body||el===app||!app.contains(el))return null;
+  if(el.id)return {id:el.id};
+  const path=[];
+  for(let n=el;n!==app;n=n.parentNode)path.unshift(Array.prototype.indexOf.call(n.parentNode.children,n));
+  return {path,tag:el.tagName};
+}
+function focusRestore(app,snap){
+  if(!snap)return;
+  let el=null;
+  if(snap.id)el=document.getElementById(snap.id);
+  else{el=app;for(const i of snap.path){el=el&&el.children[i];}if(el&&el.tagName!==snap.tag)el=null;}
+  if(el&&typeof el.focus==='function'&&!el.disabled)el.focus({preventScroll:true});
+}
 function render(){
   const app=document.getElementById('app');
   const keep={};app.querySelectorAll('[data-keep]').forEach(el=>keep[el.dataset.keep]=el.scrollTop);
+  const snap=focusSnapshot(app),sy=window.scrollY;
   const rw=S.access==='READY'&&(can('models.write')||can('rules.write')||can('accounts.manage')||can('rights.manage')||can('rights.user'));
   const header=h('header',null,
     h('div',{class:'brand'},icon('shield'),APP.name,h('small',null,'v'+APP.version)),
@@ -794,6 +811,8 @@ function render(){
   try{main=VIEWS[S.view]();}catch(e){console.error(e);main=h('div',{class:'card'},h('p',{class:'st-err'},'Erreur d’affichage : '+toAppError(e).message));}
   app.replaceChildren(header,nav,banner,h('main',{id:'main',tabindex:'-1'},main));
   app.querySelectorAll('[data-keep]').forEach(el=>{if(keep[el.dataset.keep])el.scrollTop=keep[el.dataset.keep];});
+  focusRestore(app,snap);
+  if(window.scrollY!==sy)window.scrollTo(0,sy);
 }
 
 /* Effacement des données métier en mémoire à la fermeture de l'onglet */
