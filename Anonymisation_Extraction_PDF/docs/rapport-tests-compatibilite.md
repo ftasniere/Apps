@@ -55,6 +55,18 @@ Environnement : Chrome for Testing 158 (headless, Linux), page servie en `http:/
 
 Non testé : deux **vrais postes** sur un vrai OneDrive (délais de synchronisation, copies en conflit) ; une vérification pendant une synchronisation incomplète peut signaler à tort des événements « supprimés » (le message invite à réessayer).
 
+### Version 2.2.0 — noms sans civilité
+
+| Test | Résultat |
+|---|---|
+| 10 phrases avec noms sans civilité (prénoms composés, particules, NOM Prénom, titres en majuscules, relations) | 10/10 détectées |
+| 8 textes sans personne (formules de politesse, institutions, voies, noms communs homonymes de prénoms) | 7/8 sans faux positif ; le 8e contient « Charles de Gaulle » (personne réelle) |
+| Propagation sensible à la casse (« Marie Petit » puis « le petit chat marie sa fille ») | seuls les noms propres sont masqués |
+| Corpus de contrôle : 7 fichiers de documentation française (30 000 caractères) | 0 faux positif |
+| Non-régression : PDF d'exemple (14 DCP), scans, lot, cas de la v2.0.1 | identiques |
+
+Non testé : taux de détection et de faux positifs sur de vrais documents (courriers, comptes rendus, dossiers). Les phrases de test sont écrites pour cette recette ; mesurer sur un échantillon représentatif, notamment avec des noms d'origines variées absents du dictionnaire.
+
 Tests du socle de données (File System Access API simulée avec un dossier OPFS, servi en local pour le test, car OPFS est interdit en `file://`) :
 
 | Test | Résultat |

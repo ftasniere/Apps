@@ -1,0 +1,49 @@
+# Prénoms courants en France (français, régionaux, maghrébins, d'Afrique de l'Ouest, d'Europe du Sud et de l'Est, anglo-saxons).
+# Un prénom ou plusieurs par ligne, séparés par des espaces. Accents conservés (comparaison insensible aux accents et à la casse).
+# Préfixe « ~ » : prénom AMBIGU (aussi un nom commun, un lieu ou un adjectif : Rose, Marine, Olive…). Il n'est PAS détecté seul par la règle
+# « prénom + nom » ni propagé dans le document ; il reste détecté après une civilité ou un libellé (« Mme Rose Petit », « Nom : Marine Petit »).
+# Les prénoms composés (Jean-Pierre, Anne-Sophie…) sont reconnus dès que chaque partie figure dans la liste.
+#
+# --- Masculins
+adam adrien alain alexandre alexis alfred alphonse amaury ambroise anatole andré andréas antoine anthony arnaud arthur aurélien axel
+baptiste barnabé bastien benjamin benoît bernard bertrand boris brice bruno cédric charles christian christophe claude ~clément clovis colin corentin cyril cyrille
+damien daniel david denis didier dimitri dominique dylan édouard éric étienne eugène fabien fabrice félix ferdinand fernand florent florian francis franck françois frédéric
+gabriel gaël gaétan gaspard gérard géraud germain gilbert gilles grégoire grégory guillaume gustave guy gwenaël hector henri hervé hippolyte ~honoré hubert hugo hugues
+isaac ismaël jacques jason jean jérémie jérémy jérôme joël jonathan joseph jules julien justin kévin kylian laurent léo léon léopold lionel loïc louis luc lucas lucien ludovic
+malo manuel marc marcel marius martin mathéo mathias mathieu mathis matthieu maurice maxence ~maxime michel mickaël morgan nathan nicolas noah noé ~noël norbert
+olivier oscar pascal patrice patrick paul philippe pierre quentin raphaël raymond rémi rémy renaud rené richard robert roger roland romain ronan sacha samuel sébastien serge simon
+stéphane sylvain sylvestre tanguy théo théodore thibault thibaut thierry thomas timothée tristan ulysse valentin valère vincent virgile xavier yann yannick yves yvan zacharie
+anselme aristide armand aymeric basile bruce cyprien delphin élie émile emmanuel erwan fabrice fulbert gauthier gédéon gonzague hilaire jordan joris judicaël jonas kilian lancelot
+léandre lilian lorenzo loris mael maël marceau marvin mayeul médéric mohand nelson nolan octave odilon ouassim pacôme parfait perceval prosper ruben rodolphe rodrigue stanislas
+sylvère tom tony tyméo uriel valéry victor wilfried yoann yohan yvon
+# --- Masculins : Maghreb, Afrique, Moyen-Orient
+abdel abdelaziz abdelkader abdelhak abdellah abdelmalek abdoulaye aboubacar abdou ahmed ahmad ali amine amir anis ayoub bachir badis belkacem bilal boubacar brahim chakib cheikh
+djamel driss farid fouad hakim hamid hamza hassan hichem hocine ibrahim ibrahima idriss idrissa ilyes ismail jawad kader kamel karim khaled lakhdar lotfi mamadou mehdi mohamed mohammed
+mouhamed mourad moussa mustapha nabil nadir nasser omar ousmane rabah rachid redouane reda saïd said salah salim samir sami slimane sofiane souleymane tarek tayeb walid yacine yanis
+yassine younes youssef zakaria zinedine abdoul amadou aliou lamine modibo seydou oumar sékou
+# --- Masculins : Europe du Sud, de l'Est, anglo-saxons
+antonio carlos josé jose miguel joão joao paulo pedro rui luís luis fernando diogo tiago marco luca giovanni giuseppe mario enzo matteo stefano vittorio alessandro andrea francesco
+john james peter michael william george henry steven brian jack ryan wolfgang hans klaus stefan andreas marek piotr tomasz krzysztof andrzej jan adrian ionut mihai nicolae vasile
+igor ivan dmitri sergueï vladimir alexei oleg pavel jakub
+# --- Féminins
+adélaïde adèle adeline agathe agnès aimée alexandra alice alicia aline alix amandine amélie anaïs anastasia andrée anne annette annie antoinette apolline arlette audrey aurélie
+~aurore axelle barbara béatrice bénédicte bernadette brigitte camille capucine carine carole caroline catherine cécile cécilia céline chantal charlène charlotte chloé christelle
+christiane christine cindy claire clara clarisse claudette claudia claudine clémence clémentine cléo colette ~constance corinne coralie cynthia dalila danielle delphine denise diane
+dorothée edith éléonore élisa élisabeth élise éliane élodie éloïse emma emmanuelle estelle esther eugénie eva éva ève evelyne fabienne fanny florence ~france françoise frédérique
+gabrielle gaëlle geneviève georgette géraldine germaine ghislaine gisèle hélène héloïse henriette hortense huguette inès ines irène isabelle jacqueline ~jade jeanne jeannine jessica
+jocelyne joëlle joséphine josette josiane judith julia julie juliette justine karine katia laetitia laura laure laurence laurène léa léna léonie léontine liliane lina line lisa lise
+louise lucie lucile ludivine lydie madeleine maéva magali maïa manon marceline margaux margot marguerite maria marianne marie mariette ~marine marion marlène marthe martine
+mathilde maud maude maureen mélanie mélissa michèle micheline mireille monique morgane muriel murielle mylène nadège nadia nadine nathalie nelly nicole nina noémie ~océane odette
+odile ophélie pascale pascaline patricia paule paulette pauline perrine rachel raphaëlle raymonde rébecca régine renée rita romane ~rose rosalie rosine roxane sabine sabrina salomé
+samantha sandra sandrine sarah séverine sidonie simone solange soline sonia sophie stéphanie suzanne suzette sylvie tania tatiana thérèse valérie vanessa véronique victoire
+victorine virginie viviane yvette yvonne zoé
+alizée ambre angélique anouk apolline ariane astrid auriane bérénice blandine brune carmen célia célestine chrystelle clélia cloé cosette danièle diana dina éléa elsa eloïse
+émeline emilie émilie énora flavie flore gaëtane gwenaëlle hermine honorine ida inaya isaure jasmine jehanne joanna judith kelly laïla léane lena lou lola lorène lorraine lucille
+lyna maëlle maëlys maëva mégane méline mélodie mia mireille nastasia nolwenn noëlle olympe ondine orlane prisca roseline sasha solène stella tiphaine typhaine ursule valentine
+vanina wendy yaëlle yasmina zélie
+# --- Féminins : Maghreb, Afrique, Moyen-Orient
+aïcha amel amina asma aya fatima fatiha farida fatou fatoumata hafida halima houria imane kenza khadija lamia leïla lila malika meriem mina naïma nawel nora rachida safia salima samia
+sihem soraya yasmine zineb zahra zohra aminata awa mariama maimouna aïssatou binta djénéba kadiatou mame nafissatou ramatoulaye
+# --- Féminins : Europe du Sud, de l'Est, anglo-saxons
+ana teresa conceição fátima sónia joana beatriz carla sílvia rosa giulia francesca chiara valentina elena olga irina svetlana natalia anna katarzyna agnieszka ewa magdalena monika
+mary emily jennifer linda susan karen olivia sophia elizabeth margaret jessica ashley amanda megan hannah lucy jane

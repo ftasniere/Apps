@@ -34,6 +34,9 @@ html += f'<script>\n{js("tesseract.min.js", TESS)}\n</script>\n'
 html += f'<script type="text/plain" id="ocr-core">\n{core}\n</script>\n'
 html += f'<script type="text/plain" id="ocr-worker">\n{worker}\n</script>\n'
 html += f'<script type="text/plain" id="ocr-fra">{fra}</script>\n'
+prenoms = (VENDOR / 'prenoms.txt').read_text(encoding='utf-8')
+assert '</script' not in prenoms.lower()
+html += '<!-- Dictionnaire de prénoms (src/vendor/prenoms.txt), bloc texte lu par la détection des DCP -->\n<script type="text/plain" id="dict-prenoms">\n' + prenoms + '</script>\n'
 html += '<!-- ===================== APPLICATION ===================== -->\n<script>\n' + app + '\n</script>\n</body>\n</html>\n'
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(html, encoding='utf-8')

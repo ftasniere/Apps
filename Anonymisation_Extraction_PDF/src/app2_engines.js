@@ -164,6 +164,72 @@ function nirOk(v){
   if(!/^\d{13}$/.test(body))return false;
   return 97-Number(BigInt(body)%97n)===Number(s.slice(13));
 }
+/* ---- Dictionnaire de prénoms (src/vendor/prenoms.txt, bloc <script type="text/plain" id="dict-prenoms"> de index.html) ---- */
+const FIRSTNAMES=new Set(),AMBIG_NAMES=new Set();
+(()=>{
+  const el=document.getElementById('dict-prenoms');if(!el)return;
+  for(const line of el.textContent.split(/\r?\n/)){
+    if(line.startsWith('#'))continue;
+    for(let w of line.split(/\s+/)){if(!w)continue;const amb=w[0]==='~';if(amb)w=w.slice(1);(amb?AMBIG_NAMES:FIRSTNAMES).add(fold(w));}
+  }
+  for(const a of AMBIG_NAMES)FIRSTNAMES.delete(a);
+})();
+/* Prénom reconnu : chaque partie d'un prénom composé (Jean-Pierre) est dans la liste ; les prénoms ambigus (Rose, Marine…) sont exclus. */
+function isFirstName(tok){
+  const parts=fold(tok).split(/[-'’]/).filter(Boolean);
+  return parts.length>0&&parts.length<=3&&parts.every(p=>p.length>=2&&FIRSTNAMES.has(p));
+}
+/* Mots capitalisés qui ne sont jamais un nom de famille (début de phrase, formules, voies, jours, mois…) */
+const CAP_STOP=new Set(('le la les l un une des du de d et ou au aux en dans sur sous pour par avec sans chez ce cet cette ces mon ma mes son sa ses notre nos votre vos leur leurs '+
+  'il elle ils elles on nous vous je tu qui que quoi dont où mais donc or ni car si comme quand lorsque alors puis ensuite aussi très plus moins bien mal oui non merci bonjour bonsoir '+
+  'cordialement salutations madame monsieur mademoiselle docteur maitre cher chere chers cheres objet page rue avenue boulevard place chemin route impasse allee square cours quai '+
+  'lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre '+
+  'service societe entreprise direction hopital clinique cabinet centre mairie prefecture tribunal ministere saint sainte monsieur et').split(/\s+/));
+const NAME_PARTICLES=new Set(['de','du','van','von','der','den','di','da','del','dos','el','al','ben','bin','ter','ten']);
+const isCapTok=t=>t.length>=2&&(/^\p{Lu}/u.test(t)||/^d['’]\p{Lu}/u.test(t));
+const isUpperTok=t=>t.length>=2&&t===t.toUpperCase()&&t!==t.toLowerCase();
+const surnameOk=t=>isCapTok(t)&&!CAP_STOP.has(fold(t))&&!LABEL_WORDS.has(fold(t));
+/* Prénom (du dictionnaire) suivi d'un nom, ou NOM suivi d'un prénom, sur une même ligne, SANS civilité ni libellé :
+   « Julien Lefèvre », « DUPONT Jean », « Anne-Sophie de La Fontaine ». Un seul nom de famille (plus une particule éventuelle) ;
+   dans une ligne entièrement en majuscules (titre), le prénom est suivi d'un seul mot. */
+function dictNames(text){
+  const out=[];
+  for(const line of text.split('\n')){
+    if(line.length<4)continue;
+    const toks=[],re=/[\p{L}][\p{L}'’-]*/gu;let m;
+    while((m=re.exec(line))){const t=m[0].replace(/[-'’]+$/,'');toks.push({t,s:m.index,e:m.index+t.length});}
+    const n=toks.length;if(n<2)continue;
+    const adj=(a,b)=>/^[ \t]+$/.test(line.slice(toks[a].e,toks[b].s));
+    let i=0;
+    while(i<n){
+      if(!(isCapTok(toks[i].t)&&isFirstName(toks[i].t))){i++;continue;}
+      let start=i,end=i,j=i+1,firsts=1,surn=0;
+      if(i>0&&adj(i-1,i)&&isUpperTok(toks[i-1].t)&&surnameOk(toks[i-1].t)){start=i-1;surn=1;}   // « DUPONT Jean »
+      while(j<n&&adj(j-1,j)){
+        const t=toks[j].t,ft=fold(t);
+        if(surnameOk(t)){
+          if(isFirstName(t)&&surn===0&&firsts<3){firsts++;end=j;j++;continue;}                   // prénom composé « Jean Pierre »
+          if(surn<1){surn++;end=j;j++;continue;}
+          break;
+        }
+        if(NAME_PARTICLES.has(ft)&&surn===0){                                                    // « de », « van », « de la » + nom
+          let k=j+1;
+          if(k<n&&adj(k-1,k)&&['la','le','les'].includes(fold(toks[k].t))&&(ft==='de'||ft==='du')&&k+1<n&&adj(k,k+1))k++;
+          if(k<n&&adj(k-1,k)&&surnameOk(toks[k].t)){surn++;end=k;j=k+1;continue;}
+        }
+        break;
+      }
+      if(end>start){
+        const upperLine=toks.every(x=>x.t===x.t.toUpperCase());
+        if(upperLine&&end-start>1+(start<i?1:0)&&start===i)end=i+1;                              // titre en majuscules : prénom + 1 mot
+        out.push(line.slice(toks[start].s,toks[end].e));
+        i=end+1;
+      }else i++;
+    }
+  }
+  return out;
+}
+
 /* Règles intégrées : activables / désactivables dans « Règles DCP » (dcp-rules.json). group = groupe capturé à masquer. */
 const BUILTIN_RULES=[
   {id:'EMAIL',type:'EMAIL',label:'Adresses électroniques',enabled:true,re:/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/gu},
@@ -177,6 +243,9 @@ const BUILTIN_RULES=[
     re:new RegExp(`(?<![\\p{L}])(?:M\\.|Mr\\.?|MM\\.|Mme|Mmes|Mlle|Madame|Monsieur|Mademoiselle|Maître|Me|Dr|Docteur|Pr|Professeur)[ \\t]+(${NAMEW}(?:[ \\t]+${NAMEW}){0,3})`,'gu'),group:1},
   {id:'LIBNOM',type:'PERSONNE',label:'Noms après un libellé (Nom :, Prénom :, Patient :…)',enabled:true,
     re:new RegExp(`(?<![\\p{L}])(?:${LABELS_NOM})\\s*:\\s*(${NAMEW}(?:[ \\t]+${NAMEW}){0,3})`,'gu'),group:1},
+  {id:'PRENOM',type:'PERSONNE',label:'Prénom + nom sans civilité (dictionnaire de prénoms)',enabled:true,fn:dictNames},
+  {id:'RELATION',type:'PERSONNE',label:'Personnes introduites par une relation (« mon voisin… », « je m’appelle… », « fille de… »)',enabled:true,
+    re:new RegExp(`(?<![\\p{L}])(?:${['je m\'appelle','mon nom est','(?:mon|ma|mes|son|sa|ses|notre|nos|votre|leur) (?:voisin|voisine|collègue|ami|amie|cousin|cousine|oncle|tante|frère|sœur|père|mère|fils|fille|mari|épouse|époux|femme|compagnon|compagne|conjoint|conjointe|patron|patronne|médecin|avocat|avocate|témoin|locataire|propriétaire|gendre|beau-père|belle-mère|beau-frère|belle-sœur)','(?:fils|fille|épouse|époux|veuve|veuf|conjoint|conjointe) de','(?:signé|signée|représenté|représentée) par'].map(c=>c.split(/(\\(\\?:[^)]*\\))/).map(x=>x.startsWith('(?:')?x.replace(/[a-zàâäçéèêëîïôöùûüÿœæ]+/g,y=>ciWord(y)):ciWord(x).replace(/'/g,"['’]")).join('')).join('|')})\\s*:?[ \\t]+(${NAMEW}(?:[ \\t]+${NAMEW}){0,2})`,'gu'),group:1},
   {id:'ADR',type:'ADRESSE',label:'Adresses (numéro et voie)',enabled:true,
     re:/(?<![\p{L}\d])\d{1,4}(?:\s?(?:bis|ter|quater|[BbTt]))?,?\s+(?:rue|avenue|av\.|boulevard|bd|chemin|impasse|place|all[ée]e|route|quai|cours|square|r[ée]sidence|lotissement|lieu-dit|chauss[ée]e|passage|voie|sentier|faubourg|hameau|rond-point|esplanade|parvis)\b[^\n,;]{2,60}/giu},
   {id:'CPVILLE',type:'ADRESSE',label:'Code postal et ville',enabled:true,re:new RegExp(`(?<![\\d])(?:F-)?\\d{5}\\s+(${NAMEW}(?:[ \\t-]+(?:${NAMEW}|sur|sous|en|les|la|le|de|du|d['’]))*)`,'gu'),whole:true,check:v=>!/^\d{5}\s+(Euros?|EUR|€)/i.test(v)},
@@ -192,7 +261,7 @@ const STOP=new Set(['monsieur','madame','mademoiselle','docteur','maitre','le','
 /* Un nom capturé ne doit pas se terminer par un libellé du formulaire (« Martin Adresse » → « Martin »). */
 function trimLabelWords(v){
   const t=v.split(/\s+/);
-  while(t.length&&LABEL_WORDS.has(fold(t[t.length-1])))t.pop();
+  while(t.length&&(LABEL_WORDS.has(fold(t[t.length-1]))||(typeof CAP_STOP!=='undefined'&&CAP_STOP.has(fold(t[t.length-1])))))t.pop();
   return t.join(' ');
 }
 
@@ -211,6 +280,7 @@ function compileRule(r){
   return null;
 }
 function runRule(r,text){
+  if(r.fn){const o=[];for(const v of r.fn(text)){const t=r.type==='PERSONNE'?trimLabelWords(v):v;if(t)o.push(t);}return o;}
   const re=compileRule(r);if(!re)return [];
   const out=[];re.lastIndex=0;let m,guard=0;
   while((m=re.exec(text))&&guard++<20000){
@@ -229,7 +299,7 @@ function detectEntities(pages,rules){
   const add=(type,value,source,groupOf)=>{
     value=cleanVal(value);if(value.length<2)return null;
     const key=type+'|'+fold(value);
-    if(!found.has(key))found.set(key,{id:uid(),type,value,source,checked:true,groupOf:groupOf||null,manual:false});
+    if(!found.has(key))found.set(key,{id:uid(),type,value,source,checked:true,groupOf:groupOf||null,manual:false,cs:source==='Propagation du nom'});
     return found.get(key);
   };
   for(const p of pages)for(const r of rules){if(r.enabled)for(const v of runRule(r,p.text))add(r.type,v,r.label||r.id);}
@@ -238,7 +308,7 @@ function detectEntities(pages,rules){
     const toks=e.value.split(/\s+/);
     if(toks.length<2)continue;
     toks.forEach((t,i)=>{const isUpper=t.length>=3&&t===t.toUpperCase()&&/\p{L}/u.test(t);
-      if((isUpper||(i===toks.length-1&&t.length>=3))&&!STOP.has(fold(t))){
+      if((isUpper||(i===toks.length-1&&t.length>=3)||(t.length>=3&&isFirstName(t)))&&!STOP.has(fold(t))){
         const x=add('PERSONNE',t,'Propagation du nom',e.id);
         if(x&&x!==e&&!x.groupOf)x.groupOf=e.id; // même étiquette que la personne complète
       }});
@@ -251,7 +321,10 @@ function spansFor(text,entities,onlyChecked){
   for(const e of entities){
     if(onlyChecked&&!e.checked)continue;
     const v=e.value;if(!v)continue;
-    const re=new RegExp(`${/^[\p{L}\p{N}]/u.test(v)?'(?<![\\p{L}\\p{N}])':''}${escRe(v).replace(/\s+/g,'\\s+')}${/[\p{L}\p{N}]$/u.test(v)?'(?![\\p{L}\\p{N}])':''}`,'giu');
+    /* Entité propagée (nom de famille, prénom) : sensible à la casse (Dupont, DUPONT) pour ne pas masquer « petit », « marie » ou « rose » en minuscules. */
+    const pat=x=>escRe(x).replace(/\s+/g,'\\s+');
+    const alts=e.cs?[...new Set([v,v.toUpperCase(),v.toLowerCase().replace(/(^|[-'’\s])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase())])].map(pat).join('|'):pat(v);
+    const re=new RegExp(`${/^[\p{L}\p{N}]/u.test(v)?'(?<![\\p{L}\\p{N}])':''}(?:${alts})${/[\p{L}\p{N}]$/u.test(v)?'(?![\\p{L}\\p{N}])':''}`,e.cs?'gu':'giu');
     let m;while((m=re.exec(text)))spans.push({start:m.index,end:m.index+m[0].length,e});
   }
   spans.sort((a,b)=>a.start-b.start||(b.end-b.start)-(a.end-a.start));

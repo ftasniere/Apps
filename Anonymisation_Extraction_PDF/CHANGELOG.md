@@ -5,6 +5,9 @@
 - **Journal d'audit — plus d'événements perdus entre postes.** Un fichier par session (`audit/AAAA-MM/s-<session>.json`), écrit par cette seule session, au lieu d'un fichier mensuel réécrit par tous les postes. Les anciens fichiers mensuels (v2.0) restent lus et vérifiés.
 - **Journal d'audit — intégrité réelle.** Les empreintes seules pouvaient être recalculées par quiconque écrivait dans le dossier. Des **scellés signés en HMAC-SHA256** (audit/seals/) figent désormais le contenu ; la clé d'audit est chiffrée par le mot de passe de chaque administrateur (AES-256-GCM) et n'existe en clair qu'en mémoire d'une session administrateur. L'écran Audit signale : événement modifié, supprimé ou tronqué (même chaîne recalculée), fichier supprimé, faux scellé, événements non encore scellés.
 - La clé d'audit n'est jamais recréée si des scellés existent déjà (clé supprimée ou `users.json` restauré partiellement) : alerte, pour qu'on ne puisse pas effacer de preuves.
+- **Noms sans civilité.** Nouvelle règle `PRENOM` (dictionnaire d'environ 800 prénoms, `src/vendor/prenoms.txt`) : « Julien Lefèvre », « DUPONT Jean », « Anne-Sophie de La Fontaine » sont détectés sans « M. » ni « Nom : ». Nouvelle règle `RELATION` : « je m'appelle… », « mon voisin… », « fille de… », « signé par… ». Les prénoms ambigus (Rose, Marine, Olive…) sont écartés de la détection automatique.
+- **Propagation** : le prénom est désormais propagé comme le nom de famille, et la propagation est **sensible à la casse** (une personne nommée « Petit » ou « Marie » ne masque plus « petit » ni « marie » en minuscules dans le reste du texte).
+- Documentation et rapport de tests mis à jour.
 - Documentation (`limites-securite.md`) corrigée : le journal détecte toute modification par une personne **sans** la clé ; il ne protège pas contre un administrateur ni contre les événements postérieurs au dernier scellé.
 
 ## 2.1.0
