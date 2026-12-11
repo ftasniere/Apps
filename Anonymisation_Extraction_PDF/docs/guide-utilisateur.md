@@ -1,0 +1,72 @@
+# Guide d'installation et d'utilisation — Anonymisation & Extraction PDF v2.0.0
+
+## 1. Installation (aucun serveur, aucune base de données)
+
+1. Copier le dossier de l'application sur le poste (ou sur un partage en lecture seule).
+2. Facultatif, pour l'OCR des PDF scannés : installer Tesseract.js dans `lib/tesseract/` (voir `lib/tesseract/LISEZMOI.md`).
+3. Ouvrir l'application :
+   - **sans OCR** : double-cliquer sur `index.html` (Chrome ou Edge) ;
+   - **avec OCR** : `Lancer_application.bat` (Windows) ou `lancer_application.sh` (macOS/Linux).
+4. Navigateurs : Chrome et Edge récents (toutes fonctions). Firefox : modules de traitement uniquement, car la File System Access API n'y existe pas (pas de dossier de données partagé).
+
+## 2. Premier démarrage : dossier de données OneDrive
+
+Les données partagées (comptes, droits, modèles, règles) sont des fichiers JSON dans un **dossier OneDrive synchronisé**.
+
+- **Premier poste (administrateur)** : la fenêtre « Associer ce poste aux données » s'ouvre. Cliquer sur « Sélectionner le dossier de données », choisir un **dossier OneDrive vide**, puis créer le premier compte administrateur. Les fichiers `users.json`, `rights.json`, `models.json` et `dcp-rules.json` y sont créés.
+- **Autres postes** : au premier lancement, la même fenêtre s'ouvre. Sélectionner le **même dossier OneDrive** (il contient déjà `users.json`). Ce choix est mémorisé dans le navigateur (IndexedDB).
+- **Lancements suivants** : si le navigateur demande de renouveler l'autorisation, une fenêtre de validation s'affiche d'abord, puis la demande du navigateur.
+- « Continuer sans les données » : les modules restent utilisables ; le message « Données non configurées, contactez l'administrateur » s'affiche.
+
+## 3. Profils
+
+Bouton **Profil** en haut à droite.
+
+| Profil | Accès | Possibilités |
+|---|---|---|
+| Utilisateur | libre (par défaut) | anonymiser, traiter des lots, consulter les modèles et règles partagés (lecture seule) |
+| Gestionnaire | identifiant + mot de passe | + créer/modifier/supprimer les modèles partagés, modifier les règles DCP, ajuster les droits du profil Utilisateur |
+| Administrateur | identifiant + mot de passe | comptes, tous les droits, journal d'audit, dossier de données, sauvegardes |
+
+Le profil actif n'est conservé qu'en mémoire : un rechargement ramène au profil Utilisateur. Une session est fermée après 15 minutes d'inactivité.
+
+## 4. Module 1 — Anonymiser un PDF
+
+1. **Anonymisation** → choisir un PDF (scanné ou natif) ou un `.txt` → **Analyser**. Les pages avec du texte sont lues directement ; les pages sans texte passent par l'OCR.
+2. **Vérifier** la liste des données détectées : décocher les faux positifs, corriger le type, ajouter les oublis (« Ajouter une donnée » ou sélectionner un passage dans l'aperçu puis « Ajouter la sélection »). Cliquer sur un passage surligné l'ajoute ou le retire.
+3. Choisir le remplacement (étiquettes `[PERSONNE_1]`, type `[PERSONNE]` ou masquage `█████`) et le format (`.md` ou `.txt`).
+4. Cocher « J'ai vérifié les données détectées », puis **Télécharger le document anonymisé**. Un contrôle final signale les détections résiduelles.
+5. Facultatif : **Journal des remplacements** (CSV/JSON). Il contient les données d'origine : à stocker séparément et protégé.
+6. **Effacer tout** vide la mémoire. Rien n'est conservé à la fermeture de l'onglet.
+
+## 5. Module 2 — Modèles d'extraction
+
+1. **Modèles → Nouveau modèle**, saisir le nom, charger un **PDF natif de référence**.
+2. **Glisser sur la page** pour délimiter une zone : la fenêtre du champ s'ouvre avec le texte trouvé. Renseigner le nom technique (colonne du CSV), le type (texte, nombre, montant, date) et le caractère obligatoire.
+3. Autres méthodes (« Ajouter un champ ») : **Après un libellé** (ex. `Date` → la valeur qui suit sur la ligne) ; **Expression régulière** (groupe 1 retenu). Une expression régulière peut aussi affiner une zone.
+4. **Tester sur la référence**, puis :
+   - **Enregistrer dans les données partagées** (gestionnaire) ;
+   - **Garder pour cette session** ;
+   - **Exporter en JSON**. Un modèle JSON se réimporte avec « Importer un modèle (JSON) ».
+
+Un exemple est fourni : `models/exemple-facture.json` (référence : `exemples/reference.pdf`).
+
+## 6. Module 2 — Traitement par lot
+
+1. **Traitement par lot** → choisir le modèle → **Choisir un dossier** (sous-dossiers inclus) ou **Choisir des PDF**.
+2. **Lancer le traitement**. Chaque PDF est détecté comme natif, scanné ou mixte ; l'OCR ne s'applique qu'aux pages sans texte et utiles au modèle.
+3. Exports : **Résultats CSV / JSON**, **Rapport de traitement CSV / JSON** (totaux, statut par fichier, durée). Statuts : OK, À vérifier (champ manquant ou illisible), Erreur (PDF illisible, page scannée non lue).
+
+Jeu d'essai : `exemples/lot/` (natifs, un scanné, un sous-dossier, un PDF corrompu, un fichier non PDF).
+
+## 7. Administration
+
+- **Comptes** : créer (mot de passe temporaire à changer à la première connexion), modifier les profils, désactiver, réinitialiser. Il reste toujours au moins un administrateur actif.
+- **Droits** : matrice droits × profils (`rights.json`). Les droits d'administration de l'Administrateur sont verrouillés.
+- **Données** : état des fichiers, sauvegarde datée dans `backups/` (10 conservées), changement de dossier, désassociation du poste.
+- **Audit** : journal mensuel `audit/audit-AAAA-MM.json`, chaîné par empreintes SHA-256. Il ne contient ni donnée personnelle ni nom de document.
+- **Conflits OneDrive** : si un fichier a changé depuis son chargement (autre poste, synchronisation), l'enregistrement est refusé et l'application propose de recharger.
+
+## 8. Diagnostic
+
+Onglet **Diagnostic → Lancer les tests**, puis **Exporter le rapport de compatibilité** : un fichier JSON par navigateur testé.

@@ -1,0 +1,3 @@
+tesseract.js : (à renseigner, 5.x)
+tesseract.js-core : (à renseigner, 5.x)
+fra.traineddata : (à renseigner, 4.0.0_best_int)

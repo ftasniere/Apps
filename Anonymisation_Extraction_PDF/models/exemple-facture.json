@@ -1,0 +1,88 @@
+{
+  "type": "modele-extraction",
+  "version": 1,
+  "exportedAt": "2026-12-10T18:00:29Z",
+  "app": "ANON_EXTRACT",
+  "data": {
+    "id": "94d20b20-240d-4fc7-b406-ac981fe176c8",
+    "name": "Facture fournisseur (exemple)",
+    "description": "Extraction du numéro, de la date, du client et du total TTC",
+    "schema": 1,
+    "revision": 1,
+    "createdAt": "2026-12-10T17:58:27Z",
+    "updatedAt": "2026-12-10T18:00:29Z",
+    "reference": {
+      "fileName": "exemples/reference.pdf",
+      "pages": 1,
+      "width": 595,
+      "height": 842
+    },
+    "fields": [
+      {
+        "id": "6dfc4554-d0a9-49bb-8640-6b1b5c18600f",
+        "name": "numero_facture",
+        "label": "N° de facture",
+        "type": "text",
+        "method": "zone",
+        "page": 1,
+        "zone": {
+          "x": 120,
+          "y": 77,
+          "w": 140,
+          "h": 19
+        },
+        "anchor": "",
+        "regex": "",
+        "required": true
+      },
+      {
+        "id": "9877df68-3198-45af-88b4-4aa9c3162440",
+        "name": "date_facture",
+        "label": "Date",
+        "type": "date",
+        "method": "anchor",
+        "page": 1,
+        "zone": null,
+        "anchor": "Date",
+        "regex": "",
+        "required": true
+      },
+      {
+        "id": "018a4d52-baff-4299-8700-cfc4e3bdde50",
+        "name": "client",
+        "label": "Client",
+        "type": "text",
+        "method": "anchor",
+        "page": 1,
+        "zone": null,
+        "anchor": "Client",
+        "regex": "",
+        "required": true
+      },
+      {
+        "id": "902c413c-e04b-4fc5-b2df-07949fde6055",
+        "name": "total_ttc",
+        "label": "Total TTC",
+        "type": "amount",
+        "method": "anchor",
+        "page": 1,
+        "zone": null,
+        "anchor": "Total TTC",
+        "regex": "",
+        "required": true
+      },
+      {
+        "id": "1cf103db-0829-42b2-8aea-40cfe1f418c9",
+        "name": "code_postal",
+        "label": "Code postal",
+        "type": "text",
+        "method": "regex",
+        "page": 1,
+        "zone": null,
+        "anchor": "",
+        "regex": "\\b(\\d{5})\\s+[A-Z][a-z]+",
+        "required": false
+      }
+    ]
+  }
+}
