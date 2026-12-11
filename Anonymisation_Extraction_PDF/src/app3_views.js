@@ -718,7 +718,7 @@ function diagChecks(){
     ['WebAssembly',typeof WebAssembly==='object'?'disponible':'absent',typeof WebAssembly==='object'?'ok':'err'],
     ['PDF.js embarqué',PDF.ok()?`version ${PDF.version()} (thread principal)`:'absent',PDF.ok()?'ok':'err'],
     ['Décodeurs PDF embarqués',['jbig2.wasm','openjpeg.wasm','qcms_bg.wasm'].map(k=>`${k.split('.')[0]} ${w[k]?'✓':'✗'}`).join(', '),w['jbig2.wasm']?'ok':'warn'],
-    ['Tesseract.js (lib/tesseract)',OCR.present()?`chargé${Tesseract.version?' v'+Tesseract.version:''}`:'non installé',OCR.present()?'ok':'warn'],
+    ['OCR Tesseract.js embarqué',OCR.present()?`présent${Tesseract.version?' v'+Tesseract.version:''}${wasmSimd()?' · WebAssembly SIMD disponible':' · SIMD absent (OCR impossible)'}`:'absent',OCR.present()&&wasmSimd()?'ok':'err'],
     ['Blocage réseau (CSP connect-src none)',D.net||'non testé',D.netOk===true?'ok':D.netOk===false?'err':'info'],
     ['Lecture PDF (auto-test)',D.pdf||'non testé',D.pdfOk===true?'ok':D.pdfOk===false?'err':'info'],
     ['Web Worker (blob:)',D.worker||'non testé',D.workerOk===true?'ok':D.workerOk===false?'warn':'info'],
@@ -730,7 +730,7 @@ async function diagRunAll(){
   D.workerOk=await new Promise(res=>{try{const u=URL.createObjectURL(new Blob(['postMessage(42)'],{type:'text/javascript'}));const wk=new Worker(u);const t=setTimeout(()=>{wk.terminate();res(false);},3000);wk.onmessage=()=>{clearTimeout(t);wk.terminate();res(true);};wk.onerror=()=>{clearTimeout(t);res(false);};}catch(e){res(false);}});
   D.worker=D.workerOk?'autorisé':'bloqué';
   if(OCR.present()){OCR.reset();try{await OCR.init();D.ocrOk=true;D.ocr='moteur et langue française chargés';}catch(e){D.ocrOk=false;D.ocr=toAppError(e).message+' '+toAppError(e).action;}}
-  else{D.ocrOk=false;D.ocr='Tesseract.js non installé dans lib/tesseract/';}
+  else{D.ocrOk=false;D.ocr='Composants OCR absents du fichier.';}
   render();
 }
 function viewDiag(){
@@ -743,9 +743,9 @@ function viewDiag(){
         JSON.stringify({type:'rapport-compatibilite',app:`${APP.name} ${APP.version}`,date:now(),userAgent:navigator.userAgent,protocol:location.protocol,checks:diagChecks().map(([n,r,s])=>({test:n,resultat:r,statut:s}))},null,2),'application/json'))),
     h('div',{class:'tw'},h('table',null,h('caption',null,'Résultats'),h('thead',null,h('tr',null,['Test','Résultat'].map(t=>h('th',{scope:'col'},t)))),
       h('tbody',null,checks.map(([n,r,s])=>h('tr',null,h('td',null,n),h('td',{class:cls[s]},r)))))),
-    h('div',{class:'card'},h('h2',null,icon('alert'),'Si l’OCR est bloqué'),
-      h('p',null,'Chrome et Edge interdisent, en file://, les Web Workers chargés depuis un fichier et la lecture des fichiers de langue : Tesseract.js ne peut alors pas démarrer. Il n’existe pas de mode « thread principal » fiable pour Tesseract.js.'),
-      h('p',null,'Solution prévue : le lanceur Lancer_application.bat (Windows) ouvre l’application dans un profil de navigateur dédié autorisant l’accès aux fichiers locaux, sans serveur. La lecture des PDF natifs, l’anonymisation et l’extraction par zone fonctionnent sans lanceur.')));
+    h('div',{class:'card'},h('h2',null,icon('alert'),'Si l’OCR ne démarre pas'),
+      h('p',null,'L’OCR est embarqué dans ce fichier et fonctionne sans option de navigateur, sans serveur ni installation : le moteur s’exécute dans un Web Worker créé en mémoire (blob:), sans accès au réseau.'),
+      h('p',null,'S’il ne démarre pas, la cause probable est une stratégie du poste qui désactive les Web Workers, ou un navigateur sans WebAssembly SIMD (utiliser une version récente de Chrome ou Edge). La lecture des PDF natifs, l’anonymisation et l’extraction par zone n’ont pas besoin de l’OCR.')));
 }
 
 /* =========================================================================

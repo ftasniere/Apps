@@ -1,13 +1,10 @@
-# Guide d'installation et d'utilisation — Anonymisation & Extraction PDF v2.0.1
+# Guide d'installation et d'utilisation — Anonymisation & Extraction PDF v2.1.0
 
 ## 1. Installation (aucun serveur, aucune base de données)
 
 1. Copier le dossier de l'application sur le poste (ou sur un partage en lecture seule).
-2. Facultatif, pour l'OCR des PDF scannés : installer Tesseract.js dans `lib/tesseract/` (voir `lib/tesseract/LISEZMOI.md`).
-3. Ouvrir l'application :
-   - **sans OCR** : double-cliquer sur `index.html` (Chrome ou Edge) ;
-   - **avec OCR** : `Lancer_application.bat` (Windows) ou `lancer_application.sh` (macOS/Linux).
-4. Navigateurs : Chrome et Edge récents (toutes fonctions). Firefox : modules de traitement uniquement, car la File System Access API n'y existe pas (pas de dossier de données partagé).
+2. Ouvrir l'application : **double-cliquer sur `index.html`** (Chrome ou Edge). Rien d'autre à installer ni à lancer : l'OCR des PDF scannés est inclus dans le fichier et fonctionne hors connexion, sans option de navigateur.
+3. Navigateurs : Chrome et Edge récents (toutes fonctions). Firefox : modules de traitement uniquement, car la File System Access API n'y existe pas (pas de dossier de données partagé).
 
 ## 2. Premier démarrage : dossier de données OneDrive
 

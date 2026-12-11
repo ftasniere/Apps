@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- CSP : aucune connexion réseau possible (connect-src 'none'), scripts uniquement inline ou fichiers locaux,
-     'wasm-unsafe-eval' pour les décodeurs WebAssembly embarqués de PDF.js et pour Tesseract.js. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' file: blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- CSP : aucune connexion réseau possible (connect-src 'none'), aucun script ni worker chargé depuis un fichier :
+     scripts inline uniquement ; blob: pour le Worker OCR (créé par l'application à partir de blocs inline ; il hérite de cette CSP) ;
+     'wasm-unsafe-eval' pour les décodeurs WebAssembly de PDF.js et pour le cœur Tesseract. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Anonymisation &amp; Extraction PDF</title>
 <style>
 :root{--bg:#f5f6f8;--surface:#fff;--text:#1b1f24;--muted:#58606b;--border:#cfd4db;--primary:#1f5fbf;--primary-text:#fff;--danger:#b3261e;--ok:#1a7f37;--warn:#8a5a00;--focus:#ff9f1a;--radius:8px;--mark:#ffe08a}

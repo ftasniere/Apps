@@ -1,0 +1,6 @@
+{
+  "tesseract.js": "5.1.1 (Apache-2.0) — dist/tesseract.min.js, dist/worker.min.js",
+  "tesseract.js-core": "5.1.1 (Apache-2.0) — tesseract-core-simd-lstm.wasm.js",
+  "@tesseract.js-data/fra": "1.0.0 — 4.0.0_best_int/fra.traineddata.gz (modèle Tesseract, Apache-2.0)",
+  "correctif": "build.py remplace dans worker.min.js « t.data})).join(\"+\") » par « t.code})).join(\"+\") » (bug amont 5.1.1 : langue passée en octets)"
+}

@@ -4,11 +4,11 @@
    - Aucun serveur, aucune base de données, aucune requête réseau (CSP connect-src 'none').
    - Données partagées : fichiers JSON dans un dossier OneDrive synchronisé (File System Access API).
    - Le handle du dossier est mémorisé dans IndexedDB (store « settings », clé « dataDirHandle »).
-   - PDF.js est embarqué dans ce fichier ; Tesseract.js (OCR) est chargé depuis lib/tesseract/.
+   - PDF.js est embarqué dans ce fichier ; Tesseract.js (OCR) est embarqué aussi (worker blob:, aucun fichier annexe).
    ========================================================================= */
 
 /* ====== Configuration ====== */
-const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.0.1'};
+const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.1.0'};
 const CFG = {idleMs:15*60e3, absMs:8*3600e3, reauthMs:5*60e3, iter:600000, minPwd:12, maxPwd:128, keepBackups:10,
   scanMinChars:25,   // en dessous : page considérée comme scannée (pas de texte extractible)
   ocrScale:2.5,      // résolution du rendu envoyé à l'OCR (≈ 180 dpi)

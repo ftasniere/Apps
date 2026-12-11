@@ -1,21 +1,24 @@
-# Documentation technique — v2.0.1
+# Documentation technique — v2.1.0
 
 ## Architecture
 
 | Élément | Rôle |
 |---|---|
-| `index.html` | Application complète en **un seul fichier** : interface, logique (JavaScript vanilla, sans framework ni module ES), **PDF.js 6.2.108 embarqué** (bundle IIFE) et ses décodeurs WebAssembly (JBIG2, JPEG 2000, ICC) en base64 |
-| `lib/tesseract/` | OCR Tesseract.js 5.x et langue française (chargement optionnel par `<script>` classique) |
+| `index.html` | Application complète en **un seul fichier** : interface, logique (JavaScript vanilla, sans framework ni module ES), **PDF.js 6.2.108 embarqué** (bundle IIFE) et ses décodeurs WebAssembly (JBIG2, JPEG 2000, ICC) en base64, **OCR Tesseract.js 5.1.1 embarqué** (cœur wasm SIMD/LSTM + modèle français `best_int`). Aucun fichier annexe |
 | `models/` | Modèles d'extraction d'exemple (JSON) |
-| `src/` | Sources et script d'assemblage `build.py` (`python3 build.py ../index.html`) ; `src/vendor/` contient les bibliothèques versionnées |
-| `Lancer_application.bat` / `.sh` | Lanceur local : profil navigateur dédié + `--allow-file-access-from-files` (OCR) |
+| `src/` | Sources et script d'assemblage `build.py` (`python3 build.py ../index.html`) ; `src/vendor/` contient les bibliothèques versionnées (PDF.js, `vendor/tesseract/` avec licences et `VERSIONS.json`) |
 
-### Contournement des restrictions `file://`
-- Pas de module ES ni de `fetch()` : tout est inline ou chargé par `<script src>` classique.
+### Contournement des restrictions `file://` (sans lanceur, sans option de navigateur)
+- Pas de module ES ni de `fetch()` : tout est inline.
 - **PDF.js** s'exécute dans le thread principal (`window.pdfjsWorker` présent → « fake worker ») : aucun Web Worker requis.
 - Les fichiers wasm de PDF.js sont fournis par une `BinaryDataFactory` personnalisée (`EmbeddedDataFactory`) : aucune lecture de fichier.
-- **Tesseract.js** a besoin d'un Web Worker et de lire `fra.traineddata.gz`, ce que Chrome/Edge bloquent en `file://`. Vérifié en test : `SecurityError` sans lanceur, fonctionnement avec. D'où le lanceur.
-- **CSP** : `connect-src 'none'`. Aucune requête réseau n'est possible depuis la page (vérifiable dans Diagnostic).
+- **OCR (Tesseract.js)** : en `file://`, Chrome et Edge refusent un Worker créé depuis un fichier et la lecture du modèle de langue. Le contournement :
+  1. le cœur wasm (`tesseract-core-simd-lstm.wasm.js`) et le worker (`worker.min.js`) sont **fusionnés dans un seul script** et exécutés par un **Worker `blob:`** (un worker `blob:` ne peut pas `importScripts` un autre `blob:`) ;
+  2. le modèle français est transmis **en octets** (`createWorker([{code:'fra',data}])`) : ni `fetch`, ni lecture de fichier ;
+  3. ces ressources sont dans des blocs `<script type="text/plain">` (non exécutés) lus par l'application ;
+  4. `build.py` applique un correctif d'une occurrence au worker (bug amont 5.1.1 : `initialize` lisait `l.data` au lieu de `l.code`) et échoue si le motif change.
+  Prérequis navigateur : WebAssembly SIMD (Chrome / Edge ≥ 91). Un navigateur sans SIMD ou sans Web Workers signale « OCR impossible » ; le reste fonctionne.
+- **CSP** : `connect-src 'none'`, `script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'`, `worker-src blob:` (aucun script ni worker chargé depuis un fichier). Le Worker OCR hérite de la CSP : aucune requête réseau possible, y compris depuis le worker (vérifié).
 
 ## Données partagées (dossier OneDrive)
 
@@ -58,4 +61,6 @@ Normalisation : montants `1234,56`, nombres au format français, dates `JJ/MM/AA
 Courriels ; téléphones FR ; NIR (clé contrôlée) ; IBAN (modulo 97) ; cartes bancaires (Luhn) ; dates de naissance (après « né(e) le », « date de naissance ») ; personnes après une civilité ou un libellé (Nom :, Patient :…) avec propagation du nom de famille ; adresses (numéro + voie) ; code postal + ville ; immatriculations ; adresses IP. Désactivées par défaut : toutes les dates, SIREN/SIRET. Ajouts possibles : expressions régulières et dictionnaires.
 
 ## Mise à jour d'une bibliothèque
+**OCR** : remplacer les fichiers de `src/vendor/tesseract/` (paquets npm `tesseract.js`, `tesseract.js-core` — variante `simd-lstm` — et `@tesseract.js-data/fra`), mettre à jour `VERSIONS.json`, relancer `build.py` ; vérifier que le correctif du worker s'applique encore.
+
 Remplacer les fichiers de `src/vendor/` (PDF.js : regénérer les bundles IIFE avec esbuild, `--format=iife --global-name=pdfjsLib` / `pdfjsWorker`), mettre à jour `pdfjs-version.json`, puis relancer `build.py`.

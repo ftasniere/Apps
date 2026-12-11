@@ -11,7 +11,7 @@
 | R7 | Ouvrir l'application sur un poste neuf, puis après fermeture complète du navigateur | Fenêtre de l'application AVANT la fenêtre d'autorisation du navigateur |
 | R8 | Administrateur → Données → Changer de dossier ; outils de développement → Application → IndexedDB | Base `anon_extract`, store `settings`, clé `dataDirHandle` |
 | R9 | Inspecter les icônes (outils de développement) | Uniquement `<svg><use href="#i-…">` ; aucune image ni police d'icônes |
-| M1 | Anonymiser `exemples/anonymiser.pdf`, puis `anonymiser-scan.pdf` (avec lanceur + Tesseract) | DCP détectées, validation manuelle, `.md`/`.txt` sans donnée d'origine, journal séparé |
+| M1 | Anonymiser `exemples/anonymiser.pdf`, puis `anonymiser-scan.pdf` (OCR intégré, sans lanceur ; essayer aussi `anonymiser-scan-degrade.pdf` et `scan-multipages.pdf`) | DCP détectées, validation manuelle, `.md`/`.txt` sans donnée d'origine, journal séparé |
 | M2a | Créer un modèle sur `exemples/reference.pdf`, exporter en JSON, le supprimer, le réimporter | Modèle identique, test sur référence correct |
 | M2b | Lot sur `exemples/lot/` avec `models/exemple-facture.json` | 3 natifs OK, 1 scanné (OK avec OCR, Erreur sans), 1 corrompu en Erreur, `notes.txt` ignoré ; CSV + rapport |
 | Conflit | Deux postes ouverts : modifier un modèle sur A, puis enregistrer une modification sur B sans recharger | B : alerte de conflit et proposition de recharger |

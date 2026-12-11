@@ -72,25 +72,35 @@ function toLines(items){
 }
 const linesToText=lines=>lines.map(l=>l.text).join('\n');
 
-/* ---- OCR : Tesseract.js exécuté localement (WebAssembly), ressources dans lib/tesseract/ ---- */
+/* ---- OCR : Tesseract.js exécuté localement (WebAssembly), entièrement embarqué dans index.html.
+   Compatible file:// sans aucune option de navigateur : le cœur wasm et le worker sont fusionnés dans UN SEUL script
+   exécuté par un Worker blob: (un worker blob: ne peut pas importScripts un autre blob:), et le modèle français est
+   transmis en octets (aucun fetch, aucune lecture de fichier). Le Worker hérite de la CSP : réseau impossible. ---- */
+const wasmSimd=()=>{try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));}catch(e){return false;}};
+const ocrBlock=id=>{const el=document.getElementById(id);return el?el.textContent:'';};
 const OCR={
-  worker:null,error:null,
-  present:()=>!!(window.Tesseract&&Tesseract.createWorker),
+  worker:null,error:null,blobUrl:null,
+  present:()=>!!(window.Tesseract&&Tesseract.createWorker&&document.getElementById('ocr-core')),
   async init(onLog){
     if(this.worker)return this.worker;
     if(this.error)throw this.error;
-    if(!this.present())throw (this.error=new AppError('OCR-MISSING','OCR non installé','Les fichiers Tesseract.js sont absents de lib/tesseract/.','Installer les ressources OCR (voir docs/guide-utilisateur.md).'));
+    if(!this.present())throw (this.error=new AppError('OCR-MISSING','OCR absent','Les composants OCR ne sont pas présents dans ce fichier.','Utiliser le fichier index.html complet livré.'));
+    if(!wasmSimd())throw (this.error=new AppError('OCR-SIMD','OCR non pris en charge','Ce navigateur ne gère pas WebAssembly SIMD, requis par le moteur OCR.','Mettre à jour Chrome ou Edge.'));
     try{
-      const p=Tesseract.createWorker('fra',1,{workerPath:'lib/tesseract/worker.min.js',corePath:'lib/tesseract/core',langPath:'lib/tesseract/lang',
-        workerBlobURL:false,gzip:true,cacheMethod:'none',logger:m=>{if(onLog)onLog(m);}});
+      const code=ocrBlock('ocr-core')+'\n;'+ocrBlock('ocr-worker'); // cœur + worker : aucun importScripts
+      this.blobUrl=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      const fra=b64d(ocrBlock('ocr-fra').trim());
+      const p=Tesseract.createWorker([{code:'fra',data:fra}],1,{workerPath:this.blobUrl,workerBlobURL:false,corePath:'blob:inline.js',
+        cacheMethod:'none',gzip:true,logger:m=>{if(onLog)onLog(m);}});
       this.worker=await Promise.race([p,sleep(CFG.ocrTimeoutMs).then(()=>{throw new Error('délai dépassé');})]);
       return this.worker;
     }catch(e){
-      this.worker=null;
-      this.error=new AppError('OCR-BLOCKED','OCR bloqué par le navigateur',`Le moteur OCR n’a pas pu démarrer (${(e&&e.message)||e}). En file://, Chrome et Edge bloquent les Web Workers et la lecture des fichiers de langue.`,'Ouvrir l’application avec le lanceur fourni (Lancer_application.bat).');
+      this.worker=null;this.freeBlob();
+      this.error=new AppError('OCR-BLOCKED','OCR impossible à démarrer',`Le moteur OCR n’a pas pu démarrer (${(e&&e.message)||e}). Les Web Workers sont peut-être désactivés par la stratégie du poste.`,'Contacter l’administrateur du poste ; les PDF natifs restent traitables.');
       throw this.error;
     }
   },
+  freeBlob(){if(this.blobUrl){try{URL.revokeObjectURL(this.blobUrl);}catch(e){}this.blobUrl=null;}},
   /* Renvoie le texte et les mots avec leur boîte, convertis en points PDF. */
   async recognize(canvas,scale,onLog){
     const w=await this.init(onLog);
@@ -101,7 +111,7 @@ const OCR={
     else for(const b of data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])for(const wd of l.words||[])push(wd);
     return {text:data.text||linesToText(toLines(words)),words,conf:data.confidence};
   },
-  async terminate(){if(this.worker){try{await this.worker.terminate();}catch(e){}this.worker=null;}},
+  async terminate(){if(this.worker){try{await this.worker.terminate();}catch(e){}this.worker=null;}this.freeBlob();},
   reset(){this.error=null;}
 };
 
