@@ -604,6 +604,36 @@ sihem soraya yasmine zineb zahra zohra aminata awa mariama maimouna aïssatou bi
 # --- Féminins : Europe du Sud, de l'Est, anglo-saxons
 ana teresa conceição fátima sónia joana beatriz carla sílvia rosa giulia francesca chiara valentina elena olga irina svetlana natalia anna katarzyna agnieszka ewa magdalena monika
 mary emily jennifer linda susan karen olivia sophia elizabeth margaret jessica ashley amanda megan hannah lucy jane
+
+# --- Complément : prénoms les plus fréquents du jeu de données « Liste de prénoms et patronymes » (data.gouv.fr),
+# repris via le paquet @socialgouv/match-entities 1.1.18 (Apache-2.0, DNUM des ministères sociaux) ; seuil de fréquence relative ≥ 0,001,
+# orthographe sans accent (la comparaison est insensible aux accents), particules et noms communs écartés, ambigus préfixés par « ~ ».
+abdallah abdelghani abdelhakim abdelhamid abdelkarim abdelkrim abdellatif abdelmajid abderrahim abderrahmane ~abel abraham achille adel adil adolphe
+adrienne ahcene ahmet ~aime aissa akli alan alban albert alberte albertine alberto albin alcide aldo ~alex alexander alexandrine alexia alfredo alison
+allan alphonsine amand amar amedee ammar ~amor andrew andy ~ange ~angel angela angele angelina angeline angelo anissa anita ~ann annabelle annick anny
+antonia antonin antony arezki arielle armande armando armel armelle arnold arsene ~aude augusta auguste augustin augustine augusto aurelia aziz
+barthelemy bechir berangere berengere berthe betty blaise ~blanche boualem bryan candice ~carl carlo carmelo ~carol casimir cathy celestin cesar
+charlie charline charly cherif chris christel christele christianne christina christopher chrystel claudie claudio claudius clotaire clothilde
+clotilde coline ~constant constantin corine cornil cristina cyrielle ~daisy ~dan daniela dany daphne davy deborah ~desire desiree diego djamal djamila
+djilali dolores domenico domingos donatien dorian doriane ~doris eddie eddine eddy edgar edgard edmee edmond edmonde eduardo edward edwige elias
+eliette eloi elvire emeric emilia emilien emilienne emilio enrique erick erik erika ernest ernestine etiennette eveline fabio faouzi fathi fatma
+faycal felicie felicien fernande fethi filipe fiona firmin flavien ~fleur ~flora florentin floriane florin florine ~fortune francette francine
+francisco francisque franco frank frantz fred freddy frederick gaby gary gaston ~gautier geoffrey geoffroy georges gerald gervais gheorghe ghislain
+ghyslaine ~gil gilberte gildas gina ginette gino gladys graziella guilhem guiseppe guylaine guylene gwendoline habib hacene hamed harold harry hasan
+hassen hedi helen helena hermann hicham huseyin ~hyacinthe ian ignace ingrid irenee ~iris irma isabel isidore jackie jacky jacob jaime jamal jamel
+jamila janick janine jany jeanine jeannette jeannot jenny jessie jessy jesus ~jim jimmy joachim ~joan joannes joaquim jocelyn joffrey johan johann
+johanna johanne johannes johnny jorge josee josep josepha josephe josselin josue juan julian julienne julio kamal karima karin karl kathy katy khalid
+~kim kleber lahcen lahoucine ~lambert larbi latifa laurette lauriane laurie laurine lazare ~leonard leonce leone leslie lisette lolita louisa
+louisette ~loup ~luce lucette lucia luciano lucienne luigi lydia lynda lysiane madjid magalie maguy mahmoud maite malik manuela manuella marcelle
+marcellin marcelline ~marian mariano marielle marilyn marilyne ~marin ~marina marinette ~marjolaine marjorie ~mark marta ~martial marylene maryline
+maryse maryvonne mathurin matthias mauricette ~max maximilien maximin mehmet melina ~melody ~mercedes messaoud michelle mikael mike miloud mimoun minh
+mohammad moise mokhtar moncef monica morad mostafa mouloud mounir moustapha muguette murat mustafa myriam nacer ~nancy narcisse nassim natacha
+nathanael nestor ngoc nicholas nicola nicolle noella nordine noureddine omer osman pablo pamela paola paolo paula paulin peggy philibert philip
+philomene pierrette pierrick pietro ~pilar ~pol priscilla rafael ramazan ramdane ramon raoul raynald regina regis ~reine rejane reynald ricardo ridha
+roberte roberto ~robin roch rolande rolland ~roman romeo romuald ronald rosario roselyne rosette rudy ~ruth saida ~salem salomon salvador salvatore
+samira samy sandy ~sara sauveur segolene selim seraphin sergio severin simonne smail sofia soizic souad soufiane steeve stephan stephen steve suzy
+sylvaine sylvette sylvia sylviane tahar taoufik tarik teddy thanh theophile thibaud tiffany toufik ~toussaint ugo ulrich urbain ~victoria vincenzo
+violaine ~violette virginia ~vital vivien ~walter wilfrid willy yael yahia yamina yan yannis yoan yohann yolaine yolande youcef yusuf yveline
 </script>
 <!-- ===================== APPLICATION ===================== -->
 <script>
@@ -617,7 +647,7 @@ mary emily jennifer linda susan karen olivia sophia elizabeth margaret jessica a
    ========================================================================= */
 
 /* ====== Configuration ====== */
-const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.2.0'};
+const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.2.1'};
 const CFG = {idleMs:15*60e3, absMs:8*3600e3, reauthMs:5*60e3, iter:600000, minPwd:12, maxPwd:128, keepBackups:10,
   scanMinChars:25,   // en dessous : page considérée comme scannée (pas de texte extractible)
   ocrScale:2.5,      // résolution du rendu envoyé à l'OCR (≈ 180 dpi)

@@ -8,7 +8,7 @@
    ========================================================================= */
 
 /* ====== Configuration ====== */
-const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.2.0'};
+const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.2.1'};
 const CFG = {idleMs:15*60e3, absMs:8*3600e3, reauthMs:5*60e3, iter:600000, minPwd:12, maxPwd:128, keepBackups:10,
   scanMinChars:25,   // en dessous : page considérée comme scannée (pas de texte extractible)
   ocrScale:2.5,      // résolution du rendu envoyé à l'OCR (≈ 180 dpi)

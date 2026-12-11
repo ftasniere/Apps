@@ -1,4 +1,4 @@
-# Guide d'installation et d'utilisation — Anonymisation & Extraction PDF v2.2.0
+# Guide d'installation et d'utilisation — Anonymisation & Extraction PDF v2.2.1
 
 ## 1. Installation (aucun serveur, aucune base de données)
 

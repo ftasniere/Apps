@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 2.2.1
+
+- **Dictionnaire de prénoms étendu à ≈ 1 230 entrées** (≈ 800 → 1 228) : ajout des prénoms les plus fréquents (fréquence relative ≥ 0,001) du jeu de données « Liste de prénoms et patronymes » de data.gouv.fr, lu comme simple fichier de données dans le paquet `@socialgouv/match-entities` 1.1.18 (licence Apache-2.0, DNUM des ministères sociaux) — aucun code du paquet n'est embarqué ni exécuté. Particules et mots non-prénoms écartés ; 53 prénoms qui sont aussi des noms communs, lieux ou noms de famille (Fleur, Blanche, Max, Nancy, Robin…) sont marqués ambigus (`~`) : détectés après une civilité ou un libellé, pas seuls. La licence du jeu de données d'origine n'a pas pu être vérifiée depuis l'environnement de développement : à confirmer avant diffusion hors de l'organisation.
+- Tests : 10/10 cas positifs, aucun faux positif sur le corpus documentaire (hors exemples volontaires), 14 entités sur les PDF d'exemple.
+
 ## 2.2.0
 
 - **Journal d'audit — plus d'événements perdus entre postes.** Un fichier par session (`audit/AAAA-MM/s-<session>.json`), écrit par cette seule session, au lieu d'un fichier mensuel réécrit par tous les postes. Les anciens fichiers mensuels (v2.0) restent lus et vérifiés.

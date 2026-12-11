@@ -1,4 +1,4 @@
-# Documentation technique — v2.2.0
+# Documentation technique — v2.2.1
 
 ## Architecture
 
@@ -75,7 +75,7 @@ Courriels ; téléphones FR ; NIR (clé contrôlée) ; IBAN (modulo 97) ; cartes
 
 ### Détection des personnes sans civilité
 
-- **Dictionnaire** `src/vendor/prenoms.txt` (≈ 800 prénoms : français, maghrébins, d'Afrique de l'Ouest, d'Europe du Sud et de l'Est, anglo-saxons), embarqué dans `index.html` (bloc `dict-prenoms`). Format : un ou plusieurs prénoms par ligne ; `~prénom` = **ambigu** (aussi un nom commun ou un lieu : Rose, Marine, Olive, Maxime…), jamais détecté seul par cette règle ni propagé ; il reste détecté après une civilité ou un libellé. Prénoms composés reconnus dès que chaque partie figure dans la liste. Comparaison insensible à la casse et aux accents.
+- **Dictionnaire** `src/vendor/prenoms.txt` (≈ 1 230 prénoms (≈ 800 sélectionnés à la main + les prénoms les plus fréquents du jeu « Liste de prénoms et patronymes » de data.gouv.fr, via @socialgouv/match-entities, Apache-2.0) : français, maghrébins, d'Afrique de l'Ouest, d'Europe du Sud et de l'Est, anglo-saxons), embarqué dans `index.html` (bloc `dict-prenoms`). Format : un ou plusieurs prénoms par ligne ; `~prénom` = **ambigu** (aussi un nom commun ou un lieu : Rose, Marine, Olive, Maxime…), jamais détecté seul par cette règle ni propagé ; il reste détecté après une civilité ou un libellé. Prénoms composés reconnus dès que chaque partie figure dans la liste. Comparaison insensible à la casse et aux accents.
 - **Règle `PRENOM`** (« Prénom + nom sans civilité ») : sur une même ligne, un prénom capitalisé suivi d'un nom (un seul nom de famille, particules `de`, `du`, `van`, `de la`… admises), ou un NOM en majuscules suivi d'un prénom. Les mots courants capitalisés (début de phrase, jours, mois, voies, services…) et les mots de formulaire ne sont jamais pris pour un nom. Dans un titre entièrement en majuscules, le prénom n'est suivi que d'un mot.
 - **Règle `RELATION`** : nom introduit par « je m'appelle », « mon nom est », « mon/ma/son/sa… + voisin, collègue, fille, médecin… », « fils/fille/épouse/époux de », « signé/représenté par » (pour les prénoms absents du dictionnaire).
 - **Limites** : un prénom absent du dictionnaire sans autre indice, un nom écrit en minuscules, une personne désignée par son seul nom de famille sans contexte, restent non détectés. Faux positifs possibles (personnalités, rues, marques portant un prénom : « Charles de Gaulle », « Pierre Fabre ») : la validation manuelle les écarte. Les deux règles se désactivent et se complètent dans « Règles DCP » ; le dictionnaire s'étend par une règle personnalisée de type dictionnaire.
