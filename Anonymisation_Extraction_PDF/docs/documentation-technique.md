@@ -1,4 +1,4 @@
-# Documentation technique — v2.2.1
+# Documentation technique — v2.3.0
 
 ## Architecture
 
@@ -20,6 +20,13 @@
   Prérequis navigateur : WebAssembly SIMD (Chrome / Edge ≥ 91). Un navigateur sans SIMD ou sans Web Workers signale « OCR impossible » ; le reste fonctionne.
 - **CSP** : `connect-src 'none'`, `script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'`, `worker-src blob:` (aucun script ni worker chargé depuis un fichier). Le Worker OCR hérite de la CSP : aucune requête réseau possible, y compris depuis le worker (vérifié).
 
+## Caviardage graphique et OCR des scans
+
+- **Mise en page** : `PDF.pageText` et `OCR.recognize` renvoient `lay`, la liste des fragments `{str,x,y,w,h,bl,ff,o,rot,ocr}` (points PDF, origine en haut à gauche) où `o` est le décalage du fragment dans le texte de la page. Le texte de page est reconstruit à partir de ces fragments, y compris pour l'OCR (les positions sont garanties). Un texte non horizontal est conservé en boîte englobante (`rot`).
+- **`REDACT`** (`src/app2b_redact.js`) : `pageBoxes` convertit chaque occurrence (`spansFor`, entités cochées) en rectangles : fragment entier, ou sous-chaîne positionnée par la largeur réelle des caractères mesurée au canevas avec la police de la page, avec une marge (on préfère couvrir trop que laisser dépasser une lettre) ; un rectangle par ligne ; marge élargie pour les mots OCR. `paint` dessine les rectangles et l'étiquette en blanc si elle tient. `writePdf` écrit un PDF 1.4 minimal (une image JPEG `DCTDecode` par page, aucun texte, aucune police, métadonnées neutres). `build` rend chaque page via PDF.js, vérifie pages non lues, occurrences non localisées, pages peu fiables et, en option, relit le résultat par OCR.
+- **`IMG`** (`src/app2_engines.js`) : niveaux de gris, étirement du contraste (percentiles 1/99 %), flou 3×3, seuillage adaptatif de Bradley (image intégrale), mesure de l'inclinaison (profil de projection, ±10°, pas 0,5° puis 0,1°). `OCR.recognize(canvas,scale,log,mode)` : `raw` | `deskew` | `clean`. `CFG.ocrMode='auto'` : `deskew`, puis `clean` si la confiance < `CFG.ocrRetryConf` (80 %), meilleure confiance conservée. Les mots (`items`) restent dans le repère redressé (utile aux zones des modèles), `lay` est ramené dans le repère du PDF.
+- **Limite connue** : la confiance Tesseract n'est pas un indicateur fiable d'une page inclinée (88–94 % alors que la moitié des données n'étaient pas lues) : d'où le redressement systématique.
+
 ## Données partagées (dossier OneDrive)
 
 Chaque fichier : `{ "version": 1, "updatedAt": "ISO-8601", "data": [ ... ] }`.
@@ -34,6 +41,8 @@ Chaque fichier : `{ "version": 1, "updatedAt": "ISO-8601", "data": [ ... ] }`.
 | `audit/seals/seal-*.json` | **scellés** : `{createdAt, by, entries:[{path, count, lastHash}], hmac}`, `hmac` = HMAC-SHA256 de `{createdAt, by, entries}` avec la clé d'audit |
 | `audit/audit-AAAA-MM.json` | ancien format mensuel (v2.0), toujours lu, vérifié et scellé |
 | `backups/AAAAMMJJ-HHMM/` | copies des quatre fichiers |
+
+**Robustesse OneDrive** : `readDoc(path,root,{retry:true})` relit jusqu'à 3 fois (400 / 1 200 / 2 500 ms) un fichier vide, tronqué ou verrouillé (`NotReadableError`, `InvalidStateError`…) avant `DATA-SYNC` / `DATA-LOCKED`. `writeRaw` retente 3 fois sur `NoModificationAllowedError` puis relit et compare (`DATA-WRITE_VERIFY`). `scanRoot()` classe les entrées de la racine : fichiers de base, **copies de conflit** (`/^(users|rights|models|dcp-rules)([-_ ].+| \(\d+\))\.json$/`), temporaires (`.tmp`, `.crswap`, `~$…`), autres. La création d'une base exige un dossier vide à deux analyses successives (2,5 s), sans conflit ni temporaire, le nom du dossier retapé et un dernier contrôle avant d'écrire.
 
 **Écriture** : contrôle de `lastModified` (valeur lue au chargement ≠ valeur actuelle → conflit, proposition de recharger), puis `createWritable → write → close` en une opération.
 

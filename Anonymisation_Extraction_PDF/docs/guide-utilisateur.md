@@ -1,4 +1,4 @@
-# Guide d'installation et d'utilisation — Anonymisation & Extraction PDF v2.2.1
+# Guide d'installation et d'utilisation — Anonymisation & Extraction PDF v2.3.0
 
 ## 1. Installation (aucun serveur, aucune base de données)
 
@@ -7,6 +7,8 @@
 3. Navigateurs : Chrome et Edge récents (toutes fonctions). Firefox : modules de traitement uniquement, car la File System Access API n'y existe pas (pas de dossier de données partagé).
 
 ## 2. Premier démarrage : dossier de données OneDrive
+
+> **Avant de créer les données :** si elles existent déjà (autre poste, OneDrive en ligne), n'en créez PAS de nouvelles : attendez que OneDrive ait fini de synchroniser (icône verte) et sélectionnez le dossier existant. L'application refuse de créer une base dans un dossier qui contient des copies de conflit ou des fichiers temporaires de synchronisation, et demande de retaper le nom du dossier. Si une bannière signale des **copies de conflit** (`users-NOMDEPC.json`, `models (1).json`…), deux postes ont modifié le même fichier en même temps : comparez les versions dans l'Explorateur, gardez la bonne et supprimez la copie.
 
 Les données partagées (comptes, droits, modèles, règles) sont des fichiers JSON dans un **dossier OneDrive synchronisé**.
 
@@ -33,6 +35,8 @@ Le profil actif n'est conservé qu'en mémoire : un rechargement ramène au prof
 2. **Vérifier** la liste des données détectées : décocher les faux positifs, corriger le type, ajouter les oublis (« Ajouter une donnée » ou sélectionner un passage dans l'aperçu puis « Ajouter la sélection »). Cliquer sur un passage surligné l'ajoute ou le retire.
 3. Choisir le remplacement (étiquettes `[PERSONNE_1]`, type `[PERSONNE]` ou masquage `█████`) et le format (`.md` ou `.txt`).
 4. Cocher « J'ai vérifié les données détectées », puis **Télécharger le document anonymisé**. Un contrôle final signale les détections résiduelles.
+   **Format « PDF caviardé »** : produit un PDF dont les données sont recouvertes de rectangles noirs. Choisir la résolution (100/150/200 dpi), cocher si possible « Contrôle par OCR du résultat », puis **Générer le PDF caviardé**. Contrôler ensuite les vignettes (aucune lettre ne doit dépasser des rectangles), lire les « points d'attention » éventuels, puis **Télécharger**. Le PDF produit ne contient que des images : le texte masqué est réellement détruit, mais le document n'est plus sélectionnable ni lisible par un lecteur d'écran.
+   **Pages scannées** : le tableau d'analyse indique la confiance de l'OCR et le redressement appliqué. Une page à moins de 70 % est signalée : relire alors la page et ajouter à la main ce qui manque. L'application ne détecte que ce que l'OCR lit ; une donnée non lue n'est pas caviardée.
 5. Facultatif : **Journal des remplacements** (CSV/JSON). Il contient les données d'origine : à stocker séparément et protégé.
 6. **Effacer tout** vide la mémoire. Rien n'est conservé à la fermeture de l'onglet.
 

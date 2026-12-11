@@ -37,10 +37,19 @@ const PDF={
       const hgt=Math.hypot(c,d)||Math.hypot(a,b)||10;
       const [x,y]=vp.convertToViewportPoint(e,f);
       const w=Math.abs(it.width)||it.str.length*hgt*0.5;
-      items.push({str:it.str,x,y:y-hgt,w,h:hgt});
+      const st=tc.styles&&tc.styles[it.fontName]||{};
+      const o={str:it.str,x,y:y-hgt,w,h:hgt,bl:y,ff:st.fontFamily||'sans-serif'};
+      /* Texte non horizontal (page pivotée, texte vertical ou incliné) : on conserve toute la boîte englobante (caviardage entier de l'élément). */
+      const n=Math.hypot(a,b)||1,[x2,y2]=vp.convertToViewportPoint(e+a/n*w,f+b/n*w);
+      if(Math.abs(y2-y)>0.05*Math.abs(x2-x)+0.5||x2<x){
+        const x0=Math.min(x,x2)-hgt,x1=Math.max(x,x2)+hgt,y0=Math.min(y,y2)-hgt,y1=Math.max(y,y2)+hgt;
+        o.x=x0;o.y=y0;o.w=x1-x0;o.h=y1-y0;o.bl=y1;o.rot=true;
+      }
+      items.push(o);
     }
-    const text=linesToText(toLines(items));
-    return {page,width:vp.width,height:vp.height,items,text,chars:text.replace(/\s/g,'').length};
+    const lines=toLines(items);
+    const text=linesToText(lines);
+    return {page,width:vp.width,height:vp.height,items,lay:layoutItems(lines),text,chars:text.replace(/\s/g,'').length};
   },
   async render(page,scale){
     const vp=page.getViewport({scale});
@@ -64,13 +73,19 @@ function toLines(items){
     L.items.sort((a,b)=>a.x-b.x);
     let s='',end=null;
     for(const it of L.items){
-      if(end!==null){const gap=it.x-end;if(gap>it.h*0.18&&!/\s$/.test(s)&&!/^\s/.test(it.str))s+=gap>it.h*2.5?'   ':' ';}
-      s+=it.str;end=it.x+it.w;
+      if(end!==null){const gap=it.x-end;if((gap>it.h*0.18||it.ocr)&&!/\s$/.test(s)&&!/^\s/.test(it.str))s+=gap>it.h*2.5?'   ':' ';}
+      it.lo=s.length;s+=it.str;end=it.x+it.w;
     }
     return {y:L.cy,h:L.h,text:s.replace(/\s+$/,''),items:L.items};
   });
 }
 const linesToText=lines=>lines.map(l=>l.text).join('\n');
+/* Position de chaque fragment (boîte en points, origine en haut à gauche) et son décalage « o » dans le texte de la page : sert au caviardage graphique. */
+function layoutItems(lines){
+  const out=[];let base=0;
+  for(const l of lines){for(const it of l.items)out.push({str:it.str,x:it.x,y:it.y,w:it.w,h:it.h,bl:it.bl,ff:it.ff,rot:it.rot,ocr:it.ocr,o:base+it.lo});base+=l.text.length+1;}
+  return out;
+}
 
 /* ---- OCR : Tesseract.js exécuté localement (WebAssembly), entièrement embarqué dans index.html.
    Compatible file:// sans aucune option de navigateur : le cœur wasm et le worker sont fusionnés dans UN SEUL script
@@ -78,6 +93,73 @@ const linesToText=lines=>lines.map(l=>l.text).join('\n');
    transmis en octets (aucun fetch, aucune lecture de fichier). Le Worker hérite de la CSP : réseau impossible. ---- */
 const wasmSimd=()=>{try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));}catch(e){return false;}};
 const ocrBlock=id=>{const el=document.getElementById(id);return el?el.textContent:'';};
+/* ---- Prétraitement des scans (avant OCR) : niveaux de gris, redressement, étirement du contraste, seuillage adaptatif. ---- */
+const IMG={
+  gray(cv){
+    const w=cv.width,h=cv.height,d=cv.getContext('2d').getImageData(0,0,w,h).data,g=new Uint8ClampedArray(w*h);
+    for(let i=0,j=0;j<g.length;i+=4,j++)g[j]=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;
+    return {w,h,g};
+  },
+  /* Étire le contraste entre les percentiles 1 % et 99 % (scans pâles ou gris). */
+  stretch(im){
+    const hst=new Uint32Array(256);for(const v of im.g)hst[v]++;
+    const n=im.g.length;let s=0,lo=0,hi=255;
+    for(let i=0;i<256;i++){s+=hst[i];if(s>=n*0.01){lo=i;break;}}
+    s=0;for(let i=255;i>=0;i--){s+=hst[i];if(s>=n*0.01){hi=i;break;}}
+    if(hi-lo<20)return im;
+    const k=255/(hi-lo);for(let i=0;i<im.g.length;i++)im.g[i]=Math.max(0,Math.min(255,(im.g[i]-lo)*k));
+    return im;
+  },
+  /* Flou 3×3 séparable (atténue le bruit grain de sel). */
+  blur(im){
+    const {w,h,g}=im,t=new Uint8ClampedArray(g.length),o=new Uint8ClampedArray(g.length);
+    for(let y=0;y<h;y++){const r=y*w;for(let x=0;x<w;x++){const a=g[r+(x>0?x-1:x)],b=g[r+x],c=g[r+(x<w-1?x+1:x)];t[r+x]=(a+2*b+c)>>2;}}
+    for(let y=0;y<h;y++){const r=y*w,u=(y>0?y-1:y)*w,d=(y<h-1?y+1:y)*w;for(let x=0;x<w;x++)o[r+x]=(t[u+x]+2*t[r+x]+t[d+x])>>2;}
+    im.g=o;return im;
+  },
+  /* Seuillage adaptatif de Bradley (image intégrale) : insensible aux fonds inégaux et aux ombres. */
+  binarize(im,win,pct){
+    const {w,h,g}=im,I=new Float64Array((w+1)*(h+1));
+    for(let y=0;y<h;y++){let row=0;for(let x=0;x<w;x++){row+=g[y*w+x];I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+row;}}
+    const r=win>>1,o=new Uint8ClampedArray(g.length);
+    for(let y=0;y<h;y++){const y0=Math.max(0,y-r),y1=Math.min(h-1,y+r);
+      for(let x=0;x<w;x++){const x0=Math.max(0,x-r),x1=Math.min(w-1,x+r);
+        const cnt=(x1-x0+1)*(y1-y0+1),sum=I[(y1+1)*(w+1)+x1+1]-I[y0*(w+1)+x1+1]-I[(y1+1)*(w+1)+x0]+I[y0*(w+1)+x0];
+        o[y*w+x]=g[y*w+x]*cnt<sum*(1-pct)?0:255;}}
+    im.g=o;return im;
+  },
+  /* Angle d'inclinaison du texte en degrés (+ = sens horaire) : profil de projection des pixels d'encre, maximum de contraste des lignes. */
+  skew(im){
+    const {w,h,g}=im,step=Math.max(1,Math.round(Math.max(w,h)/900)),pts=[];
+    for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step)if(g[y*w+x]<128)pts.push(x,y);
+    if(pts.length<400)return 0;
+    const diag=Math.ceil(Math.hypot(w,h)/step)+4;
+    const score=a=>{const c=Math.cos(a*Math.PI/180),s=Math.sin(a*Math.PI/180),bins=new Float64Array(diag*2);
+      for(let i=0;i<pts.length;i+=2){bins[Math.round((pts[i+1]*c-pts[i]*s)/step)+diag]++;}
+      let q=0;for(let i=1;i<bins.length;i++){const d=bins[i]-bins[i-1];q+=d*d;}return q;};
+    let best=0,bs=-1;for(let a=-10;a<=10.001;a+=0.5){const q=score(a);if(q>bs){bs=q;best=a;}}
+    const c0=best;for(let a=c0-0.5;a<=c0+0.5001;a+=0.1){const q=score(a);if(q>bs){bs=q;best=a;}}
+    return Math.round(best*10)/10;
+  },
+  toCanvas(im,angle){
+    const cv=document.createElement('canvas');cv.width=im.w;cv.height=im.h;const ctx=cv.getContext('2d');
+    const id=ctx.createImageData(im.w,im.h);for(let i=0,j=0;j<im.g.length;i+=4,j++){id.data[i]=id.data[i+1]=id.data[i+2]=im.g[j];id.data[i+3]=255;}
+    if(!angle){ctx.putImageData(id,0,0);return cv;}
+    const t=document.createElement('canvas');t.width=im.w;t.height=im.h;t.getContext('2d').putImageData(id,0,0);
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,im.w,im.h);ctx.imageSmoothingQuality='high';
+    ctx.translate(im.w/2,im.h/2);ctx.rotate(-angle*Math.PI/180);ctx.translate(-im.w/2,-im.h/2);ctx.drawImage(t,0,0);
+    t.width=t.height=0;return cv;
+  },
+  /* mode : 'raw' (image telle quelle), 'deskew' (niveaux de gris + redressement), 'clean' (+ contraste, débruitage, seuillage adaptatif). */
+  prepare(cv,mode){
+    if(mode==='raw')return {canvas:cv,angle:0};
+    let im=this.gray(cv);
+    const bw=this.binarize(this.stretch({...im,g:im.g.slice()}),31,0.15);          // copie binaire, uniquement pour mesurer l'inclinaison
+    const a0=this.skew(bw),angle=Math.abs(a0)>=0.4?a0:0;
+    if(mode==='clean'){im=this.binarize(this.blur(this.stretch(im)),Math.max(25,Math.round(cv.width/45)|1),0.12);}
+    return {canvas:this.toCanvas(im,angle),angle};
+  }
+};
 const OCR={
   worker:null,error:null,blobUrl:null,
   present:()=>!!(window.Tesseract&&Tesseract.createWorker&&document.getElementById('ocr-core')),
@@ -102,14 +184,28 @@ const OCR={
   },
   freeBlob(){if(this.blobUrl){try{URL.revokeObjectURL(this.blobUrl);}catch(e){}this.blobUrl=null;}},
   /* Renvoie le texte et les mots avec leur boîte, convertis en points PDF. */
-  async recognize(canvas,scale,onLog){
+  async recognize(canvas,scale,onLog,mode){
     const w=await this.init(onLog);
-    const {data}=await w.recognize(canvas,{},{text:true,blocks:true});
+    mode=mode||CFG.ocrMode||'raw';
+    const prep=IMG.prepare(canvas,mode);
+    const {data}=await w.recognize(prep.canvas,{},{text:true,blocks:true});
+    if(prep.canvas!==canvas)prep.canvas.width=prep.canvas.height=0;
     const words=[];
-    const push=wd=>{if(wd&&wd.text&&wd.bbox)words.push({str:wd.text,x:wd.bbox.x0/scale,y:wd.bbox.y0/scale,w:(wd.bbox.x1-wd.bbox.x0)/scale,h:Math.max(1,(wd.bbox.y1-wd.bbox.y0)/scale),conf:wd.confidence});};
+    const push=wd=>{if(wd&&wd.text&&wd.bbox)words.push({str:wd.text,x:wd.bbox.x0/scale,y:wd.bbox.y0/scale,w:(wd.bbox.x1-wd.bbox.x0)/scale,h:Math.max(1,(wd.bbox.y1-wd.bbox.y0)/scale),bl:wd.bbox.y1/scale,conf:wd.confidence,ocr:true});};
     if(Array.isArray(data.words)&&data.words.length)data.words.forEach(push);
     else for(const b of data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])for(const wd of l.words||[])push(wd);
-    return {text:data.text||linesToText(toLines(words)),words,conf:data.confidence};
+    const lines=toLines(words);
+    let lay=layoutItems(lines);
+    /* Image redressée : les mots (items) restent dans le repère redressé ; les boîtes de caviardage (lay) sont ramenées dans le repère du PDF d'origine. */
+    if(prep.angle){
+      const W=canvas.width/scale,H=canvas.height/scale,cx=W/2,cy=H/2,a=prep.angle*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);
+      lay=lay.map(it=>{
+        const pts=[[it.x,it.y],[it.x+it.w,it.y],[it.x,it.y+it.h],[it.x+it.w,it.y+it.h]].map(([x,y])=>[cx+(x-cx)*cs-(y-cy)*sn,cy+(x-cx)*sn+(y-cy)*cs]);
+        const x0=Math.min(...pts.map(q=>q[0])),x1=Math.max(...pts.map(q=>q[0])),y0=Math.min(...pts.map(q=>q[1])),y1=Math.max(...pts.map(q=>q[1]));
+        return {...it,x:x0,y:y0,w:x1-x0,h:y1-y0,bl:y1,rot:true};
+      });
+    }
+    return {text:linesToText(lines),lay,words,conf:data.confidence,angle:prep.angle,mode};
   },
   async terminate(){if(this.worker){try{await this.worker.terminate();}catch(e){}this.worker=null;}this.freeBlob();},
   reset(){this.error=null;}
@@ -121,7 +217,7 @@ async function pageContent(doc,n,opt){
   const info=await PDF.pageText(doc,n);
   const base={n,width:info.width,height:info.height};
   const scanned=info.chars<CFG.scanMinChars;
-  if(!scanned&&!opt.forceOcr){info.page.cleanup();return {...base,method:'texte',items:info.items,text:info.text,conf:null};}
+  if(!scanned&&!opt.forceOcr){info.page.cleanup();return {...base,method:'texte',items:info.items,lay:info.lay,text:info.text,conf:null};}
   if(opt.noOcr||(OCR.error&&!OCR.worker)){
     info.page.cleanup();
     return {...base,method:'ocr-indisponible',items:info.items,text:info.text,conf:null,error:OCR.error?OCR.error.title:'OCR désactivé'};
@@ -130,9 +226,16 @@ async function pageContent(doc,n,opt){
     if(opt.onStatus)opt.onStatus(`Page ${n} : rendu pour OCR…`);
     const cv=await PDF.render(info.page,CFG.ocrScale);
     if(opt.onStatus)opt.onStatus(`Page ${n} : reconnaissance OCR…`);
-    const r=await OCR.recognize(cv,CFG.ocrScale,m=>{if(opt.onStatus&&m&&m.status)opt.onStatus(`Page ${n} : ${ocrStatus(m)}`);});
+    const log=m=>{if(opt.onStatus&&m&&m.status)opt.onStatus(`Page ${n} : ${ocrStatus(m)}`);};
+    let r=await OCR.recognize(cv,CFG.ocrScale,log,CFG.ocrMode==='auto'?'deskew':CFG.ocrMode);
+    /* Mode auto : page redressée d'abord ; si la confiance est faible, seconde passe avec nettoyage de l'image, on garde la meilleure. */
+    if(CFG.ocrMode==='auto'&&r.conf<CFG.ocrRetryConf){
+      if(opt.onStatus)opt.onStatus(`Page ${n} : confiance faible (${Math.round(r.conf)} %), nouvelle passe avec nettoyage de l’image…`);
+      const r2=await OCR.recognize(cv,CFG.ocrScale,log,'clean');
+      if(r2.conf>r.conf)r=r2;
+    }
     cv.width=cv.height=0;info.page.cleanup();
-    return {...base,method:'ocr',items:r.words,text:r.text,conf:r.conf};
+    return {...base,method:'ocr',items:r.words,lay:r.lay,text:r.text,conf:r.conf,ocrMode:r.mode,angle:r.angle};
   }catch(e){
     info.page.cleanup();
     return {...base,method:'ocr-indisponible',items:info.items,text:info.text,conf:null,error:toAppError(e).title};

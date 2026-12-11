@@ -8,9 +8,12 @@
    ========================================================================= */
 
 /* ====== Configuration ====== */
-const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.2.1'};
+const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.3.0'};
 const CFG = {idleMs:15*60e3, absMs:8*3600e3, reauthMs:5*60e3, iter:600000, minPwd:12, maxPwd:128, keepBackups:10,
   scanMinChars:25,   // en dessous : page considérée comme scannée (pas de texte extractible)
+  ocrMode:'auto',    // 'raw' | 'deskew' | 'clean' | 'auto' (redressement, puis nettoyage si la confiance est faible)
+  ocrWarnConf:70,    // confiance OCR (%) sous laquelle une page est signalée comme peu fiable
+  ocrRetryConf:80,   // confiance OCR (%) sous laquelle la seconde passe est tentée
   ocrScale:2.5,      // résolution du rendu envoyé à l'OCR (≈ 180 dpi)
   ocrTimeoutMs:120000};
 const PROFILES = {USER:'Utilisateur', MANAGER:'Gestionnaire', ADMIN:'Administrateur'};
@@ -36,7 +39,7 @@ const FILES = {users:'users.json', rights:'rights.json', models:'models.json', r
 const NS = 'http://www.w3.org/2000/svg';
 
 /* ====== État applicatif (mémoire uniquement) ====== */
-const S = {handle:null, env:null, access:'NONE', error:null,
+const S = {scan:null,handle:null, env:null, access:'NONE', error:null,
   docs:{users:null, rights:null, models:null, rules:null}, meta:{},
   profile:'USER', account:null, authAt:0, startAt:0, activity:Date.now(), sessionId:crypto.randomUUID(),
   view:'anon', failCount:0, blockedUntil:0, sessionModels:[], auditSK:null};
@@ -166,16 +169,71 @@ async function getFile(path,root){
   try{const d=await dirAt(root||S.handle,parts,false);return await (await d.getFileHandle(name)).getFile();}
   catch(e){if(e.name==='NotFoundError'||e.name==='TypeMismatchError')return null;throw e;}
 }
-async function readDoc(path,root){const f=await getFile(path,root);if(!f)return null;return {doc:JSON.parse(await f.text()),lastModified:f.lastModified};}
+/* Lecture. opts.retry : nouvel essai si le fichier est vide, tronqué ou verrouillé — cas typique d'un fichier OneDrive en cours de synchronisation
+   (placeholder « à la demande », téléchargement partiel, écriture d'un autre poste en cours). */
+const SYNC_DELAYS=[400,1200,2500];
+const TRANSIENT=['NotReadableError','InvalidStateError','UnknownError','NoModificationAllowedError'];
+async function readDoc(path,root,opts){
+  const tries=opts&&opts.retry?SYNC_DELAYS.length+1:1;let last=null;
+  for(let i=0;i<tries;i++){
+    try{
+      const f=await getFile(path,root);if(!f)return null;
+      if(f.size===0)last=new AppError('DATA-SYNC','Fichier vide',`${path} est vide : synchronisation OneDrive incomplète ou écriture en cours sur un autre poste.`,'Attendre la fin de la synchronisation (icône OneDrive verte) puis réessayer ; sinon restaurer une sauvegarde.');
+      else{
+        const txt=await f.text();
+        try{return {doc:JSON.parse(txt),lastModified:f.lastModified};}
+        catch(e){last=new AppError('DATA-SYNC','Fichier incomplet',`${path} est tronqué ou illisible (${e.message}) : synchronisation OneDrive probablement en cours.`,'Attendre la fin de la synchronisation puis réessayer ; si le problème persiste, restaurer une sauvegarde.');}
+      }
+    }catch(e){
+      if(!TRANSIENT.includes(e&&e.name))throw e;
+      last=new AppError('DATA-LOCKED','Fichier inaccessible',`${path} ne peut pas être lu pour le moment (${e.name}) : verrouillé ou non téléchargé par OneDrive.`,'Attendre la fin de la synchronisation puis réessayer.');
+    }
+    if(i<tries-1)await sleep(SYNC_DELAYS[i]);
+  }
+  throw last;
+}
 /* Écriture en une seule opération : createWritable → write → close (fichier temporaire validé à la fermeture). */
 async function writeRaw(path,obj,root){
   root=root||S.handle;const parts=path.split('/');const name=parts.pop();
-  const d=await dirAt(root,parts,true);const fh=await d.getFileHandle(name,{create:true});
-  const w=await fh.createWritable();
-  await w.write(JSON.stringify(obj,null,2));await w.close();
-  return (await fh.getFile()).lastModified;
+  const payload=JSON.stringify(obj,null,2);
+  /* Fichier verrouillé (OneDrive, antivirus, autre processus) : trois nouvelles tentatives ; puis relecture pour vérifier ce qui a réellement été écrit. */
+  for(let i=0;;i++){
+    try{
+      const d=await dirAt(root,parts,true);const fh=await d.getFileHandle(name,{create:true});
+      const w=await fh.createWritable();
+      await w.write(payload);await w.close();
+      const f=await fh.getFile();
+      if((await f.text())!==payload)throw new AppError('DATA-WRITE_VERIFY','Écriture non vérifiée',`Le contenu relu de ${path} diffère de ce qui a été écrit.`,'Réessayer ; vérifier l’état de la synchronisation OneDrive.');
+      return f.lastModified;
+    }catch(e){
+      if(!TRANSIENT.includes(e&&e.name))throw e;
+      if(i>=SYNC_DELAYS.length)throw new AppError('DATA-LOCKED','Fichier verrouillé',`${path} est utilisé par un autre processus (synchronisation OneDrive, antivirus…).`,'Réessayer dans quelques secondes.');
+      await sleep(SYNC_DELAYS[i]);
+    }
+  }
 }
 const envelope=data=>({version:1,updatedAt:now(),data});
+/* ====== État du dossier de données : copies de conflit OneDrive, fichiers temporaires, dossier vide ======
+   OneDrive crée « users-NOMDEPC.json » ou « users (1).json » quand deux postes modifient (ou créent) le même fichier en même temps. */
+const BASE_FILES=['users.json','rights.json','models.json','dcp-rules.json'];
+const CONFLICT_RE=/^(?:users|rights|models|dcp-rules)(?:[-_ ].+| \(\d+\)|\s*[-–]\s*(?:copie|copy).*)\.json$/i;
+const TEMP_RE=/(?:\.(?:tmp|temp|crswap|partial|part|download|lock)|~)$|^~\$|^\.~lock|\.tmp\./i;
+const HIDDEN_RE=/^(\.|desktop\.ini$|thumbs\.db$)/i;
+async function scanRoot(root){
+  root=root||S.handle;
+  const r={files:[],dirs:[],base:[],conflicts:[],temps:[],other:[],visible:0};
+  for await(const [name,hd] of root.entries()){
+    if(HIDDEN_RE.test(name)&&!TEMP_RE.test(name))continue;
+    r.visible++;
+    if(hd.kind==='directory'){r.dirs.push(name);continue;}
+    r.files.push(name);
+    if(BASE_FILES.includes(name))r.base.push(name);
+    else if(CONFLICT_RE.test(name))r.conflicts.push(name);
+    else if(TEMP_RE.test(name))r.temps.push(name);
+    else r.other.push(name);
+  }
+  return r;
+}
 /* Contrôle de conflit : la date de modification doit être celle lue au chargement (sinon OneDrive / autre poste a écrit). */
 async function saveDoc(key,data){
   const path=FILES[key];
@@ -215,16 +273,22 @@ function validateDoc(key,o){
 /* ====== Chargement des données partagées ====== */
 async function loadAll(root){
   root=root||S.handle;
-  const u=await readDoc(FILES.users,root);
-  if(!u)throw new AppError('DATA-USERS_MISSING','Données introuvables','Le fichier users.json est absent du dossier sélectionné.','Sélectionner le bon dossier OneDrive (administrateur).');
+  const u=await readDoc(FILES.users,root,{retry:true});
+  if(!u){
+    let sc=null;try{sc=await scanRoot(root);}catch(e){}
+    const hint=sc&&sc.conflicts.length?` Des copies de conflit OneDrive sont présentes (${sc.conflicts.slice(0,3).join(', ')}) : un autre poste a probablement créé ou modifié ce fichier en même temps.`:
+      sc&&!sc.visible?' Le dossier est vide : la synchronisation OneDrive n’est peut-être pas terminée sur ce poste, ou le dossier a été vidé.':sc&&sc.temps.length?' Des fichiers temporaires sont présents : une synchronisation est en cours.':'';
+    throw new AppError('DATA-USERS_MISSING','Données introuvables','Le fichier users.json est absent du dossier sélectionné.'+hint,'Vérifier que OneDrive a terminé de se synchroniser (icône verte), puis réessayer ; sinon sélectionner le bon dossier (administrateur). Ne PAS recréer de données si elles existent déjà sur un autre poste.');
+  }
   validateDoc('users',u.doc);
   const docs={users:u.doc},meta={users:u.lastModified};
   for(const k of ['rights','models','rules']){
-    const r=await readDoc(FILES[k],root);
+    const r=await readDoc(FILES[k],root,{retry:true});
     if(r)validateDoc(k,r.doc);
     docs[k]=r?r.doc:null;meta[k]=r?r.lastModified:null;
   }
   S.docs=docs;S.meta=meta;
+  try{S.scan=await scanRoot(root);}catch(e){S.scan=null;}
   if(S.account){const a=docs.users.data.find(x=>x.id===S.account.id);if(!a||!a.active||!a.profiles.includes(S.profile)){logout('Votre compte a été modifié : retour au profil Utilisateur.');return;}S.account=a;}
 }
 async function reload(){
@@ -484,14 +548,25 @@ async function connectFolder(isChange){
       if(!r)return false;
     }
   }else{
-    let n=0;for await(const [name] of dir.entries()){if(!/^(\.|desktop\.ini$|thumbs\.db$)/i.test(name)){n++;break;}}
-    if(n>0)throw new AppError('DATA-NOT_EMPTY','Dossier non reconnu','Le dossier contient des fichiers mais pas de users.json.','Choisir le dossier de données existant, ou un dossier vide pour créer de nouvelles données.');
-    const r=await formDialog({title:'Créer le premier compte administrateur',persist:false,intro:`Le dossier « ${dir.name} » est vide : les fichiers de données vont y être créés (users.json, rights.json, models.json, dcp-rules.json).`,
-      fields:[{name:'login',label:'Identifiant',required:true,pattern:'[A-Za-z0-9._-]{3,40}',max:40,hint:'3 à 40 caractères : lettres, chiffres, . _ -',autocomplete:'username'},
+    /* Dossier sans users.json : on ne crée une base que dans un dossier réellement vide, vérifié deux fois à quelques secondes d'écart
+       (un dossier OneDrive pas encore synchronisé paraît vide), puis confirmé en retapant son nom. */
+    const refuse=sc=>{
+      if(sc.conflicts.length)return new AppError('DATA-CONFLICT','Copies de conflit OneDrive',`Le dossier contient des copies de conflit (${sc.conflicts.slice(0,3).join(', ')}) mais pas de users.json : des données existent ou ont existé.`,'Ne rien créer. Ouvrir le dossier dans l’Explorateur, attendre la synchronisation OneDrive et restaurer le bon fichier (par exemple renommer la copie de conflit en users.json).');
+      if(sc.temps.length)return new AppError('DATA-SYNCING','Synchronisation en cours',`Des fichiers temporaires sont présents (${sc.temps.slice(0,3).join(', ')}) : OneDrive n’a pas fini de synchroniser ce dossier.`,'Attendre la fin de la synchronisation (icône OneDrive verte) puis réessayer.');
+      if(sc.visible)return new AppError('DATA-NOT_EMPTY','Dossier non reconnu','Le dossier contient des fichiers mais pas de users.json.','Choisir le dossier de données existant, ou un dossier vide pour créer de nouvelles données.');
+      return null;
+    };
+    let sc=await scanRoot(dir);let ref=refuse(sc);if(ref)throw ref;
+    await sleep(2500);sc=await scanRoot(dir);ref=refuse(sc);if(ref)throw ref;
+    if(await readDoc(FILES.users,dir))throw new AppError('DATA-SYNCING','Données apparues pendant la vérification','users.json vient d’apparaître dans le dossier (synchronisation OneDrive en cours).','Réessayer la sélection du dossier.');
+    const r=await formDialog({title:'Créer le premier compte administrateur',persist:false,intro:`Le dossier « ${dir.name} » est vide : les fichiers de données vont y être créés (users.json, rights.json, models.json, dcp-rules.json). ATTENTION : si ces données existent déjà sur un autre poste ou dans OneDrive en ligne, ne créez rien — attendez la fin de la synchronisation (icône verte) et sélectionnez le dossier existant : une seconde base créerait des comptes en conflit.`,
+      fields:[{name:'confirm',label:`Pour confirmer qu’aucune donnée n’existe déjà, retapez le nom du dossier : ${dir.name}`,required:true,max:200,autocomplete:'off'},{name:'login',label:'Identifiant',required:true,pattern:'[A-Za-z0-9._-]{3,40}',max:40,hint:'3 à 40 caractères : lettres, chiffres, . _ -',autocomplete:'username'},
         {name:'name',label:'Nom affiché',required:true,max:80},
         {name:'pwd',label:'Mot de passe',type:'password',required:true,hint:`${CFG.minPwd} caractères minimum (phrase de passe conseillée)`,autocomplete:'new-password'},
         {name:'pwd2',label:'Confirmer le mot de passe',type:'password',required:true,autocomplete:'new-password'}],submit:'Créer les données',
-      onSubmit:async v=>{if(!/^[A-Za-z0-9._-]{3,40}$/.test(v.login))return 'Identifiant invalide.';const pe=pwdError(v.pwd,v.pwd2);if(pe)return pe;acc=await initBase(dir,v);}});
+      onSubmit:async v=>{if(v.confirm.trim()!==dir.name)return 'Le nom retapé ne correspond pas au nom du dossier.';if(!/^[A-Za-z0-9._-]{3,40}$/.test(v.login))return 'Identifiant invalide.';const pe=pwdError(v.pwd,v.pwd2);if(pe)return pe;
+        const s2=await scanRoot(dir);const r2=refuse(s2);if(r2)return `${r2.title} : ${r2.message}`;   // dernier contrôle juste avant d'écrire
+        acc=await initBase(dir,v);}});
     if(!r)return false;
   }
   await idbSet('dataDirHandle',{handle:dir,label:dir.name,savedAtUtc:now(),lastAccessUtc:now()});

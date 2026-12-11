@@ -2,7 +2,7 @@
 /* =========================================================================
    ÉTATS DES MODULES (mémoire uniquement, effacés à la fermeture de l'onglet)
    ========================================================================= */
-const M1={file:null,busy:false,cancel:false,pages:null,entities:[],filter:'',preview:'marked',mode:'label',format:'md',validated:false,forceOcr:false};
+const M1={file:null,busy:false,cancel:false,pages:null,entities:[],filter:'',preview:'marked',mode:'label',format:'md',validated:false,forceOcr:false,pdfQ:'std',pdfCheck:false,pdfBusy:false,out:null};
 const ME={model:null,dirty:false,ref:null,page:1,test:null,loading:false};
 const MB={files:[],skipped:0,modelKey:'',busy:false,cancel:false,results:[],report:null,ocr:true};
 const D={};
@@ -14,7 +14,7 @@ const slug=s=>fold(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40
 async function anonAnalyze(){
   need('process.run');
   const file=M1.file;if(!file)return;
-  Object.assign(M1,{busy:true,cancel:false,pages:null,entities:[],validated:false});
+  Object.assign(M1,{busy:true,cancel:false,pages:null,entities:[],validated:false,out:null});
   OCR.reset();
   render();
   const st=(r,t)=>setProgress('anon-prog',r,t);
@@ -30,7 +30,7 @@ async function anonAnalyze(){
           if(M1.cancel)throw new AppError('APP-CANCELLED','Annulé','Analyse annulée.');
           st((n-1)/doc.numPages,`Page ${n} / ${doc.numPages}…`);
           const c=await pageContent(doc,n,{forceOcr:M1.forceOcr,onStatus:t=>st((n-1)/doc.numPages,t)});
-          pages.push({n,method:c.method,text:c.text||'',conf:c.conf,error:c.error});
+          pages.push({n,method:c.method,text:c.text||'',conf:c.conf,error:c.error,lay:c.lay||[],width:c.width,height:c.height,ocrMode:c.ocrMode,angle:c.angle});
           await sleep(0);
         }
       }finally{PDF.close(doc);}
@@ -94,6 +94,7 @@ async function anonExport(){
     const ok=await confirmDialog('Détections résiduelles',`Le contrôle final trouve encore ${resid.length} élément(s) potentiellement personnel(s) : ${Object.entries(byType).map(([k,v])=>`${k} (${v})`).join(', ')}. Ils correspondent à des données que vous avez choisi de conserver. Exporter quand même ?`,false,'Exporter');
     if(!ok)return;
   }
+  if(M1.format==='pdf'){await anonPdfBuild(count);return;}
   const date=new Date().toLocaleString('fr-FR');
   let content,ext=M1.format;
   if(ext==='md'){
@@ -105,6 +106,31 @@ async function anonExport(){
   download(`document-anonymise-${stamp()}.${ext}`,content,ext==='md'?'text/markdown;charset=utf-8':'text/plain;charset=utf-8');
   audit('ANON_EXPORT',`${count} remplacements`);
   notify(`Document anonymisé exporté (${count} remplacement(s)).`);
+}
+/* Signature de ce qui sera caviardé : le PDF généré n'est téléchargeable que s'il correspond exactement à l'état validé. */
+const anonSig=()=>M1.entities.filter(e=>e.checked).map(e=>e.id+e.type+e.value).join('|')+'#'+M1.mode+M1.pdfQ+M1.pdfCheck;
+async function anonPdfBuild(count){
+  if(!M1.file||/\.txt$/i.test(M1.file.name)){notify('Le caviardage graphique nécessite un fichier PDF.','warn');return;}
+  Object.assign(M1,{pdfBusy:true,out:null,cancel:false});render();
+  try{
+    const out=await REDACT.build(M1.file,M1.pages,M1.entities,{dpi:REDACT.dpi[M1.pdfQ],mode:M1.mode,check:M1.pdfCheck,cancelled:()=>M1.cancel,
+      onStatus:(n,t,s)=>setProgress('anon-pdf-prog',(n-1)/t,`Page ${n} / ${t} : ${s}…`)});
+    out.sig=anonSig();out.count=count;M1.out=out;
+    audit('ANON_PDF_BUILD',`${out.thumbs.length} pages, ${out.nBoxes} zones`);
+    notify(out.issues.length?`PDF caviardé généré avec ${out.issues.length} point(s) d’attention : vérifiez-les avant de télécharger.`:`PDF caviardé généré (${out.nBoxes} zone(s) noircie(s)) : vérifiez l’aperçu puis téléchargez.`,out.issues.length?'warn':'ok');
+  }catch(e){if(toAppError(e).code==='APP-CANCELLED')notify('Génération annulée.','warn');else fail(e);}
+  finally{M1.pdfBusy=false;render();}
+}
+async function anonPdfDownload(){
+  need('process.run');
+  const o=M1.out;
+  if(!M1.validated||!o||o.sig!==anonSig()){notify('Le PDF ne correspond plus à la sélection : régénérez-le.','warn');return;}
+  if(o.unlocated||o.residual||o.lowConf){
+    if(!await confirmDialog('Points d’attention non résolus',`${o.unlocated} occurrence(s) non localisée(s) sur la page, ${o.residual} donnée(s) encore lisibles par OCR après caviardage, ${o.lowConf} page(s) à lecture OCR peu fiable : le PDF peut encore contenir des données personnelles. ${o.issues.join(' ; ')}`,true,'Télécharger quand même'))return;
+  }
+  download(`document-anonymise-${stamp()}.pdf`,new Blob([o.bytes],{type:'application/pdf'}));
+  audit('ANON_EXPORT',`pdf ${o.nBoxes} zones`);
+  notify('PDF caviardé exporté.');
 }
 async function anonJournal(fmt){
   if(!await confirmDialog('Exporter le journal des remplacements','Le journal contient les données personnelles D’ORIGINE et leur correspondance. Conservez-le séparément du document anonymisé, dans un emplacement protégé.',true,'Exporter le journal'))return;
@@ -118,11 +144,11 @@ async function anonJournal(fmt){
   }
   audit('ANON_JOURNAL',fmt);
 }
-function anonClear(){Object.assign(M1,{file:null,busy:false,cancel:false,pages:null,entities:[],validated:false});render();notify('Données de l’analyse effacées de la mémoire.');}
+function anonClear(){Object.assign(M1,{file:null,busy:false,cancel:false,pages:null,entities:[],validated:false,out:null,pdfBusy:false});render();notify('Données de l’analyse effacées de la mémoire.');}
 
 function viewAnon(){
   const fileIn=h('input',{type:'file',id:'anon-file',accept:'.pdf,.txt,application/pdf,text/plain',disabled:M1.busy,
-    onchange:e=>{M1.file=e.target.files[0]||null;M1.pages=null;M1.entities=[];M1.validated=false;render();}});
+    onchange:e=>{M1.file=e.target.files[0]||null;M1.pages=null;M1.entities=[];M1.validated=false;M1.out=null;render();}});
   const src=h('div',{class:'card'},h('h2',null,icon('file'),'1. Document source'),
     h('div',{class:'fld'},h('label',{for:'anon-file'},'PDF scanné ou natif (ou fichier .txt)'),fileIn,
       M1.file?h('span',{class:'hint'},`Sélectionné : ${M1.file.name} (${Math.round(M1.file.size/1024)} Ko) — lu localement, jamais téléversé.`):null),
@@ -136,8 +162,9 @@ function viewAnon(){
     h('p',{class:'hint'},'Traitement entièrement local : PDF.js pour la lecture, Tesseract.js pour l’OCR des pages scannées, règles de détection exécutées dans le navigateur. Rien n’est conservé après fermeture de l’onglet, sauf export explicite.'));
 
   const pagesTbl=h('div',{class:'tw'},h('table',null,h('caption',null,`${M1.pages.length} page(s) analysée(s)`),
-    h('thead',null,h('tr',null,['Page','Méthode','Caractères','Confiance OCR'].map(t=>h('th',{scope:'col'},t)))),
-    h('tbody',null,M1.pages.map(p=>h('tr',null,h('td',null,p.n),h('td',null,{texte:'Texte natif',ocr:'OCR','ocr-indisponible':h('span',{class:'st-err'},`Scannée — non lue (${p.error||'OCR indisponible'})`)}[p.method]),h('td',{class:'num'},p.text.replace(/\s/g,'').length),h('td',{class:'num'},p.conf!=null?Math.round(p.conf)+' %':'—'))))));
+    h('thead',null,h('tr',null,['Page','Méthode','Caractères','Confiance OCR','Traitement de l’image'].map(t=>h('th',{scope:'col'},t)))),
+    h('tbody',null,M1.pages.map(p=>h('tr',null,h('td',null,p.n),h('td',null,{texte:'Texte natif',ocr:'OCR','ocr-indisponible':h('span',{class:'st-err'},`Scannée — non lue (${p.error||'OCR indisponible'})`)}[p.method]),h('td',{class:'num'},p.text.replace(/\s/g,'').length),h('td',{class:'num'},p.conf!=null?h('span',{class:p.conf<CFG.ocrWarnConf?'st-err':p.conf<CFG.ocrRetryConf?'st-warn':''},Math.round(p.conf)+' %'+(p.conf<CFG.ocrWarnConf?' — peu fiable : relire la page':'')):'—'),
+      h('td',{class:'small muted'},p.method==='ocr'?[p.angle?`redressée de ${String(p.angle).replace('.',',')}°`:null,p.ocrMode==='clean'?'image nettoyée':null].filter(Boolean).join(', ')||'—':'—'))))));
 
   const types=[...new Set(M1.entities.map(e=>e.type))];
   const list=M1.entities.filter(e=>!M1.filter||e.type===M1.filter).sort((a,b)=>(a.label||'').localeCompare(b.label||'',undefined,{numeric:true}));
@@ -165,19 +192,37 @@ function viewAnon(){
       h('button',{type:'button',class:'btn sm','aria-pressed':String(M1.preview==='anon'),onclick:()=>{M1.preview='anon';render();}},'Résultat anonymisé')),
     h('div',{class:'preview',id:'anon-preview','data-keep':'prev',tabindex:'0','aria-label':'Aperçu du texte'},anonPreviewNodes()));
 
+  const isPdf=!!M1.file&&!/\.txt$/i.test(M1.file.name)&&M1.file.type!=='text/plain';
+  if(!isPdf&&M1.format==='pdf')M1.format='md';
   const exp=h('div',{class:'card'},h('h2',null,icon('down'),'4. Validation et export'),
     h('div',{class:'row'},
       h('div',{class:'fld'},h('label',{for:'anon-mode'},'Remplacement'),h('select',{id:'anon-mode',onchange:e=>{M1.mode=e.target.value;render();}},
         [['label','Étiquettes numérotées ([PERSONNE_1])'],['type','Type seul ([PERSONNE])'],['mask','Masquage (█████)']].map(o=>h('option',{value:o[0],selected:M1.mode===o[0]},o[1])))),
-      h('div',{class:'fld'},h('label',{for:'anon-fmt'},'Format'),h('select',{id:'anon-fmt',onchange:e=>{M1.format=e.target.value;}},
-        [['md','Markdown (.md)'],['txt','Texte (.txt)']].map(o=>h('option',{value:o[0],selected:M1.format===o[0]},o[1]))))),
+      h('div',{class:'fld'},h('label',{for:'anon-fmt'},'Format'),h('select',{id:'anon-fmt',onchange:e=>{M1.format=e.target.value;M1.out=null;render();}},
+        [['md','Markdown (.md)'],['txt','Texte (.txt)'],...(isPdf?[['pdf','PDF caviardé (image, sans texte)']]:[])].map(o=>h('option',{value:o[0],selected:M1.format===o[0]},o[1]))))),
+    M1.format==='pdf'?h('div',{class:'row'},
+      h('div',{class:'fld'},h('label',{for:'anon-q'},'Résolution de l’image'),h('select',{id:'anon-q',onchange:e=>{M1.pdfQ=e.target.value;M1.out=null;render();}},
+        [['low','100 dpi (léger)'],['std','150 dpi (standard)'],['high','200 dpi (net)']].map(o=>h('option',{value:o[0],selected:M1.pdfQ===o[0]},o[1])))),
+      h('div',{class:'fld chk'},h('input',{type:'checkbox',id:'anon-chk',checked:M1.pdfCheck,onchange:e=>{M1.pdfCheck=e.target.checked;M1.out=null;render();}}),
+        h('label',{for:'anon-chk'},'Contrôle par OCR du résultat (plus lent, recommandé)'))):null,
+    M1.format==='pdf'?h('p',{class:'hint'},'Le PDF produit ne contient que des images : le texte masqué est détruit, mais le document n’est plus sélectionnable ni lisible par un lecteur d’écran. Un nouveau PDF est construit : métadonnées, signets et pièces jointes d’origine ne sont pas repris.'):null,
     h('div',{class:'fld chk'},h('input',{type:'checkbox',id:'anon-ok',checked:M1.validated,onchange:e=>{M1.validated=e.target.checked;render();}}),h('label',{for:'anon-ok'},'J’ai vérifié les données détectées (validation manuelle)')),
     h('div',{class:'bar'},
-      btn('Télécharger le document anonymisé','down',run(anonExport),'primary',{disabled:!M1.validated}),
+      btn(M1.format==='pdf'?'Générer le PDF caviardé':'Télécharger le document anonymisé',M1.format==='pdf'?'play':'down',run(anonExport),'primary',{disabled:!M1.validated||M1.pdfBusy}),
+      M1.pdfBusy?btn('Annuler','stop',()=>{M1.cancel=true;},'danger'):null,
       btn('Journal des remplacements (CSV)','list',run(()=>anonJournal('csv'))),
       btn('Journal (JSON)','list',run(()=>anonJournal('json'))),
       btn('Effacer tout','trash',anonClear,'danger')));
-  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Analyse et anonymisation d’un PDF'),src,pagesTbl,ents,prev,exp);
+  const outCard=M1.pdfBusy?h('div',{class:'card'},h('h2',null,icon('file'),'5. Génération du PDF caviardé'),progressBox('anon-pdf-prog','Progression du caviardage')):
+    (M1.out&&M1.format==='pdf')?h('div',{class:'card'},h('h2',null,icon('eye'),'5. Vérification du PDF caviardé'),
+      M1.out.sig!==anonSig()||!M1.validated?h('p',{class:'banner warn',role:'status'},'La sélection a changé depuis la génération : régénérez le PDF.'):null,
+      h('p',null,`${M1.out.thumbs.length} page(s), ${M1.out.nBoxes} zone(s) noircie(s), ${Math.round(M1.out.bytes.length/1024)} Ko.`),
+      M1.out.issues.length?h('div',{class:'banner warn',role:'alert'},icon('alert'),h('div',null,h('strong',null,'Points d’attention'),h('ul',null,M1.out.issues.map(t=>h('li',null,t))))):
+        h('p',{class:'st-ok'},M1.pdfCheck?'Contrôle OCR : aucune donnée à anonymiser n’est encore lisible.':'Toutes les occurrences ont été localisées sur les pages.'),
+      h('div',{class:'thumbs'},M1.out.thumbs.map(t=>h('figure',null,h('img',{src:t.url,alt:`Page ${t.n} après caviardage (${t.boxes} zone(s))`}),h('figcaption',{class:'small muted'},`Page ${t.n} — ${t.boxes} zone(s)`)))),
+      h('p',{class:'hint'},'Contrôlez visuellement les pages (agrandissez la fenêtre si besoin) : aucune partie d’une donnée personnelle ne doit rester visible autour des rectangles noirs.'),
+      h('div',{class:'bar'},btn('Télécharger le PDF caviardé','down',run(anonPdfDownload),'primary',{disabled:!M1.validated||M1.out.sig!==anonSig()}))):null;
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Analyse et anonymisation d’un PDF'),src,pagesTbl,ents,prev,exp,outCard);
 }
 
 /* =========================================================================
@@ -734,6 +779,7 @@ function diagChecks(){
     ['Protocole',location.protocol,location.protocol==='file:'?'ok':'info'],
     ['Navigateur',navigator.userAgent,'info'],
     ['File System Access API (dossier OneDrive)',hasFSA()?'disponible':'absente (Firefox/Safari) : données partagées indisponibles',hasFSA()?'ok':'warn'],
+    ['Dossier de données',S.access==='READY'&&S.scan?`${S.scan.base.length}/4 fichiers de base, ${S.scan.dirs.length} dossier(s), ${S.scan.conflicts.length} copie(s) de conflit, ${S.scan.temps.length} fichier(s) temporaire(s)`:'non connecté',S.access==='READY'&&S.scan?(S.scan.conflicts.length?'err':S.scan.temps.length?'warn':'ok'):'info'],
     ['IndexedDB',window.indexedDB?'disponible':'absente',window.indexedDB?'ok':'err'],
     ['Web Crypto (PBKDF2)',crypto.subtle?'disponible':'absente',crypto.subtle?'ok':'err'],
     ['WebAssembly',typeof WebAssembly==='object'?'disponible':'absent',typeof WebAssembly==='object'?'ok':'err'],
@@ -743,13 +789,35 @@ function diagChecks(){
     ['Blocage réseau (CSP connect-src none)',D.net||'non testé',D.netOk===true?'ok':D.netOk===false?'err':'info'],
     ['Lecture PDF (auto-test)',D.pdf||'non testé',D.pdfOk===true?'ok':D.pdfOk===false?'err':'info'],
     ['Web Worker (blob:)',D.worker||'non testé',D.workerOk===true?'ok':D.workerOk===false?'warn':'info'],
-    ['Démarrage OCR',D.ocr||'non testé',D.ocrOk===true?'ok':D.ocrOk===false?'warn':'info']];
+    ['Démarrage OCR',D.ocr||'non testé',D.ocrOk===true?'ok':D.ocrOk===false?'warn':'info'],
+    ['Caviardage graphique (PDF image)',D.red||'non testé',D.redOk===true?'ok':D.redOk===false?'err':'info'],
+    ['Redressement des scans',D.skew||'non testé',D.skewOk===true?'ok':D.skewOk===false?'warn':'info'],
+    ['Expressions régulières avancées, BigInt, structuredClone',D.regexOk===undefined?'non testé':D.regexOk?'disponibles':'absents',D.regexOk===true?'ok':D.regexOk===false?'err':'info'],
+    ['Origin Private File System (tests)',navigator.storage&&navigator.storage.getDirectory?'disponible':'absent','info']];
 }
 async function diagRunAll(){
   try{await fetch('https://example.org/',{mode:'no-cors',cache:'no-store'});D.net='requête NON bloquée';D.netOk=false;}catch(e){D.net='requête bloquée avant envoi';D.netOk=true;}
   try{const doc=await PDF.open(new TextEncoder().encode(TEST_PDF));const t=await PDF.pageText(doc,1);PDF.close(doc);D.pdfOk=/Test PDF OK/.test(t.text);D.pdf=D.pdfOk?'texte natif extrait':'texte non reconnu : '+t.text;}catch(e){D.pdfOk=false;D.pdf=toAppError(e).message;}
   D.workerOk=await new Promise(res=>{try{const u=URL.createObjectURL(new Blob(['postMessage(42)'],{type:'text/javascript'}));const wk=new Worker(u);const t=setTimeout(()=>{wk.terminate();res(false);},3000);wk.onmessage=()=>{clearTimeout(t);wk.terminate();res(true);};wk.onerror=()=>{clearTimeout(t);res(false);};}catch(e){res(false);}});
   D.worker=D.workerOk?'autorisé':'bloqué';
+  /* Caviardage graphique : rendu d'une page, rectangle noir, JPEG, écriture d'un PDF puis relecture par PDF.js (aucun texte attendu) */
+  try{
+    const doc=await PDF.open(new TextEncoder().encode(TEST_PDF)),pg=await doc.getPage(1),cv=await PDF.render(pg,2);
+    REDACT.paint(cv,[{x:10,y:10,w:60,h:14,e:{label:'X_1',type:'X',value:'x'}}],2,'mask');
+    const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.85)),jpg=new Uint8Array(await blob.arrayBuffer());
+    const out=REDACT.writePdf([{w:pg.view[2],h:pg.view[3],pw:cv.width,ph:cv.height,jpg}],'test');
+    const d2=await PDF.open(out),tc=await (await d2.getPage(1)).getTextContent(),back=await PDF.render(await d2.getPage(1),1);
+    const px=back.getContext('2d').getImageData(40,17,1,1).data;
+    D.redOk=tc.items.length===0&&px[0]<40;D.red=D.redOk?`PDF image écrit (${Math.round(out.length/1024)} Ko), sans texte, zone noircie vérifiée`:'échec (texte restant ou zone non noircie)';
+    PDF.close(doc);PDF.close(d2);
+  }catch(e){D.redOk=false;D.red=toAppError(e).message;}
+  /* Redressement : texte synthétique incliné de 3°, l'angle estimé doit être proche */
+  try{
+    const c=document.createElement('canvas');c.width=900;c.height=600;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,900,600);g.fillStyle='#000';g.font='20px sans-serif';
+    g.translate(450,300);g.rotate(3*Math.PI/180);g.translate(-450,-300);for(let i=0;i<14;i++)g.fillText('Ligne de texte numéro '+i+' pour mesurer l’inclinaison du scan',40,60+i*34);
+    const a=IMG.skew(IMG.binarize(IMG.stretch(IMG.gray(c)),31,0.15));D.skewOk=Math.abs(a-3)<=0.6;D.skew=`inclinaison de 3° mesurée : ${a}°`;
+  }catch(e){D.skewOk=false;D.skew=toAppError(e).message;}
+  try{D.regexOk=new RegExp('(?<![\\p{L}])é','u').test('é')&&typeof BigInt==='function'&&typeof structuredClone==='function';}catch(e){D.regexOk=false;}
   if(OCR.present()){OCR.reset();try{await OCR.init();D.ocrOk=true;D.ocr='moteur et langue française chargés';}catch(e){D.ocrOk=false;D.ocr=toAppError(e).message+' '+toAppError(e).action;}}
   else{D.ocrOk=false;D.ocr='Composants OCR absents du fichier.';}
   render();
@@ -830,7 +898,11 @@ function render(){
   else banner=h('div',{class:'banner',role:'status'},h('span',{class:'grow'},'Démarrage…'));
   let main;
   try{main=VIEWS[S.view]();}catch(e){console.error(e);main=h('div',{class:'card'},h('p',{class:'st-err'},'Erreur d’affichage : '+toAppError(e).message));}
-  app.replaceChildren(header,nav,banner,h('main',{id:'main',tabindex:'-1'},main));
+  const sc=S.access==='READY'?S.scan:null;
+  const syncBanner=sc&&sc.conflicts.length?h('div',{class:'banner warn',role:'alert'},icon('alert'),h('span',{class:'grow'},
+      isAdmin?`Copies de conflit OneDrive détectées dans le dossier de données : ${sc.conflicts.join(', ')}. Deux postes ont modifié le même fichier en même temps : comparez-les dans l’Explorateur, conservez la bonne version puis supprimez la copie. Tant que cela n’est pas fait, des comptes, modèles ou règles peuvent manquer.`
+        :'Un conflit de synchronisation OneDrive a été détecté sur les données partagées : prévenez l’administrateur.')):null;
+  app.replaceChildren(header,nav,banner,...(syncBanner?[syncBanner]:[]),h('main',{id:'main',tabindex:'-1'},main));
   app.querySelectorAll('[data-keep]').forEach(el=>{if(keep[el.dataset.keep])el.scrollTop=keep[el.dataset.keep];});
   focusRestore(app,snap);
   if(window.scrollY!==sy)window.scrollTo(0,sy);

@@ -68,6 +68,7 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}d
 .profbtn .btn{justify-content:flex-start;padding:10px 14px}
 .profbtn .btn[aria-pressed=true]{border-color:var(--primary);border-width:2px}
 .prog{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.thumbs{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.thumbs figure{margin:0;text-align:center}.thumbs img{width:180px;border:1px solid var(--bd,#999);background:#fff;display:block}
 progress{width:100%;height:14px;accent-color:var(--primary)}
 .preview{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 ui-monospace,Consolas,monospace;max-height:460px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;background:var(--bg)}
 .preview .pg{display:block;color:var(--muted);font:600 .85rem system-ui;margin:10px 0 2px;border-bottom:1px solid var(--border)}
@@ -647,9 +648,12 @@ violaine ~violette virginia ~vital vivien ~walter wilfrid willy yael yahia yamin
    ========================================================================= */
 
 /* ====== Configuration ====== */
-const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.2.1'};
+const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.3.0'};
 const CFG = {idleMs:15*60e3, absMs:8*3600e3, reauthMs:5*60e3, iter:600000, minPwd:12, maxPwd:128, keepBackups:10,
   scanMinChars:25,   // en dessous : page considérée comme scannée (pas de texte extractible)
+  ocrMode:'auto',    // 'raw' | 'deskew' | 'clean' | 'auto' (redressement, puis nettoyage si la confiance est faible)
+  ocrWarnConf:70,    // confiance OCR (%) sous laquelle une page est signalée comme peu fiable
+  ocrRetryConf:80,   // confiance OCR (%) sous laquelle la seconde passe est tentée
   ocrScale:2.5,      // résolution du rendu envoyé à l'OCR (≈ 180 dpi)
   ocrTimeoutMs:120000};
 const PROFILES = {USER:'Utilisateur', MANAGER:'Gestionnaire', ADMIN:'Administrateur'};
@@ -675,7 +679,7 @@ const FILES = {users:'users.json', rights:'rights.json', models:'models.json', r
 const NS = 'http://www.w3.org/2000/svg';
 
 /* ====== État applicatif (mémoire uniquement) ====== */
-const S = {handle:null, env:null, access:'NONE', error:null,
+const S = {scan:null,handle:null, env:null, access:'NONE', error:null,
   docs:{users:null, rights:null, models:null, rules:null}, meta:{},
   profile:'USER', account:null, authAt:0, startAt:0, activity:Date.now(), sessionId:crypto.randomUUID(),
   view:'anon', failCount:0, blockedUntil:0, sessionModels:[], auditSK:null};
@@ -805,16 +809,71 @@ async function getFile(path,root){
   try{const d=await dirAt(root||S.handle,parts,false);return await (await d.getFileHandle(name)).getFile();}
   catch(e){if(e.name==='NotFoundError'||e.name==='TypeMismatchError')return null;throw e;}
 }
-async function readDoc(path,root){const f=await getFile(path,root);if(!f)return null;return {doc:JSON.parse(await f.text()),lastModified:f.lastModified};}
+/* Lecture. opts.retry : nouvel essai si le fichier est vide, tronqué ou verrouillé — cas typique d'un fichier OneDrive en cours de synchronisation
+   (placeholder « à la demande », téléchargement partiel, écriture d'un autre poste en cours). */
+const SYNC_DELAYS=[400,1200,2500];
+const TRANSIENT=['NotReadableError','InvalidStateError','UnknownError','NoModificationAllowedError'];
+async function readDoc(path,root,opts){
+  const tries=opts&&opts.retry?SYNC_DELAYS.length+1:1;let last=null;
+  for(let i=0;i<tries;i++){
+    try{
+      const f=await getFile(path,root);if(!f)return null;
+      if(f.size===0)last=new AppError('DATA-SYNC','Fichier vide',`${path} est vide : synchronisation OneDrive incomplète ou écriture en cours sur un autre poste.`,'Attendre la fin de la synchronisation (icône OneDrive verte) puis réessayer ; sinon restaurer une sauvegarde.');
+      else{
+        const txt=await f.text();
+        try{return {doc:JSON.parse(txt),lastModified:f.lastModified};}
+        catch(e){last=new AppError('DATA-SYNC','Fichier incomplet',`${path} est tronqué ou illisible (${e.message}) : synchronisation OneDrive probablement en cours.`,'Attendre la fin de la synchronisation puis réessayer ; si le problème persiste, restaurer une sauvegarde.');}
+      }
+    }catch(e){
+      if(!TRANSIENT.includes(e&&e.name))throw e;
+      last=new AppError('DATA-LOCKED','Fichier inaccessible',`${path} ne peut pas être lu pour le moment (${e.name}) : verrouillé ou non téléchargé par OneDrive.`,'Attendre la fin de la synchronisation puis réessayer.');
+    }
+    if(i<tries-1)await sleep(SYNC_DELAYS[i]);
+  }
+  throw last;
+}
 /* Écriture en une seule opération : createWritable → write → close (fichier temporaire validé à la fermeture). */
 async function writeRaw(path,obj,root){
   root=root||S.handle;const parts=path.split('/');const name=parts.pop();
-  const d=await dirAt(root,parts,true);const fh=await d.getFileHandle(name,{create:true});
-  const w=await fh.createWritable();
-  await w.write(JSON.stringify(obj,null,2));await w.close();
-  return (await fh.getFile()).lastModified;
+  const payload=JSON.stringify(obj,null,2);
+  /* Fichier verrouillé (OneDrive, antivirus, autre processus) : trois nouvelles tentatives ; puis relecture pour vérifier ce qui a réellement été écrit. */
+  for(let i=0;;i++){
+    try{
+      const d=await dirAt(root,parts,true);const fh=await d.getFileHandle(name,{create:true});
+      const w=await fh.createWritable();
+      await w.write(payload);await w.close();
+      const f=await fh.getFile();
+      if((await f.text())!==payload)throw new AppError('DATA-WRITE_VERIFY','Écriture non vérifiée',`Le contenu relu de ${path} diffère de ce qui a été écrit.`,'Réessayer ; vérifier l’état de la synchronisation OneDrive.');
+      return f.lastModified;
+    }catch(e){
+      if(!TRANSIENT.includes(e&&e.name))throw e;
+      if(i>=SYNC_DELAYS.length)throw new AppError('DATA-LOCKED','Fichier verrouillé',`${path} est utilisé par un autre processus (synchronisation OneDrive, antivirus…).`,'Réessayer dans quelques secondes.');
+      await sleep(SYNC_DELAYS[i]);
+    }
+  }
 }
 const envelope=data=>({version:1,updatedAt:now(),data});
+/* ====== État du dossier de données : copies de conflit OneDrive, fichiers temporaires, dossier vide ======
+   OneDrive crée « users-NOMDEPC.json » ou « users (1).json » quand deux postes modifient (ou créent) le même fichier en même temps. */
+const BASE_FILES=['users.json','rights.json','models.json','dcp-rules.json'];
+const CONFLICT_RE=/^(?:users|rights|models|dcp-rules)(?:[-_ ].+| \(\d+\)|\s*[-–]\s*(?:copie|copy).*)\.json$/i;
+const TEMP_RE=/(?:\.(?:tmp|temp|crswap|partial|part|download|lock)|~)$|^~\$|^\.~lock|\.tmp\./i;
+const HIDDEN_RE=/^(\.|desktop\.ini$|thumbs\.db$)/i;
+async function scanRoot(root){
+  root=root||S.handle;
+  const r={files:[],dirs:[],base:[],conflicts:[],temps:[],other:[],visible:0};
+  for await(const [name,hd] of root.entries()){
+    if(HIDDEN_RE.test(name)&&!TEMP_RE.test(name))continue;
+    r.visible++;
+    if(hd.kind==='directory'){r.dirs.push(name);continue;}
+    r.files.push(name);
+    if(BASE_FILES.includes(name))r.base.push(name);
+    else if(CONFLICT_RE.test(name))r.conflicts.push(name);
+    else if(TEMP_RE.test(name))r.temps.push(name);
+    else r.other.push(name);
+  }
+  return r;
+}
 /* Contrôle de conflit : la date de modification doit être celle lue au chargement (sinon OneDrive / autre poste a écrit). */
 async function saveDoc(key,data){
   const path=FILES[key];
@@ -854,16 +913,22 @@ function validateDoc(key,o){
 /* ====== Chargement des données partagées ====== */
 async function loadAll(root){
   root=root||S.handle;
-  const u=await readDoc(FILES.users,root);
-  if(!u)throw new AppError('DATA-USERS_MISSING','Données introuvables','Le fichier users.json est absent du dossier sélectionné.','Sélectionner le bon dossier OneDrive (administrateur).');
+  const u=await readDoc(FILES.users,root,{retry:true});
+  if(!u){
+    let sc=null;try{sc=await scanRoot(root);}catch(e){}
+    const hint=sc&&sc.conflicts.length?` Des copies de conflit OneDrive sont présentes (${sc.conflicts.slice(0,3).join(', ')}) : un autre poste a probablement créé ou modifié ce fichier en même temps.`:
+      sc&&!sc.visible?' Le dossier est vide : la synchronisation OneDrive n’est peut-être pas terminée sur ce poste, ou le dossier a été vidé.':sc&&sc.temps.length?' Des fichiers temporaires sont présents : une synchronisation est en cours.':'';
+    throw new AppError('DATA-USERS_MISSING','Données introuvables','Le fichier users.json est absent du dossier sélectionné.'+hint,'Vérifier que OneDrive a terminé de se synchroniser (icône verte), puis réessayer ; sinon sélectionner le bon dossier (administrateur). Ne PAS recréer de données si elles existent déjà sur un autre poste.');
+  }
   validateDoc('users',u.doc);
   const docs={users:u.doc},meta={users:u.lastModified};
   for(const k of ['rights','models','rules']){
-    const r=await readDoc(FILES[k],root);
+    const r=await readDoc(FILES[k],root,{retry:true});
     if(r)validateDoc(k,r.doc);
     docs[k]=r?r.doc:null;meta[k]=r?r.lastModified:null;
   }
   S.docs=docs;S.meta=meta;
+  try{S.scan=await scanRoot(root);}catch(e){S.scan=null;}
   if(S.account){const a=docs.users.data.find(x=>x.id===S.account.id);if(!a||!a.active||!a.profiles.includes(S.profile)){logout('Votre compte a été modifié : retour au profil Utilisateur.');return;}S.account=a;}
 }
 async function reload(){
@@ -1123,14 +1188,25 @@ async function connectFolder(isChange){
       if(!r)return false;
     }
   }else{
-    let n=0;for await(const [name] of dir.entries()){if(!/^(\.|desktop\.ini$|thumbs\.db$)/i.test(name)){n++;break;}}
-    if(n>0)throw new AppError('DATA-NOT_EMPTY','Dossier non reconnu','Le dossier contient des fichiers mais pas de users.json.','Choisir le dossier de données existant, ou un dossier vide pour créer de nouvelles données.');
-    const r=await formDialog({title:'Créer le premier compte administrateur',persist:false,intro:`Le dossier « ${dir.name} » est vide : les fichiers de données vont y être créés (users.json, rights.json, models.json, dcp-rules.json).`,
-      fields:[{name:'login',label:'Identifiant',required:true,pattern:'[A-Za-z0-9._-]{3,40}',max:40,hint:'3 à 40 caractères : lettres, chiffres, . _ -',autocomplete:'username'},
+    /* Dossier sans users.json : on ne crée une base que dans un dossier réellement vide, vérifié deux fois à quelques secondes d'écart
+       (un dossier OneDrive pas encore synchronisé paraît vide), puis confirmé en retapant son nom. */
+    const refuse=sc=>{
+      if(sc.conflicts.length)return new AppError('DATA-CONFLICT','Copies de conflit OneDrive',`Le dossier contient des copies de conflit (${sc.conflicts.slice(0,3).join(', ')}) mais pas de users.json : des données existent ou ont existé.`,'Ne rien créer. Ouvrir le dossier dans l’Explorateur, attendre la synchronisation OneDrive et restaurer le bon fichier (par exemple renommer la copie de conflit en users.json).');
+      if(sc.temps.length)return new AppError('DATA-SYNCING','Synchronisation en cours',`Des fichiers temporaires sont présents (${sc.temps.slice(0,3).join(', ')}) : OneDrive n’a pas fini de synchroniser ce dossier.`,'Attendre la fin de la synchronisation (icône OneDrive verte) puis réessayer.');
+      if(sc.visible)return new AppError('DATA-NOT_EMPTY','Dossier non reconnu','Le dossier contient des fichiers mais pas de users.json.','Choisir le dossier de données existant, ou un dossier vide pour créer de nouvelles données.');
+      return null;
+    };
+    let sc=await scanRoot(dir);let ref=refuse(sc);if(ref)throw ref;
+    await sleep(2500);sc=await scanRoot(dir);ref=refuse(sc);if(ref)throw ref;
+    if(await readDoc(FILES.users,dir))throw new AppError('DATA-SYNCING','Données apparues pendant la vérification','users.json vient d’apparaître dans le dossier (synchronisation OneDrive en cours).','Réessayer la sélection du dossier.');
+    const r=await formDialog({title:'Créer le premier compte administrateur',persist:false,intro:`Le dossier « ${dir.name} » est vide : les fichiers de données vont y être créés (users.json, rights.json, models.json, dcp-rules.json). ATTENTION : si ces données existent déjà sur un autre poste ou dans OneDrive en ligne, ne créez rien — attendez la fin de la synchronisation (icône verte) et sélectionnez le dossier existant : une seconde base créerait des comptes en conflit.`,
+      fields:[{name:'confirm',label:`Pour confirmer qu’aucune donnée n’existe déjà, retapez le nom du dossier : ${dir.name}`,required:true,max:200,autocomplete:'off'},{name:'login',label:'Identifiant',required:true,pattern:'[A-Za-z0-9._-]{3,40}',max:40,hint:'3 à 40 caractères : lettres, chiffres, . _ -',autocomplete:'username'},
         {name:'name',label:'Nom affiché',required:true,max:80},
         {name:'pwd',label:'Mot de passe',type:'password',required:true,hint:`${CFG.minPwd} caractères minimum (phrase de passe conseillée)`,autocomplete:'new-password'},
         {name:'pwd2',label:'Confirmer le mot de passe',type:'password',required:true,autocomplete:'new-password'}],submit:'Créer les données',
-      onSubmit:async v=>{if(!/^[A-Za-z0-9._-]{3,40}$/.test(v.login))return 'Identifiant invalide.';const pe=pwdError(v.pwd,v.pwd2);if(pe)return pe;acc=await initBase(dir,v);}});
+      onSubmit:async v=>{if(v.confirm.trim()!==dir.name)return 'Le nom retapé ne correspond pas au nom du dossier.';if(!/^[A-Za-z0-9._-]{3,40}$/.test(v.login))return 'Identifiant invalide.';const pe=pwdError(v.pwd,v.pwd2);if(pe)return pe;
+        const s2=await scanRoot(dir);const r2=refuse(s2);if(r2)return `${r2.title} : ${r2.message}`;   // dernier contrôle juste avant d'écrire
+        acc=await initBase(dir,v);}});
     if(!r)return false;
   }
   await idbSet('dataDirHandle',{handle:dir,label:dir.name,savedAtUtc:now(),lastAccessUtc:now()});
@@ -1289,10 +1365,19 @@ const PDF={
       const hgt=Math.hypot(c,d)||Math.hypot(a,b)||10;
       const [x,y]=vp.convertToViewportPoint(e,f);
       const w=Math.abs(it.width)||it.str.length*hgt*0.5;
-      items.push({str:it.str,x,y:y-hgt,w,h:hgt});
+      const st=tc.styles&&tc.styles[it.fontName]||{};
+      const o={str:it.str,x,y:y-hgt,w,h:hgt,bl:y,ff:st.fontFamily||'sans-serif'};
+      /* Texte non horizontal (page pivotée, texte vertical ou incliné) : on conserve toute la boîte englobante (caviardage entier de l'élément). */
+      const n=Math.hypot(a,b)||1,[x2,y2]=vp.convertToViewportPoint(e+a/n*w,f+b/n*w);
+      if(Math.abs(y2-y)>0.05*Math.abs(x2-x)+0.5||x2<x){
+        const x0=Math.min(x,x2)-hgt,x1=Math.max(x,x2)+hgt,y0=Math.min(y,y2)-hgt,y1=Math.max(y,y2)+hgt;
+        o.x=x0;o.y=y0;o.w=x1-x0;o.h=y1-y0;o.bl=y1;o.rot=true;
+      }
+      items.push(o);
     }
-    const text=linesToText(toLines(items));
-    return {page,width:vp.width,height:vp.height,items,text,chars:text.replace(/\s/g,'').length};
+    const lines=toLines(items);
+    const text=linesToText(lines);
+    return {page,width:vp.width,height:vp.height,items,lay:layoutItems(lines),text,chars:text.replace(/\s/g,'').length};
   },
   async render(page,scale){
     const vp=page.getViewport({scale});
@@ -1316,13 +1401,19 @@ function toLines(items){
     L.items.sort((a,b)=>a.x-b.x);
     let s='',end=null;
     for(const it of L.items){
-      if(end!==null){const gap=it.x-end;if(gap>it.h*0.18&&!/\s$/.test(s)&&!/^\s/.test(it.str))s+=gap>it.h*2.5?'   ':' ';}
-      s+=it.str;end=it.x+it.w;
+      if(end!==null){const gap=it.x-end;if((gap>it.h*0.18||it.ocr)&&!/\s$/.test(s)&&!/^\s/.test(it.str))s+=gap>it.h*2.5?'   ':' ';}
+      it.lo=s.length;s+=it.str;end=it.x+it.w;
     }
     return {y:L.cy,h:L.h,text:s.replace(/\s+$/,''),items:L.items};
   });
 }
 const linesToText=lines=>lines.map(l=>l.text).join('\n');
+/* Position de chaque fragment (boîte en points, origine en haut à gauche) et son décalage « o » dans le texte de la page : sert au caviardage graphique. */
+function layoutItems(lines){
+  const out=[];let base=0;
+  for(const l of lines){for(const it of l.items)out.push({str:it.str,x:it.x,y:it.y,w:it.w,h:it.h,bl:it.bl,ff:it.ff,rot:it.rot,ocr:it.ocr,o:base+it.lo});base+=l.text.length+1;}
+  return out;
+}
 
 /* ---- OCR : Tesseract.js exécuté localement (WebAssembly), entièrement embarqué dans index.html.
    Compatible file:// sans aucune option de navigateur : le cœur wasm et le worker sont fusionnés dans UN SEUL script
@@ -1330,6 +1421,73 @@ const linesToText=lines=>lines.map(l=>l.text).join('\n');
    transmis en octets (aucun fetch, aucune lecture de fichier). Le Worker hérite de la CSP : réseau impossible. ---- */
 const wasmSimd=()=>{try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));}catch(e){return false;}};
 const ocrBlock=id=>{const el=document.getElementById(id);return el?el.textContent:'';};
+/* ---- Prétraitement des scans (avant OCR) : niveaux de gris, redressement, étirement du contraste, seuillage adaptatif. ---- */
+const IMG={
+  gray(cv){
+    const w=cv.width,h=cv.height,d=cv.getContext('2d').getImageData(0,0,w,h).data,g=new Uint8ClampedArray(w*h);
+    for(let i=0,j=0;j<g.length;i+=4,j++)g[j]=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;
+    return {w,h,g};
+  },
+  /* Étire le contraste entre les percentiles 1 % et 99 % (scans pâles ou gris). */
+  stretch(im){
+    const hst=new Uint32Array(256);for(const v of im.g)hst[v]++;
+    const n=im.g.length;let s=0,lo=0,hi=255;
+    for(let i=0;i<256;i++){s+=hst[i];if(s>=n*0.01){lo=i;break;}}
+    s=0;for(let i=255;i>=0;i--){s+=hst[i];if(s>=n*0.01){hi=i;break;}}
+    if(hi-lo<20)return im;
+    const k=255/(hi-lo);for(let i=0;i<im.g.length;i++)im.g[i]=Math.max(0,Math.min(255,(im.g[i]-lo)*k));
+    return im;
+  },
+  /* Flou 3×3 séparable (atténue le bruit grain de sel). */
+  blur(im){
+    const {w,h,g}=im,t=new Uint8ClampedArray(g.length),o=new Uint8ClampedArray(g.length);
+    for(let y=0;y<h;y++){const r=y*w;for(let x=0;x<w;x++){const a=g[r+(x>0?x-1:x)],b=g[r+x],c=g[r+(x<w-1?x+1:x)];t[r+x]=(a+2*b+c)>>2;}}
+    for(let y=0;y<h;y++){const r=y*w,u=(y>0?y-1:y)*w,d=(y<h-1?y+1:y)*w;for(let x=0;x<w;x++)o[r+x]=(t[u+x]+2*t[r+x]+t[d+x])>>2;}
+    im.g=o;return im;
+  },
+  /* Seuillage adaptatif de Bradley (image intégrale) : insensible aux fonds inégaux et aux ombres. */
+  binarize(im,win,pct){
+    const {w,h,g}=im,I=new Float64Array((w+1)*(h+1));
+    for(let y=0;y<h;y++){let row=0;for(let x=0;x<w;x++){row+=g[y*w+x];I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+row;}}
+    const r=win>>1,o=new Uint8ClampedArray(g.length);
+    for(let y=0;y<h;y++){const y0=Math.max(0,y-r),y1=Math.min(h-1,y+r);
+      for(let x=0;x<w;x++){const x0=Math.max(0,x-r),x1=Math.min(w-1,x+r);
+        const cnt=(x1-x0+1)*(y1-y0+1),sum=I[(y1+1)*(w+1)+x1+1]-I[y0*(w+1)+x1+1]-I[(y1+1)*(w+1)+x0]+I[y0*(w+1)+x0];
+        o[y*w+x]=g[y*w+x]*cnt<sum*(1-pct)?0:255;}}
+    im.g=o;return im;
+  },
+  /* Angle d'inclinaison du texte en degrés (+ = sens horaire) : profil de projection des pixels d'encre, maximum de contraste des lignes. */
+  skew(im){
+    const {w,h,g}=im,step=Math.max(1,Math.round(Math.max(w,h)/900)),pts=[];
+    for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step)if(g[y*w+x]<128)pts.push(x,y);
+    if(pts.length<400)return 0;
+    const diag=Math.ceil(Math.hypot(w,h)/step)+4;
+    const score=a=>{const c=Math.cos(a*Math.PI/180),s=Math.sin(a*Math.PI/180),bins=new Float64Array(diag*2);
+      for(let i=0;i<pts.length;i+=2){bins[Math.round((pts[i+1]*c-pts[i]*s)/step)+diag]++;}
+      let q=0;for(let i=1;i<bins.length;i++){const d=bins[i]-bins[i-1];q+=d*d;}return q;};
+    let best=0,bs=-1;for(let a=-10;a<=10.001;a+=0.5){const q=score(a);if(q>bs){bs=q;best=a;}}
+    const c0=best;for(let a=c0-0.5;a<=c0+0.5001;a+=0.1){const q=score(a);if(q>bs){bs=q;best=a;}}
+    return Math.round(best*10)/10;
+  },
+  toCanvas(im,angle){
+    const cv=document.createElement('canvas');cv.width=im.w;cv.height=im.h;const ctx=cv.getContext('2d');
+    const id=ctx.createImageData(im.w,im.h);for(let i=0,j=0;j<im.g.length;i+=4,j++){id.data[i]=id.data[i+1]=id.data[i+2]=im.g[j];id.data[i+3]=255;}
+    if(!angle){ctx.putImageData(id,0,0);return cv;}
+    const t=document.createElement('canvas');t.width=im.w;t.height=im.h;t.getContext('2d').putImageData(id,0,0);
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,im.w,im.h);ctx.imageSmoothingQuality='high';
+    ctx.translate(im.w/2,im.h/2);ctx.rotate(-angle*Math.PI/180);ctx.translate(-im.w/2,-im.h/2);ctx.drawImage(t,0,0);
+    t.width=t.height=0;return cv;
+  },
+  /* mode : 'raw' (image telle quelle), 'deskew' (niveaux de gris + redressement), 'clean' (+ contraste, débruitage, seuillage adaptatif). */
+  prepare(cv,mode){
+    if(mode==='raw')return {canvas:cv,angle:0};
+    let im=this.gray(cv);
+    const bw=this.binarize(this.stretch({...im,g:im.g.slice()}),31,0.15);          // copie binaire, uniquement pour mesurer l'inclinaison
+    const a0=this.skew(bw),angle=Math.abs(a0)>=0.4?a0:0;
+    if(mode==='clean'){im=this.binarize(this.blur(this.stretch(im)),Math.max(25,Math.round(cv.width/45)|1),0.12);}
+    return {canvas:this.toCanvas(im,angle),angle};
+  }
+};
 const OCR={
   worker:null,error:null,blobUrl:null,
   present:()=>!!(window.Tesseract&&Tesseract.createWorker&&document.getElementById('ocr-core')),
@@ -1354,14 +1512,28 @@ const OCR={
   },
   freeBlob(){if(this.blobUrl){try{URL.revokeObjectURL(this.blobUrl);}catch(e){}this.blobUrl=null;}},
   /* Renvoie le texte et les mots avec leur boîte, convertis en points PDF. */
-  async recognize(canvas,scale,onLog){
+  async recognize(canvas,scale,onLog,mode){
     const w=await this.init(onLog);
-    const {data}=await w.recognize(canvas,{},{text:true,blocks:true});
+    mode=mode||CFG.ocrMode||'raw';
+    const prep=IMG.prepare(canvas,mode);
+    const {data}=await w.recognize(prep.canvas,{},{text:true,blocks:true});
+    if(prep.canvas!==canvas)prep.canvas.width=prep.canvas.height=0;
     const words=[];
-    const push=wd=>{if(wd&&wd.text&&wd.bbox)words.push({str:wd.text,x:wd.bbox.x0/scale,y:wd.bbox.y0/scale,w:(wd.bbox.x1-wd.bbox.x0)/scale,h:Math.max(1,(wd.bbox.y1-wd.bbox.y0)/scale),conf:wd.confidence});};
+    const push=wd=>{if(wd&&wd.text&&wd.bbox)words.push({str:wd.text,x:wd.bbox.x0/scale,y:wd.bbox.y0/scale,w:(wd.bbox.x1-wd.bbox.x0)/scale,h:Math.max(1,(wd.bbox.y1-wd.bbox.y0)/scale),bl:wd.bbox.y1/scale,conf:wd.confidence,ocr:true});};
     if(Array.isArray(data.words)&&data.words.length)data.words.forEach(push);
     else for(const b of data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])for(const wd of l.words||[])push(wd);
-    return {text:data.text||linesToText(toLines(words)),words,conf:data.confidence};
+    const lines=toLines(words);
+    let lay=layoutItems(lines);
+    /* Image redressée : les mots (items) restent dans le repère redressé ; les boîtes de caviardage (lay) sont ramenées dans le repère du PDF d'origine. */
+    if(prep.angle){
+      const W=canvas.width/scale,H=canvas.height/scale,cx=W/2,cy=H/2,a=prep.angle*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);
+      lay=lay.map(it=>{
+        const pts=[[it.x,it.y],[it.x+it.w,it.y],[it.x,it.y+it.h],[it.x+it.w,it.y+it.h]].map(([x,y])=>[cx+(x-cx)*cs-(y-cy)*sn,cy+(x-cx)*sn+(y-cy)*cs]);
+        const x0=Math.min(...pts.map(q=>q[0])),x1=Math.max(...pts.map(q=>q[0])),y0=Math.min(...pts.map(q=>q[1])),y1=Math.max(...pts.map(q=>q[1]));
+        return {...it,x:x0,y:y0,w:x1-x0,h:y1-y0,bl:y1,rot:true};
+      });
+    }
+    return {text:linesToText(lines),lay,words,conf:data.confidence,angle:prep.angle,mode};
   },
   async terminate(){if(this.worker){try{await this.worker.terminate();}catch(e){}this.worker=null;}this.freeBlob();},
   reset(){this.error=null;}
@@ -1373,7 +1545,7 @@ async function pageContent(doc,n,opt){
   const info=await PDF.pageText(doc,n);
   const base={n,width:info.width,height:info.height};
   const scanned=info.chars<CFG.scanMinChars;
-  if(!scanned&&!opt.forceOcr){info.page.cleanup();return {...base,method:'texte',items:info.items,text:info.text,conf:null};}
+  if(!scanned&&!opt.forceOcr){info.page.cleanup();return {...base,method:'texte',items:info.items,lay:info.lay,text:info.text,conf:null};}
   if(opt.noOcr||(OCR.error&&!OCR.worker)){
     info.page.cleanup();
     return {...base,method:'ocr-indisponible',items:info.items,text:info.text,conf:null,error:OCR.error?OCR.error.title:'OCR désactivé'};
@@ -1382,9 +1554,16 @@ async function pageContent(doc,n,opt){
     if(opt.onStatus)opt.onStatus(`Page ${n} : rendu pour OCR…`);
     const cv=await PDF.render(info.page,CFG.ocrScale);
     if(opt.onStatus)opt.onStatus(`Page ${n} : reconnaissance OCR…`);
-    const r=await OCR.recognize(cv,CFG.ocrScale,m=>{if(opt.onStatus&&m&&m.status)opt.onStatus(`Page ${n} : ${ocrStatus(m)}`);});
+    const log=m=>{if(opt.onStatus&&m&&m.status)opt.onStatus(`Page ${n} : ${ocrStatus(m)}`);};
+    let r=await OCR.recognize(cv,CFG.ocrScale,log,CFG.ocrMode==='auto'?'deskew':CFG.ocrMode);
+    /* Mode auto : page redressée d'abord ; si la confiance est faible, seconde passe avec nettoyage de l'image, on garde la meilleure. */
+    if(CFG.ocrMode==='auto'&&r.conf<CFG.ocrRetryConf){
+      if(opt.onStatus)opt.onStatus(`Page ${n} : confiance faible (${Math.round(r.conf)} %), nouvelle passe avec nettoyage de l’image…`);
+      const r2=await OCR.recognize(cv,CFG.ocrScale,log,'clean');
+      if(r2.conf>r.conf)r=r2;
+    }
     cv.width=cv.height=0;info.page.cleanup();
-    return {...base,method:'ocr',items:r.words,text:r.text,conf:r.conf};
+    return {...base,method:'ocr',items:r.words,lay:r.lay,text:r.text,conf:r.conf,ocrMode:r.mode,angle:r.angle};
   }catch(e){
     info.page.cleanup();
     return {...base,method:'ocr-indisponible',items:info.items,text:info.text,conf:null,error:toAppError(e).title};
@@ -1707,9 +1886,143 @@ function validateModel(m){
 }
 
 /* =========================================================================
+   CAVIARDAGE GRAPHIQUE : PDF « image » dont les données personnelles sont noircies.
+   Chaque page est rendue en image (PDF.js), les rectangles noirs sont dessinés PAR-DESSUS, puis un nouveau PDF est écrit
+   à la main (une image JPEG par page, AUCUNE couche de texte, aucune métadonnée du document d'origine) :
+   le texte masqué n'existe plus nulle part dans le fichier produit (contrairement à un simple rectangle noir ajouté au PDF d'origine).
+   ========================================================================= */
+const REDACT={
+  dpi:{low:100,std:150,high:200},
+  /* Rectangle (points PDF, origine en haut à gauche) couvrant les caractères [a,b[ d'un fragment de texte. */
+  itemBox(it,a,b,ctx){
+    const len=it.str.length;
+    const em=it.ocr?Math.max(1.5,it.h*0.3):1;                            // mots OCR : boîtes serrées sur les lettres, marge plus large (lettre mal mesurée)
+    if(it.rot||(a<=0&&b>=len)){                                       // fragment entier (ou texte non horizontal) : boîte complète
+      return this.vband(it,it.x-em,it.x+it.w+em);
+    }
+    let f0=a/len,f1=b/len;
+    try{                                                                // largeurs réelles des caractères (police de substitution du navigateur)
+      ctx.font=`100px ${it.ff||'sans-serif'}, sans-serif`;
+      const W=ctx.measureText(it.str).width;
+      if(W>0){f0=ctx.measureText(it.str.slice(0,a)).width/W;f1=ctx.measureText(it.str.slice(0,b)).width/W;}
+    }catch(e){}
+    const cw=it.w/len;                                                  // largeur moyenne d'un caractère
+    const pad=Math.max(1.2,cw*0.45);                                    // marge : on préfère couvrir trop que laisser dépasser une lettre
+    const x0=a<=0?it.x-em:it.x+it.w*f0-pad,x1=b>=len?it.x+it.w+em:it.x+it.w*f1+pad;
+    return this.vband(it,Math.max(it.x-em,x0),Math.min(it.x+it.w+em,x1));
+  },
+  vband(it,x0,x1){
+    if(it.rot)return {x0,x1,y0:it.y,y1:it.y+it.h,bl:it.y+it.h};
+    if(it.ocr)return {x0,x1,y0:it.y-1.5,y1:(it.bl||it.y+it.h)+1.5,bl:it.bl||it.y+it.h};
+    return {x0,x1,y0:it.bl-it.h*1.02,y1:it.bl+it.h*0.3,bl:it.bl};     // police de taille h : ascendantes et descendantes comprises
+  },
+  /* Rectangles d'une page pour toutes les occurrences à anonymiser. Renvoie aussi le nombre d'occurrences non localisées. */
+  pageBoxes(page,entities,ctx){
+    const boxes=[];let unlocated=0;
+    const lay=page.lay||[];
+    for(const s of spansFor(page.text,entities,true)){
+      const parts=[];
+      for(const it of lay){
+        const o=it.o,end=o+it.str.length;
+        if(end<=s.start)continue;if(o>=s.end)break;
+        const a=Math.max(s.start,o)-o,b=Math.min(s.end,end)-o;
+        if(b>a)parts.push(this.itemBox(it,a,b,ctx));
+      }
+      if(!parts.length){unlocated++;continue;}
+      /* un seul rectangle par ligne (comble l'espace entre deux mots) */
+      parts.sort((p,q)=>p.bl-q.bl||p.x0-q.x0);
+      const lines=[];
+      for(const p of parts){
+        const L=lines[lines.length-1];
+        if(L&&Math.abs(p.bl-L.bl)<(L.y1-L.y0)*0.5){L.x0=Math.min(L.x0,p.x0);L.x1=Math.max(L.x1,p.x1);L.y0=Math.min(L.y0,p.y0);L.y1=Math.max(L.y1,p.y1);}
+        else lines.push({...p});
+      }
+      for(const L of lines)boxes.push({x:L.x0,y:L.y0,w:L.x1-L.x0,h:L.y1-L.y0,e:s.e});
+    }
+    return {boxes,unlocated};
+  },
+  /* Dessine les rectangles sur le canevas (échelle = pixels par point) ; étiquette en blanc si elle tient dans le rectangle. */
+  paint(cv,boxes,scale,mode){
+    const ctx=cv.getContext('2d');
+    for(const b of boxes){
+      const x=Math.floor(b.x*scale),y=Math.floor(b.y*scale),w=Math.ceil(b.w*scale)+1,h=Math.ceil(b.h*scale)+1;
+      ctx.fillStyle='#000';ctx.fillRect(x,y,w,h);
+      if(mode==='mask')continue;
+      const label=replacement(b.e,mode);
+      let fs=Math.min(h*0.62,14*scale);if(fs<6)continue;
+      ctx.font=`bold ${fs}px sans-serif`;
+      while(fs>6&&ctx.measureText(label).width>w-4){fs-=1;ctx.font=`bold ${fs}px sans-serif`;}
+      if(ctx.measureText(label).width<=w-4){ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(label,x+(w-ctx.measureText(label).width)/2,y+h/2);}
+    }
+  },
+  /* PDF minimal : une image JPEG plein cadre par page. */
+  writePdf(pages,title){
+    const enc=new TextEncoder(),chunks=[],offs=[];let len=0;
+    const put=x=>{const b=typeof x==='string'?enc.encode(x):x;chunks.push(b);len+=b.length;};
+    const obj=(n,body)=>{offs[n]=len;put(`${n} 0 obj\n`);if(typeof body==='string')put(body);else body.forEach(put);put('\nendobj\n');};
+    const nObj=3+pages.length*3+1;
+    put(new Uint8Array([0x25,0x50,0x44,0x46,0x2d,0x31,0x2e,0x34,0x0a,0x25,0xe2,0xe3,0xcf,0xd3,0x0a]));   // %PDF-1.4 + marqueur binaire
+    obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2,`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_,i)=>`${3+i*3} 0 R`).join(' ')}] >>`);
+    pages.forEach((p,i)=>{
+      const pg=3+i*3,ct=pg+1,im=pg+2,W=p.w.toFixed(2),H=p.h.toFixed(2);
+      obj(pg,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`);
+      const c=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+      obj(ct,`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
+      obj(im,[`<< /Type /XObject /Subtype /Image /Width ${p.pw} /Height ${p.ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpg.length} >>\nstream\n`,p.jpg,'\nendstream']);
+    });
+    const info=nObj-1;
+    obj(info,`<< /Title <${[...('﻿'+title)].map(c=>c.charCodeAt(0).toString(16).padStart(4,'0')).join('')}> /Producer (Anonymisation et extraction PDF) >>`);
+    const xref=len;
+    put(`xref\n0 ${nObj}\n0000000000 65535 f \n`);
+    for(let n=1;n<nObj;n++)put(String(offs[n]).padStart(10,'0')+' 00000 n \n');
+    put(`trailer\n<< /Size ${nObj} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    const out=new Uint8Array(len);let o=0;for(const c of chunks){out.set(c,o);o+=c.length;}
+    return out;
+  },
+  /* Génère le PDF caviardé. opts : {dpi, mode, check (OCR de contrôle sur le résultat), onStatus, cancelled()} */
+  async build(file,pages,entities,opts){
+    const scale=(opts.dpi||150)/72,res=[],thumbs=[];
+    const bad=pages.filter(p=>p.method==='ocr-indisponible');
+    if(bad.length)throw new AppError('REDACT-UNREAD','Pages non lues',`${bad.length} page(s) scannée(s) n’ont pas pu être lues par l’OCR (page ${bad.map(p=>p.n).join(', ')}) : elles ne peuvent pas être caviardées.`,'Corriger le problème d’OCR (voir Diagnostic) puis relancer l’analyse.');
+    const doc=await PDF.open(new Uint8Array(await file.arrayBuffer()));
+    const mctx=document.createElement('canvas').getContext('2d');
+    let nBoxes=0,unlocated=0,residual=0,lowConf=0;const issues=[];
+    for(const p of pages)if(p.method==='ocr'&&p.conf!=null&&p.conf<CFG.ocrWarnConf){lowConf++;issues.push(`page ${p.n} : lecture OCR peu fiable (confiance ${Math.round(p.conf)} %) — des données ont pu être manquées, relisez la page à l’œil`);}
+    try{
+      for(const p of pages){
+        if(opts.cancelled&&opts.cancelled())throw new AppError('APP-CANCELLED','Annulé','Génération annulée.');
+        opts.onStatus&&opts.onStatus(p.n,pages.length,'rendu');
+        const page=await doc.getPage(p.n);
+        const cv=await PDF.render(page,scale);
+        const {boxes,unlocated:u}=this.pageBoxes(p,entities,mctx);
+        nBoxes+=boxes.length;unlocated+=u;if(u)issues.push(`page ${p.n} : ${u} occurrence(s) non localisée(s)`);
+        this.paint(cv,boxes,scale,opts.mode);
+        if(opts.check){
+          opts.onStatus&&opts.onStatus(p.n,pages.length,'contrôle OCR');
+          try{
+            const r=await OCR.recognize(cv,scale);
+            const left=spansFor(r.text,entities,true);
+            if(left.length){residual+=left.length;issues.push(`page ${p.n} : ${left.length} donnée(s) encore lisible(s) par OCR`);}
+          }catch(e){issues.push(`page ${p.n} : contrôle OCR impossible (${toAppError(e).title})`);}
+        }
+        const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.85));
+        const jpg=new Uint8Array(await blob.arrayBuffer());
+        res.push({w:p.width,h:p.height,pw:cv.width,ph:cv.height,jpg});
+        const th=document.createElement('canvas');th.width=180;th.height=Math.round(180*cv.height/cv.width);
+        th.getContext('2d').drawImage(cv,0,0,th.width,th.height);thumbs.push({n:p.n,url:th.toDataURL('image/jpeg',0.7),boxes:boxes.length});
+        cv.width=cv.height=0;page.cleanup();
+        await sleep(0);
+      }
+    }finally{PDF.close(doc);}
+    return {bytes:this.writePdf(res,'Document anonymisé'),thumbs,nBoxes,unlocated,residual,lowConf,issues};
+  }
+};
+
+/* =========================================================================
    ÉTATS DES MODULES (mémoire uniquement, effacés à la fermeture de l'onglet)
    ========================================================================= */
-const M1={file:null,busy:false,cancel:false,pages:null,entities:[],filter:'',preview:'marked',mode:'label',format:'md',validated:false,forceOcr:false};
+const M1={file:null,busy:false,cancel:false,pages:null,entities:[],filter:'',preview:'marked',mode:'label',format:'md',validated:false,forceOcr:false,pdfQ:'std',pdfCheck:false,pdfBusy:false,out:null};
 const ME={model:null,dirty:false,ref:null,page:1,test:null,loading:false};
 const MB={files:[],skipped:0,modelKey:'',busy:false,cancel:false,results:[],report:null,ocr:true};
 const D={};
@@ -1721,7 +2034,7 @@ const slug=s=>fold(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40
 async function anonAnalyze(){
   need('process.run');
   const file=M1.file;if(!file)return;
-  Object.assign(M1,{busy:true,cancel:false,pages:null,entities:[],validated:false});
+  Object.assign(M1,{busy:true,cancel:false,pages:null,entities:[],validated:false,out:null});
   OCR.reset();
   render();
   const st=(r,t)=>setProgress('anon-prog',r,t);
@@ -1737,7 +2050,7 @@ async function anonAnalyze(){
           if(M1.cancel)throw new AppError('APP-CANCELLED','Annulé','Analyse annulée.');
           st((n-1)/doc.numPages,`Page ${n} / ${doc.numPages}…`);
           const c=await pageContent(doc,n,{forceOcr:M1.forceOcr,onStatus:t=>st((n-1)/doc.numPages,t)});
-          pages.push({n,method:c.method,text:c.text||'',conf:c.conf,error:c.error});
+          pages.push({n,method:c.method,text:c.text||'',conf:c.conf,error:c.error,lay:c.lay||[],width:c.width,height:c.height,ocrMode:c.ocrMode,angle:c.angle});
           await sleep(0);
         }
       }finally{PDF.close(doc);}
@@ -1801,6 +2114,7 @@ async function anonExport(){
     const ok=await confirmDialog('Détections résiduelles',`Le contrôle final trouve encore ${resid.length} élément(s) potentiellement personnel(s) : ${Object.entries(byType).map(([k,v])=>`${k} (${v})`).join(', ')}. Ils correspondent à des données que vous avez choisi de conserver. Exporter quand même ?`,false,'Exporter');
     if(!ok)return;
   }
+  if(M1.format==='pdf'){await anonPdfBuild(count);return;}
   const date=new Date().toLocaleString('fr-FR');
   let content,ext=M1.format;
   if(ext==='md'){
@@ -1812,6 +2126,31 @@ async function anonExport(){
   download(`document-anonymise-${stamp()}.${ext}`,content,ext==='md'?'text/markdown;charset=utf-8':'text/plain;charset=utf-8');
   audit('ANON_EXPORT',`${count} remplacements`);
   notify(`Document anonymisé exporté (${count} remplacement(s)).`);
+}
+/* Signature de ce qui sera caviardé : le PDF généré n'est téléchargeable que s'il correspond exactement à l'état validé. */
+const anonSig=()=>M1.entities.filter(e=>e.checked).map(e=>e.id+e.type+e.value).join('|')+'#'+M1.mode+M1.pdfQ+M1.pdfCheck;
+async function anonPdfBuild(count){
+  if(!M1.file||/\.txt$/i.test(M1.file.name)){notify('Le caviardage graphique nécessite un fichier PDF.','warn');return;}
+  Object.assign(M1,{pdfBusy:true,out:null,cancel:false});render();
+  try{
+    const out=await REDACT.build(M1.file,M1.pages,M1.entities,{dpi:REDACT.dpi[M1.pdfQ],mode:M1.mode,check:M1.pdfCheck,cancelled:()=>M1.cancel,
+      onStatus:(n,t,s)=>setProgress('anon-pdf-prog',(n-1)/t,`Page ${n} / ${t} : ${s}…`)});
+    out.sig=anonSig();out.count=count;M1.out=out;
+    audit('ANON_PDF_BUILD',`${out.thumbs.length} pages, ${out.nBoxes} zones`);
+    notify(out.issues.length?`PDF caviardé généré avec ${out.issues.length} point(s) d’attention : vérifiez-les avant de télécharger.`:`PDF caviardé généré (${out.nBoxes} zone(s) noircie(s)) : vérifiez l’aperçu puis téléchargez.`,out.issues.length?'warn':'ok');
+  }catch(e){if(toAppError(e).code==='APP-CANCELLED')notify('Génération annulée.','warn');else fail(e);}
+  finally{M1.pdfBusy=false;render();}
+}
+async function anonPdfDownload(){
+  need('process.run');
+  const o=M1.out;
+  if(!M1.validated||!o||o.sig!==anonSig()){notify('Le PDF ne correspond plus à la sélection : régénérez-le.','warn');return;}
+  if(o.unlocated||o.residual||o.lowConf){
+    if(!await confirmDialog('Points d’attention non résolus',`${o.unlocated} occurrence(s) non localisée(s) sur la page, ${o.residual} donnée(s) encore lisibles par OCR après caviardage, ${o.lowConf} page(s) à lecture OCR peu fiable : le PDF peut encore contenir des données personnelles. ${o.issues.join(' ; ')}`,true,'Télécharger quand même'))return;
+  }
+  download(`document-anonymise-${stamp()}.pdf`,new Blob([o.bytes],{type:'application/pdf'}));
+  audit('ANON_EXPORT',`pdf ${o.nBoxes} zones`);
+  notify('PDF caviardé exporté.');
 }
 async function anonJournal(fmt){
   if(!await confirmDialog('Exporter le journal des remplacements','Le journal contient les données personnelles D’ORIGINE et leur correspondance. Conservez-le séparément du document anonymisé, dans un emplacement protégé.',true,'Exporter le journal'))return;
@@ -1825,11 +2164,11 @@ async function anonJournal(fmt){
   }
   audit('ANON_JOURNAL',fmt);
 }
-function anonClear(){Object.assign(M1,{file:null,busy:false,cancel:false,pages:null,entities:[],validated:false});render();notify('Données de l’analyse effacées de la mémoire.');}
+function anonClear(){Object.assign(M1,{file:null,busy:false,cancel:false,pages:null,entities:[],validated:false,out:null,pdfBusy:false});render();notify('Données de l’analyse effacées de la mémoire.');}
 
 function viewAnon(){
   const fileIn=h('input',{type:'file',id:'anon-file',accept:'.pdf,.txt,application/pdf,text/plain',disabled:M1.busy,
-    onchange:e=>{M1.file=e.target.files[0]||null;M1.pages=null;M1.entities=[];M1.validated=false;render();}});
+    onchange:e=>{M1.file=e.target.files[0]||null;M1.pages=null;M1.entities=[];M1.validated=false;M1.out=null;render();}});
   const src=h('div',{class:'card'},h('h2',null,icon('file'),'1. Document source'),
     h('div',{class:'fld'},h('label',{for:'anon-file'},'PDF scanné ou natif (ou fichier .txt)'),fileIn,
       M1.file?h('span',{class:'hint'},`Sélectionné : ${M1.file.name} (${Math.round(M1.file.size/1024)} Ko) — lu localement, jamais téléversé.`):null),
@@ -1843,8 +2182,9 @@ function viewAnon(){
     h('p',{class:'hint'},'Traitement entièrement local : PDF.js pour la lecture, Tesseract.js pour l’OCR des pages scannées, règles de détection exécutées dans le navigateur. Rien n’est conservé après fermeture de l’onglet, sauf export explicite.'));
 
   const pagesTbl=h('div',{class:'tw'},h('table',null,h('caption',null,`${M1.pages.length} page(s) analysée(s)`),
-    h('thead',null,h('tr',null,['Page','Méthode','Caractères','Confiance OCR'].map(t=>h('th',{scope:'col'},t)))),
-    h('tbody',null,M1.pages.map(p=>h('tr',null,h('td',null,p.n),h('td',null,{texte:'Texte natif',ocr:'OCR','ocr-indisponible':h('span',{class:'st-err'},`Scannée — non lue (${p.error||'OCR indisponible'})`)}[p.method]),h('td',{class:'num'},p.text.replace(/\s/g,'').length),h('td',{class:'num'},p.conf!=null?Math.round(p.conf)+' %':'—'))))));
+    h('thead',null,h('tr',null,['Page','Méthode','Caractères','Confiance OCR','Traitement de l’image'].map(t=>h('th',{scope:'col'},t)))),
+    h('tbody',null,M1.pages.map(p=>h('tr',null,h('td',null,p.n),h('td',null,{texte:'Texte natif',ocr:'OCR','ocr-indisponible':h('span',{class:'st-err'},`Scannée — non lue (${p.error||'OCR indisponible'})`)}[p.method]),h('td',{class:'num'},p.text.replace(/\s/g,'').length),h('td',{class:'num'},p.conf!=null?h('span',{class:p.conf<CFG.ocrWarnConf?'st-err':p.conf<CFG.ocrRetryConf?'st-warn':''},Math.round(p.conf)+' %'+(p.conf<CFG.ocrWarnConf?' — peu fiable : relire la page':'')):'—'),
+      h('td',{class:'small muted'},p.method==='ocr'?[p.angle?`redressée de ${String(p.angle).replace('.',',')}°`:null,p.ocrMode==='clean'?'image nettoyée':null].filter(Boolean).join(', ')||'—':'—'))))));
 
   const types=[...new Set(M1.entities.map(e=>e.type))];
   const list=M1.entities.filter(e=>!M1.filter||e.type===M1.filter).sort((a,b)=>(a.label||'').localeCompare(b.label||'',undefined,{numeric:true}));
@@ -1872,19 +2212,37 @@ function viewAnon(){
       h('button',{type:'button',class:'btn sm','aria-pressed':String(M1.preview==='anon'),onclick:()=>{M1.preview='anon';render();}},'Résultat anonymisé')),
     h('div',{class:'preview',id:'anon-preview','data-keep':'prev',tabindex:'0','aria-label':'Aperçu du texte'},anonPreviewNodes()));
 
+  const isPdf=!!M1.file&&!/\.txt$/i.test(M1.file.name)&&M1.file.type!=='text/plain';
+  if(!isPdf&&M1.format==='pdf')M1.format='md';
   const exp=h('div',{class:'card'},h('h2',null,icon('down'),'4. Validation et export'),
     h('div',{class:'row'},
       h('div',{class:'fld'},h('label',{for:'anon-mode'},'Remplacement'),h('select',{id:'anon-mode',onchange:e=>{M1.mode=e.target.value;render();}},
         [['label','Étiquettes numérotées ([PERSONNE_1])'],['type','Type seul ([PERSONNE])'],['mask','Masquage (█████)']].map(o=>h('option',{value:o[0],selected:M1.mode===o[0]},o[1])))),
-      h('div',{class:'fld'},h('label',{for:'anon-fmt'},'Format'),h('select',{id:'anon-fmt',onchange:e=>{M1.format=e.target.value;}},
-        [['md','Markdown (.md)'],['txt','Texte (.txt)']].map(o=>h('option',{value:o[0],selected:M1.format===o[0]},o[1]))))),
+      h('div',{class:'fld'},h('label',{for:'anon-fmt'},'Format'),h('select',{id:'anon-fmt',onchange:e=>{M1.format=e.target.value;M1.out=null;render();}},
+        [['md','Markdown (.md)'],['txt','Texte (.txt)'],...(isPdf?[['pdf','PDF caviardé (image, sans texte)']]:[])].map(o=>h('option',{value:o[0],selected:M1.format===o[0]},o[1]))))),
+    M1.format==='pdf'?h('div',{class:'row'},
+      h('div',{class:'fld'},h('label',{for:'anon-q'},'Résolution de l’image'),h('select',{id:'anon-q',onchange:e=>{M1.pdfQ=e.target.value;M1.out=null;render();}},
+        [['low','100 dpi (léger)'],['std','150 dpi (standard)'],['high','200 dpi (net)']].map(o=>h('option',{value:o[0],selected:M1.pdfQ===o[0]},o[1])))),
+      h('div',{class:'fld chk'},h('input',{type:'checkbox',id:'anon-chk',checked:M1.pdfCheck,onchange:e=>{M1.pdfCheck=e.target.checked;M1.out=null;render();}}),
+        h('label',{for:'anon-chk'},'Contrôle par OCR du résultat (plus lent, recommandé)'))):null,
+    M1.format==='pdf'?h('p',{class:'hint'},'Le PDF produit ne contient que des images : le texte masqué est détruit, mais le document n’est plus sélectionnable ni lisible par un lecteur d’écran. Un nouveau PDF est construit : métadonnées, signets et pièces jointes d’origine ne sont pas repris.'):null,
     h('div',{class:'fld chk'},h('input',{type:'checkbox',id:'anon-ok',checked:M1.validated,onchange:e=>{M1.validated=e.target.checked;render();}}),h('label',{for:'anon-ok'},'J’ai vérifié les données détectées (validation manuelle)')),
     h('div',{class:'bar'},
-      btn('Télécharger le document anonymisé','down',run(anonExport),'primary',{disabled:!M1.validated}),
+      btn(M1.format==='pdf'?'Générer le PDF caviardé':'Télécharger le document anonymisé',M1.format==='pdf'?'play':'down',run(anonExport),'primary',{disabled:!M1.validated||M1.pdfBusy}),
+      M1.pdfBusy?btn('Annuler','stop',()=>{M1.cancel=true;},'danger'):null,
       btn('Journal des remplacements (CSV)','list',run(()=>anonJournal('csv'))),
       btn('Journal (JSON)','list',run(()=>anonJournal('json'))),
       btn('Effacer tout','trash',anonClear,'danger')));
-  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Analyse et anonymisation d’un PDF'),src,pagesTbl,ents,prev,exp);
+  const outCard=M1.pdfBusy?h('div',{class:'card'},h('h2',null,icon('file'),'5. Génération du PDF caviardé'),progressBox('anon-pdf-prog','Progression du caviardage')):
+    (M1.out&&M1.format==='pdf')?h('div',{class:'card'},h('h2',null,icon('eye'),'5. Vérification du PDF caviardé'),
+      M1.out.sig!==anonSig()||!M1.validated?h('p',{class:'banner warn',role:'status'},'La sélection a changé depuis la génération : régénérez le PDF.'):null,
+      h('p',null,`${M1.out.thumbs.length} page(s), ${M1.out.nBoxes} zone(s) noircie(s), ${Math.round(M1.out.bytes.length/1024)} Ko.`),
+      M1.out.issues.length?h('div',{class:'banner warn',role:'alert'},icon('alert'),h('div',null,h('strong',null,'Points d’attention'),h('ul',null,M1.out.issues.map(t=>h('li',null,t))))):
+        h('p',{class:'st-ok'},M1.pdfCheck?'Contrôle OCR : aucune donnée à anonymiser n’est encore lisible.':'Toutes les occurrences ont été localisées sur les pages.'),
+      h('div',{class:'thumbs'},M1.out.thumbs.map(t=>h('figure',null,h('img',{src:t.url,alt:`Page ${t.n} après caviardage (${t.boxes} zone(s))`}),h('figcaption',{class:'small muted'},`Page ${t.n} — ${t.boxes} zone(s)`)))),
+      h('p',{class:'hint'},'Contrôlez visuellement les pages (agrandissez la fenêtre si besoin) : aucune partie d’une donnée personnelle ne doit rester visible autour des rectangles noirs.'),
+      h('div',{class:'bar'},btn('Télécharger le PDF caviardé','down',run(anonPdfDownload),'primary',{disabled:!M1.validated||M1.out.sig!==anonSig()}))):null;
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Analyse et anonymisation d’un PDF'),src,pagesTbl,ents,prev,exp,outCard);
 }
 
 /* =========================================================================
@@ -2441,6 +2799,7 @@ function diagChecks(){
     ['Protocole',location.protocol,location.protocol==='file:'?'ok':'info'],
     ['Navigateur',navigator.userAgent,'info'],
     ['File System Access API (dossier OneDrive)',hasFSA()?'disponible':'absente (Firefox/Safari) : données partagées indisponibles',hasFSA()?'ok':'warn'],
+    ['Dossier de données',S.access==='READY'&&S.scan?`${S.scan.base.length}/4 fichiers de base, ${S.scan.dirs.length} dossier(s), ${S.scan.conflicts.length} copie(s) de conflit, ${S.scan.temps.length} fichier(s) temporaire(s)`:'non connecté',S.access==='READY'&&S.scan?(S.scan.conflicts.length?'err':S.scan.temps.length?'warn':'ok'):'info'],
     ['IndexedDB',window.indexedDB?'disponible':'absente',window.indexedDB?'ok':'err'],
     ['Web Crypto (PBKDF2)',crypto.subtle?'disponible':'absente',crypto.subtle?'ok':'err'],
     ['WebAssembly',typeof WebAssembly==='object'?'disponible':'absent',typeof WebAssembly==='object'?'ok':'err'],
@@ -2450,13 +2809,35 @@ function diagChecks(){
     ['Blocage réseau (CSP connect-src none)',D.net||'non testé',D.netOk===true?'ok':D.netOk===false?'err':'info'],
     ['Lecture PDF (auto-test)',D.pdf||'non testé',D.pdfOk===true?'ok':D.pdfOk===false?'err':'info'],
     ['Web Worker (blob:)',D.worker||'non testé',D.workerOk===true?'ok':D.workerOk===false?'warn':'info'],
-    ['Démarrage OCR',D.ocr||'non testé',D.ocrOk===true?'ok':D.ocrOk===false?'warn':'info']];
+    ['Démarrage OCR',D.ocr||'non testé',D.ocrOk===true?'ok':D.ocrOk===false?'warn':'info'],
+    ['Caviardage graphique (PDF image)',D.red||'non testé',D.redOk===true?'ok':D.redOk===false?'err':'info'],
+    ['Redressement des scans',D.skew||'non testé',D.skewOk===true?'ok':D.skewOk===false?'warn':'info'],
+    ['Expressions régulières avancées, BigInt, structuredClone',D.regexOk===undefined?'non testé':D.regexOk?'disponibles':'absents',D.regexOk===true?'ok':D.regexOk===false?'err':'info'],
+    ['Origin Private File System (tests)',navigator.storage&&navigator.storage.getDirectory?'disponible':'absent','info']];
 }
 async function diagRunAll(){
   try{await fetch('https://example.org/',{mode:'no-cors',cache:'no-store'});D.net='requête NON bloquée';D.netOk=false;}catch(e){D.net='requête bloquée avant envoi';D.netOk=true;}
   try{const doc=await PDF.open(new TextEncoder().encode(TEST_PDF));const t=await PDF.pageText(doc,1);PDF.close(doc);D.pdfOk=/Test PDF OK/.test(t.text);D.pdf=D.pdfOk?'texte natif extrait':'texte non reconnu : '+t.text;}catch(e){D.pdfOk=false;D.pdf=toAppError(e).message;}
   D.workerOk=await new Promise(res=>{try{const u=URL.createObjectURL(new Blob(['postMessage(42)'],{type:'text/javascript'}));const wk=new Worker(u);const t=setTimeout(()=>{wk.terminate();res(false);},3000);wk.onmessage=()=>{clearTimeout(t);wk.terminate();res(true);};wk.onerror=()=>{clearTimeout(t);res(false);};}catch(e){res(false);}});
   D.worker=D.workerOk?'autorisé':'bloqué';
+  /* Caviardage graphique : rendu d'une page, rectangle noir, JPEG, écriture d'un PDF puis relecture par PDF.js (aucun texte attendu) */
+  try{
+    const doc=await PDF.open(new TextEncoder().encode(TEST_PDF)),pg=await doc.getPage(1),cv=await PDF.render(pg,2);
+    REDACT.paint(cv,[{x:10,y:10,w:60,h:14,e:{label:'X_1',type:'X',value:'x'}}],2,'mask');
+    const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.85)),jpg=new Uint8Array(await blob.arrayBuffer());
+    const out=REDACT.writePdf([{w:pg.view[2],h:pg.view[3],pw:cv.width,ph:cv.height,jpg}],'test');
+    const d2=await PDF.open(out),tc=await (await d2.getPage(1)).getTextContent(),back=await PDF.render(await d2.getPage(1),1);
+    const px=back.getContext('2d').getImageData(40,17,1,1).data;
+    D.redOk=tc.items.length===0&&px[0]<40;D.red=D.redOk?`PDF image écrit (${Math.round(out.length/1024)} Ko), sans texte, zone noircie vérifiée`:'échec (texte restant ou zone non noircie)';
+    PDF.close(doc);PDF.close(d2);
+  }catch(e){D.redOk=false;D.red=toAppError(e).message;}
+  /* Redressement : texte synthétique incliné de 3°, l'angle estimé doit être proche */
+  try{
+    const c=document.createElement('canvas');c.width=900;c.height=600;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,900,600);g.fillStyle='#000';g.font='20px sans-serif';
+    g.translate(450,300);g.rotate(3*Math.PI/180);g.translate(-450,-300);for(let i=0;i<14;i++)g.fillText('Ligne de texte numéro '+i+' pour mesurer l’inclinaison du scan',40,60+i*34);
+    const a=IMG.skew(IMG.binarize(IMG.stretch(IMG.gray(c)),31,0.15));D.skewOk=Math.abs(a-3)<=0.6;D.skew=`inclinaison de 3° mesurée : ${a}°`;
+  }catch(e){D.skewOk=false;D.skew=toAppError(e).message;}
+  try{D.regexOk=new RegExp('(?<![\\p{L}])é','u').test('é')&&typeof BigInt==='function'&&typeof structuredClone==='function';}catch(e){D.regexOk=false;}
   if(OCR.present()){OCR.reset();try{await OCR.init();D.ocrOk=true;D.ocr='moteur et langue française chargés';}catch(e){D.ocrOk=false;D.ocr=toAppError(e).message+' '+toAppError(e).action;}}
   else{D.ocrOk=false;D.ocr='Composants OCR absents du fichier.';}
   render();
@@ -2537,7 +2918,11 @@ function render(){
   else banner=h('div',{class:'banner',role:'status'},h('span',{class:'grow'},'Démarrage…'));
   let main;
   try{main=VIEWS[S.view]();}catch(e){console.error(e);main=h('div',{class:'card'},h('p',{class:'st-err'},'Erreur d’affichage : '+toAppError(e).message));}
-  app.replaceChildren(header,nav,banner,h('main',{id:'main',tabindex:'-1'},main));
+  const sc=S.access==='READY'?S.scan:null;
+  const syncBanner=sc&&sc.conflicts.length?h('div',{class:'banner warn',role:'alert'},icon('alert'),h('span',{class:'grow'},
+      isAdmin?`Copies de conflit OneDrive détectées dans le dossier de données : ${sc.conflicts.join(', ')}. Deux postes ont modifié le même fichier en même temps : comparez-les dans l’Explorateur, conservez la bonne version puis supprimez la copie. Tant que cela n’est pas fait, des comptes, modèles ou règles peuvent manquer.`
+        :'Un conflit de synchronisation OneDrive a été détecté sur les données partagées : prévenez l’administrateur.')):null;
+  app.replaceChildren(header,nav,banner,...(syncBanner?[syncBanner]:[]),h('main',{id:'main',tabindex:'-1'},main));
   app.querySelectorAll('[data-keep]').forEach(el=>{if(keep[el.dataset.keep])el.scrollTop=keep[el.dataset.keep];});
   focusRestore(app,snap);
   if(window.scrollY!==sy)window.scrollTo(0,sy);

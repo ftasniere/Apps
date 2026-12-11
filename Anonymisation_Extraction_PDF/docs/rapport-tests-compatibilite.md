@@ -79,9 +79,32 @@ Tests du socle de données (File System Access API simulée avec un dossier OPFS
 | Conflit : `models.json` modifié en externe → refus + proposition de recharger | OK |
 | Audit : 16 événements, chaîne d'empreintes cohérente | OK |
 
+### Version 2.3.0 — PDF caviardé, OCR des scans, dossier OneDrive (11/12/2026, Chromium 158 headless, Linux)
+
+**PDF caviardé** (`tests/caviardage-pdf.js`) : natif (`anonymiser.pdf`) 14 zones noircies, 0 non localisée ; scan (`anonymiser-scan.pdf`) 14 zones, contrôle OCR du résultat : 0 donnée lisible ; scan 4 pages (`scan-multipages.pdf`) 24 zones, 1,8 Mo. Le PDF produit relu par PDF.js : 0 caractère de texte ; recherche dans les octets : aucune police (`/Font`), aucun lien, aucune des données d'origine. Contrôle visuel des pages effectué (rectangles alignés, étiquettes lisibles).
+
+**OCR sur scans dégradés** (`tests/banc-ocr.js`) : page de 17 lignes, 33 entités / 21 zones connues, dégradée (résolution, inclinaison, bruit, flou, contraste, JPEG) puis passée dans la vraie chaîne. « Couverture » = part de la surface réelle des données qui est noircie par les rectangles produits.
+
+| Scan simulé | Sans redressement (v2.2) | v2.3 (redressement, mode auto) |
+|---|---|---|
+| 300 dpi, droit | 99,6 % — 33/33 entités | 99,6 % — 33/33 |
+| 150 dpi, bruit léger | 99,6 % — 33/33 | 99,7 % — 33/33 |
+| 200 dpi, +5°, bruit, contraste 0,6 | **54,3 %** — 7/33 | **99,1 %** — 33/33 |
+| 200 dpi, −3°, bruit, contraste 0,7 | **60,8 %** — 15/33 | **99,0 %** — 33/33 |
+| 100 dpi, +1°, bruit | 87,1 % — 28/33 | 97,8 % — 32/33 |
+| 150 dpi, +2,5°, bruit fort, flou 0,8, contraste 0,8 | 0 % — 0/33 | 0 % — illisible (confiance 16 %, page signalée « peu fiable », 26–71 s) |
+
+Constat important : sur une page inclinée, la **confiance Tesseract reste à 88–94 %** alors que la moitié des données n'est pas lue ; elle ne suffit donc pas comme indicateur, d'où le redressement systématique. Une page réellement illisible (dernière ligne) n'est pas rattrapable : l'application le signale mais l'utilisateur doit relire la page. Ces scans sont **synthétiques** : ils ne remplacent pas un essai sur vos documents.
+
+**Dossier OneDrive simulé** (`tests/simulation-onedrive.js`, OPFS avec pannes injectées dans les vrais handles) : 20 vérifications OK — création refusée avec copie de conflit / fichier temporaire / dossier non vide / nom erroné / fichier arrivé pendant la saisie ; création nominale ; `users.json` tronqué deux fois ou vide 1,5 s → chargé après relecture ; toujours tronqué ou vide → erreur `DATA-SYNC` explicite ; fichier verrouillé deux fois → écrit, verrou permanent → `DATA-LOCKED`, écriture altérée → `DATA-WRITE_VERIFY` ; modification d'un autre poste → `WRITE-CONFLICT` ; copies de conflit et temporaires détectés, bannière affichée.
+
+**Navigateur sans File System Access** (émulé en supprimant `showDirectoryPicker` dans Chromium ; **Firefox réel non testé**) : bannière explicative, aucune modale de dossier, analyse d'un scan redressé (-1,2°), caviardage PDF, diagnostic : OK, aucune erreur JavaScript.
+
+**Régressions** : détection de noms 10/10 et 7/8 (faux positif connu « Charles de Gaulle »), corpus documentaire sans faux positif hors exemples volontaires, mêmes comptes d'entités qu'avant (14 / 14 / 14 / 21), traitement par lot OK, audit 22/22 (la création de base demande désormais de retaper le nom du dossier), build reproductible (`cmp`).
+
 ## Non testé à la livraison (à réaliser sur les postes cibles)
 
-- **OCR sur de vrais scans de production** (photos, scans inclinés, tampons, manuscrit, très basse résolution) : les exemples fournis sont synthétiques ; mesurer le taux de détection sur un échantillon représentatif.
+- **OCR sur de vrais scans de production** (photos, tampons, manuscrit, très basse résolution) : le banc d'essai utilise des dégradations simulées ; mesurer le taux de détection sur un échantillon représentatif.
 - **Edge réel** : même moteur que Chromium, résultat attendu identique, à confirmer (Diagnostic → « Démarrage OCR »).
 - **Postes avec Web Workers désactivés par stratégie** : l'OCR serait alors indisponible (message dédié) ; à vérifier si ce cas existe dans l'organisation.
 - **Sélecteur de dossier natif** sur un vrai dossier OneDrive : Chrome et Edge Windows.

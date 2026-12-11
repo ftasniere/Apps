@@ -20,3 +20,8 @@
 | Audit — scellés | Administrateur : se connecter, ouvrir Audit | « vérification de la signature : OK » ; scellé créé dans `audit/seals/` |
 | Audit — falsification | Modifier un événement, supprimer des événements ou un fichier d'audit directement dans le dossier | Écran Audit : anomalie signalée (même si la chaîne a été recalculée) |
 | Audit — clé | Changer le mot de passe administrateur, se reconnecter | Scellés toujours vérifiables |
+| PDF caviardé | Format « PDF caviardé » → Générer → contrôler les vignettes → Télécharger ; ouvrir le PDF et tenter de sélectionner du texte | Aucun texte sélectionnable ; aucune donnée cochée n'est lisible |
+| PDF caviardé — scan réel | Même test sur un scan de votre organisation (page inclinée, tampon) | Aucune lettre ne dépasse des rectangles ; sinon relire et ajouter à la main |
+| OCR — page peu fiable | Analyser un scan très dégradé | Page à confiance < 70 % signalée « relire la page » ; téléchargement du PDF demande confirmation |
+| OneDrive — conflit | Créer `users-NOMDEPC.json` dans le dossier de données, recharger | Bannière « copies de conflit » pour l'administrateur ; ligne rouge dans Diagnostic |
+| OneDrive — initialisation | Sélectionner un dossier non encore synchronisé / avec fichier temporaire | Refus explicite ; sinon retaper le nom du dossier pour créer |

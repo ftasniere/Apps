@@ -14,7 +14,7 @@ def js(p, base=VENDOR):
     assert '</script' not in t.lower(), p
     return t
 wasm = {n: base64.b64encode((VENDOR / n).read_bytes()).decode() for n in ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm']}
-app = ''.join((SRC / f).read_text(encoding='utf-8') for f in ['app1_core.js', 'app2_engines.js', 'app3_views.js'])
+app = ''.join((SRC / f).read_text(encoding='utf-8') for f in ['app1_core.js', 'app2_engines.js', 'app2b_redact.js', 'app3_views.js'])
 assert '</script' not in app.lower()
 ver = json.loads((VENDOR / 'pdfjs-version.json').read_text())['version']
 
