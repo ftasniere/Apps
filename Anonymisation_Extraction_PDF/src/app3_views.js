@@ -633,8 +633,10 @@ async function accountForm(a){
         const pe=pwdError(v.pwd);if(pe)return pe;
         if(S.docs.users.data.some(x=>x.login.toLowerCase()===v.login.toLowerCase()))return 'Cet identifiant existe déjà.';
         const cred=await makeCred(v.pwd);
-        await saveUsers(d=>d.push({id:uid(),login:v.login,displayName:v.name,profiles,active:true,mustChange:true,...cred,createdAt:now()}));
-      }else await saveUsers(d=>Object.assign(d.find(x=>x.id===a.id),{displayName:v.name,profiles}));
+        const ak=(profiles.includes('ADMIN')&&S.auditSK)?{auditKey:await wrapAuditKey(S.auditSK,v.pwd)}:{};
+        await saveUsers(d=>d.push({id:uid(),login:v.login,displayName:v.name,profiles,active:true,mustChange:true,...cred,...ak,createdAt:now()}));
+      }else{await saveUsers(d=>Object.assign(d.find(x=>x.id===a.id),{displayName:v.name,profiles}));
+        if(profiles.includes('ADMIN')&&!a.profiles.includes('ADMIN')&&S.auditSK)notify('Pour donner à ce compte l’accès à la clé d’audit, réinitialisez son mot de passe.','warn');}
     }});
   if(r){audit(isNew?'ACCOUNT_CREATE':'ACCOUNT_UPDATE',isNew?r.login:a.login);notify(isNew?'Compte créé.':'Compte modifié.');if(S.account&&a&&a.id===S.account.id)await reload();else render();}
 }
@@ -646,7 +648,7 @@ async function toggleAccount(a){
 async function resetPassword(a){
   if(!await requireRecentAuth())return;
   const r=await formDialog({title:`Réinitialiser — ${a.login}`,fields:[{name:'pwd',label:'Nouveau mot de passe temporaire',type:'password',required:true,autocomplete:'new-password'}],submit:'Réinitialiser',
-    onSubmit:async v=>{const pe=pwdError(v.pwd);if(pe)return pe;const cred=await makeCred(v.pwd);await saveUsers(d=>Object.assign(d.find(y=>y.id===a.id),cred,{mustChange:true}));}});
+    onSubmit:async v=>{const pe=pwdError(v.pwd);if(pe)return pe;const cred=await makeCred(v.pwd);const ak=(a.profiles.includes('ADMIN')&&S.auditSK)?{auditKey:await wrapAuditKey(S.auditSK,v.pwd)}:{};await saveUsers(d=>Object.assign(d.find(y=>y.id===a.id),cred,ak,{mustChange:true}));}});
   if(r){audit('PASSWORD_RESET',a.login);notify('Mot de passe réinitialisé.');}
 }
 function viewAccounts(){
@@ -661,21 +663,40 @@ function viewAccounts(){
         h('td',{class:'act'},btn('Modifier','edit',run(()=>accountForm(a)),'sm'),' ',btn(a.active?'Désactiver':'Activer',null,run(()=>toggleAccount(a)),'sm'),' ',btn('Réinitialiser le mot de passe','lock',run(()=>resetPassword(a)),'sm'))))))));
 }
 function viewAudit(){
-  const box=h('div',{class:'tw'},h('p',{style:'padding:12px'},'Chargement…'));
+  const box=h('div',null,h('p',{style:'padding:12px'},'Chargement…'));
   const mon=h('input',{type:'month',id:'am',class:'inp',value:now().slice(0,7)});
   const load=async()=>{
     try{
-      const r=await readDoc(`audit/audit-${mon.value}.json`);
-      if(!r){box.replaceChildren(h('p',{style:'padding:12px'},'Aucun événement pour ce mois.'));return;}
-      const f=r.doc;let prev='',okc=true;
-      for(const ev of f.data||[]){const {hash,...rest}=ev;if(rest.prevHash!==prev||await sha256(rest.prevHash+JSON.stringify(rest))!==hash){okc=false;break;}prev=hash;}
-      box.replaceChildren(h('table',null,h('caption',null,`${f.data.length} événement(s) — `,h('span',{class:okc?'st-ok':'st-err'},okc?'chaîne d’empreintes cohérente':'RUPTURE de chaîne détectée')),
-        h('thead',null,h('tr',null,['Date','Profil','Action','Ressource','Résultat'].map(t=>h('th',{scope:'col'},t)))),
-        h('tbody',null,[...f.data].reverse().slice(0,500).map(e=>h('tr',null,h('td',null,fmtTs(e.timestampUtc)),h('td',null,PROFILES[e.profile]||e.profile),h('td',null,e.action),h('td',null,e.resource),h('td',null,e.result))))));
+      box.replaceChildren(h('p',{style:'padding:12px'},'Vérification du journal…'));
+      const R=await auditReport(mon.value);
+      if(!R.files.length&&!R.findings.length){box.replaceChildren(h('p',{style:'padding:12px'},'Aucun événement pour ce mois.'));return;}
+      const chainsOk=R.files.filter(f=>f.chain.ok).length;
+      const lines=[
+        h('li',null,`${R.events.length} événement(s) dans ${R.files.length} fichier(s) de session — chaînes d’empreintes : `,
+          h('span',{class:chainsOk===R.files.length?'st-ok':'st-err'},chainsOk===R.files.length?'toutes cohérentes':`${R.files.length-chainsOk} rompue(s)`)),
+        h('li',null,`Scellés : ${R.seals.total} (${R.seals.valid} valide(s)${R.seals.invalid?`, ${R.seals.invalid} invalide(s)`:''}) — `,
+          R.keyed?h('span',{class:R.findings.length?'st-err':'st-ok'},R.findings.length?'anomalies détectées':'vérification de la signature : OK')
+            :h('span',{class:'st-warn'},'signature non vérifiable : clé d’audit non déverrouillée (se connecter avec le compte administrateur qui la détient)')),
+        R.keyed?h('li',null,R.unsealed?`${R.unsealed} événement(s) non encore scellé(s) (dans ${R.unsealedFiles} fichier(s)) : ils ne sont pas encore protégés contre une modification.`:'Tous les événements sont scellés.'):null];
+      const bad=R.findings.length?h('div',{class:'banner error',role:'alert'},icon('alert'),h('div',{class:'grow'},h('strong',null,'Anomalies :'),h('ul',null,R.findings.map(f=>h('li',null,f.text))))):null;
+      const rows=R.events.sort((x,y)=>String(y.timestampUtc).localeCompare(String(x.timestampUtc))).slice(0,500);
+      box.replaceChildren(h('ul',{style:'margin:8px 0 12px'},lines),bad,
+        h('div',{class:'tw scroll'},h('table',null,h('caption',null,`${R.events.length} événement(s)${R.events.length>500?' — 500 plus récents affichés':''}`),
+          h('thead',null,h('tr',null,['Date','Profil','Action','Ressource','Résultat','Session'].map(t=>h('th',{scope:'col'},t)))),
+          h('tbody',null,rows.map(e=>h('tr',null,h('td',null,fmtTs(e.timestampUtc)),h('td',null,PROFILES[e.profile]||e.profile),h('td',null,e.action),h('td',null,e.resource),
+            h('td',{class:e.result==='ALERT'||e.result==='FAILED'?'st-err':null},e.result),h('td',{class:'small muted'},String(e.sessionId||'').slice(0,8))))))));
     }catch(e){fail(e);}
   };
+  const seal=run(async()=>{
+    const r=await sealAudit(S.auditSK,{by:S.account?S.account.id:null});
+    audit('AUDIT_SEAL',r?`${r.sealed} fichier(s)`:'-',r&&r.alerts.length?'ALERT':'OK');
+    notify(r&&r.alerts.length?`${r.alerts.length} anomalie(s) : les fichiers concernés n’ont pas été scellés.`:(r&&r.sealed?`Journal scellé (${r.sealed} fichier(s)).`:'Rien de nouveau à sceller.'),r&&r.alerts.length?'error':null);
+    await auditQ;await load();
+  });
   mon.addEventListener('change',load);setTimeout(load,0);
-  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Journal d’audit'),h('p',{class:'hint'},'Événements minimisés : aucune donnée personnelle ni nom de document.'),h('div',{class:'bar'},h('label',{for:'am'},'Mois : '),mon),box);
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Journal d’audit'),
+    h('p',{class:'hint'},'Événements minimisés : aucune donnée personnelle ni nom de document. Un fichier par session ; chaîne d’empreintes ; scellés signés avec une clé que seul un administrateur peut déverrouiller. Les scellés sont créés à chaque connexion et déconnexion d’un administrateur.'),
+    h('div',{class:'bar'},h('label',{for:'am'},'Mois : '),mon,btn('Vérifier à nouveau','refresh',load,'sm'),S.auditSK?btn('Sceller maintenant','lock',seal,'sm'):null),box);
 }
 async function doBackup(){
   need('folder.manage',true);

@@ -16,3 +16,7 @@
 | M2b | Lot sur `exemples/lot/` avec `models/exemple-facture.json` | 3 natifs OK, 1 scanné (OK avec OCR, Erreur sans), 1 corrompu en Erreur, `notes.txt` ignoré ; CSV + rapport |
 | Conflit | Deux postes ouverts : modifier un modèle sur A, puis enregistrer une modification sur B sans recharger | B : alerte de conflit et proposition de recharger |
 | Mémoire | Analyser un document, fermer l'onglet, rouvrir | Aucune trace du document ni de l'analyse |
+| Audit — concurrence | Deux postes (ou deux onglets) : générer des actions en même temps | Aucun événement perdu ; un fichier `audit/AAAA-MM/s-<session>.json` par session |
+| Audit — scellés | Administrateur : se connecter, ouvrir Audit | « vérification de la signature : OK » ; scellé créé dans `audit/seals/` |
+| Audit — falsification | Modifier un événement, supprimer des événements ou un fichier d'audit directement dans le dossier | Écran Audit : anomalie signalée (même si la chaîne a été recalculée) |
+| Audit — clé | Changer le mot de passe administrateur, se reconnecter | Scellés toujours vérifiables |

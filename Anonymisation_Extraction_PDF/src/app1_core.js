@@ -8,7 +8,7 @@
    ========================================================================= */
 
 /* ====== Configuration ====== */
-const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.1.0'};
+const APP = {id:'ANON_EXTRACT', name:'Anonymisation & Extraction PDF', version:'2.2.0'};
 const CFG = {idleMs:15*60e3, absMs:8*3600e3, reauthMs:5*60e3, iter:600000, minPwd:12, maxPwd:128, keepBackups:10,
   scanMinChars:25,   // en dessous : page considérée comme scannée (pas de texte extractible)
   ocrScale:2.5,      // résolution du rendu envoyé à l'OCR (≈ 180 dpi)
@@ -39,7 +39,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const S = {handle:null, env:null, access:'NONE', error:null,
   docs:{users:null, rights:null, models:null, rules:null}, meta:{},
   profile:'USER', account:null, authAt:0, startAt:0, activity:Date.now(), sessionId:crypto.randomUUID(),
-  view:'anon', failCount:0, blockedUntil:0, sessionModels:[]};
+  view:'anon', failCount:0, blockedUntil:0, sessionModels:[], auditSK:null};
 
 /* ====== Utilitaires ====== */
 class AppError extends Error{constructor(code,title,msg,action){super(msg);this.code=code;this.title=title;this.action=action||'';}}
@@ -123,7 +123,22 @@ async function derive(pwd,salt,iter){
 }
 async function makeCred(pwd){const salt=crypto.getRandomValues(new Uint8Array(16));return {salt:b64e(salt),hash:b64e(await derive(pwd,salt,CFG.iter)),iterations:CFG.iter,algo:'PBKDF2-SHA256'};}
 function eq(a,b){if(a.length!==b.length)return false;let r=0;for(let i=0;i<a.length;i++)r|=a[i]^b[i];return r===0;}
-async function sha256(s){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('');}
+const hex=u=>[...u].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function sha256(s){return hex(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))));}
+async function hmacHex(sk,s){const k=await crypto.subtle.importKey('raw',sk,{name:'HMAC',hash:'SHA-256'},false,['sign']);return hex(new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode(s))));}
+/* Clé d'audit (32 octets aléatoires) : jamais stockée en clair. Chaque administrateur en détient une copie chiffrée (AES-256-GCM)
+   par une clé dérivée de SON mot de passe (PBKDF2, sel distinct de celui du hachage de connexion). Elle sert à signer les scellés. */
+async function wrapAuditKey(sk,pwd){
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const k=await crypto.subtle.importKey('raw',await derive(pwd,salt,CFG.iter),'AES-GCM',false,['encrypt']);
+  return {salt:b64e(salt),iv:b64e(iv),data:b64e(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,sk))),iterations:CFG.iter,algo:'PBKDF2-SHA256+AES-256-GCM'};
+}
+async function unwrapAuditKey(w,pwd){
+  try{
+    const k=await crypto.subtle.importKey('raw',await derive(pwd,b64d(w.salt),w.iterations),'AES-GCM',false,['decrypt']);
+    return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(w.iv)},k,b64d(w.data)));
+  }catch(e){return null;}
+}
 const DUMMY_SALT=new Uint8Array(16);
 async function verifyLogin(accounts,login,pwd,profile){
   const l=String(login).trim().toLowerCase();
@@ -218,22 +233,131 @@ async function reload(){
   render();
 }
 
-/* ====== Audit (UTC, minimisé : jamais de DCP ni de nom de fichier, chaîné par empreintes) ====== */
+/* ====== Audit (UTC, minimisé : jamais de DCP ni de nom de fichier) ======
+   Écriture : UN FICHIER PAR SESSION (audit/AAAA-MM/s-<session>.json), écrit par cette seule session → aucun écrasement entre postes.
+   Chaque fichier est une chaîne d'empreintes (prevHash + numéro d'ordre) : détecte une modification ou une suppression au milieu.
+   Intégrité : des SCELLÉS (audit/seals/*.json) signés en HMAC-SHA256 avec la clé d'audit, que seul un administrateur peut déverrouiller.
+   Un scellé fige, pour chaque fichier, le nombre d'événements et la dernière empreinte : une chaîne recalculée par quelqu'un qui n'a pas
+   la clé ne correspond plus. Limite : les événements postérieurs au dernier scellé ne sont pas encore protégés. */
+const AUDIT_DIR='audit',SEAL_DIR='audit/seals';
 let auditQ=Promise.resolve();
+const AU={ref:null,doc:null,path:null,text:null};   // fichier de CETTE session
 function audit(action,resource,result){
   if(!S.handle||S.access!=='READY')return;
-  const ctx={accountId:S.account?S.account.id:null,profile:S.profile};
-  auditQ=auditQ.then(async()=>{
+  const ctx={accountId:S.account?S.account.id:null,profile:S.profile},handle=S.handle;
+  auditQ=auditQ.then(()=>auditWrite(handle,ctx,action,resource,result)).catch(e=>console.warn('Audit non écrit',e));
+}
+async function auditWrite(handle,ctx,action,resource,result){
+  if(AU.ref!==handle)Object.assign(AU,{ref:handle,doc:null,path:null,text:null});
+  const push=async(a,r,res)=>{
+    const d=AU.doc;
+    const ev={eventId:uid(),timestampUtc:now(),sessionId:S.sessionId,seq:d.data.length+1,accountId:ctx.accountId,profile:ctx.profile,action:a,resource:String(r||'').slice(0,80),result:res||'OK',appVersion:APP.version,prevHash:d.lastHash||''};
+    ev.hash=await sha256(ev.prevHash+JSON.stringify(ev));
+    d.data.push(ev);d.lastHash=ev.hash;d.updatedAt=now();
+  };
+  if(!AU.doc){
+    AU.path=`${AUDIT_DIR}/${now().slice(0,7)}/s-${S.sessionId}.json`;
+    AU.doc={version:2,type:'audit-session',sessionId:S.sessionId,startedAt:now(),updatedAt:now(),lastHash:'',data:[]};
+  }else if(AU.text!=null){ // le fichier de cette session ne doit être modifié que par cette session
+    const f=await getFile(AU.path,handle);
+    if((f?await f.text():null)!==AU.text)await push('AUDIT_FILE_ALTERED',AU.path.slice(-40),'ALERT');
+  }
+  await push(action,resource,result);
+  try{await writeRaw(AU.path,AU.doc,handle);AU.text=JSON.stringify(AU.doc,null,2);}catch(e){AU.text=null;throw e;}
+}
+/* Liste des fichiers d'audit : par session (audit/AAAA-MM/*.json) et anciens fichiers mensuels v2.0 (audit/audit-AAAA-MM.json) */
+async function auditList(root){
+  const out=[];let d;
+  try{d=await dirAt(root,[AUDIT_DIR],false);}catch(e){if(e.name==='NotFoundError')return out;throw e;}
+  for await(const [name,hd] of d.entries()){
+    if(hd.kind==='directory'&&/^\d{4}-\d{2}$/.test(name)){for await(const [n2,h2] of hd.entries())if(h2.kind==='file'&&/\.json$/.test(n2))out.push({path:`${AUDIT_DIR}/${name}/${n2}`,month:name,kind:'session'});}
+    else if(hd.kind==='file'&&/^audit-\d{4}-\d{2}\.json$/.test(name))out.push({path:`${AUDIT_DIR}/${name}`,month:name.slice(6,13),kind:'legacy'});
+  }
+  return out.sort((a,b)=>a.path.localeCompare(b.path));
+}
+/* Vérifie la chaîne d'un fichier. count = nombre d'événements valides consécutifs depuis le début. */
+async function auditChain(doc){
+  const d=doc&&Array.isArray(doc.data)?doc.data:null;
+  if(!d)return {ok:false,msg:'format invalide',count:0,lastHash:''};
+  let prev='';
+  for(let i=0;i<d.length;i++){
+    const {hash,...rest}=d[i]||{};
+    if(rest.prevHash!==prev)return {ok:false,msg:`chaîne rompue à l’événement ${i+1} (événement supprimé, inséré ou déplacé)`,count:i,lastHash:prev};
+    if(await sha256(rest.prevHash+JSON.stringify(rest))!==hash)return {ok:false,msg:`événement ${i+1} modifié`,count:i,lastHash:prev};
+    if(doc.version>=2&&rest.seq!==i+1)return {ok:false,msg:`numérotation incohérente à l’événement ${i+1}`,count:i,lastHash:prev};
+    prev=hash;
+  }
+  return {ok:true,msg:'',count:d.length,lastHash:prev};
+}
+/* Scellés */
+const sealBody=d=>({createdAt:d.createdAt,by:d.by,entries:d.entries});
+async function loadSeals(root,sk){
+  const out=[];let d;
+  try{d=await dirAt(root,SEAL_DIR.split('/'),false);}catch(e){if(e.name==='NotFoundError')return out;throw e;}
+  for await(const [name,hd] of d.entries()){
+    if(hd.kind!=='file'||!/\.json$/.test(name))continue;
     try{
-      const path=`audit/audit-${now().slice(0,7)}.json`;
-      const r=await readDoc(path);
-      const f=r?r.doc:{version:1,updatedAt:now(),lastHash:'',data:[]};
-      const ev={eventId:uid(),timestampUtc:now(),sessionId:S.sessionId,accountId:ctx.accountId,profile:ctx.profile,action,resource:String(resource||'').slice(0,80),result:result||'OK',appVersion:APP.version,prevHash:f.lastHash||''};
-      ev.hash=await sha256(ev.prevHash+JSON.stringify(ev));
-      f.data.push(ev);f.lastHash=ev.hash;f.updatedAt=now();
-      await writeRaw(path,f);
-    }catch(e){console.warn('Audit non écrit',e);}
-  });
+      const doc=JSON.parse(await (await hd.getFile()).text());
+      const wellFormed=doc&&doc.type==='audit-seal'&&Array.isArray(doc.entries)&&typeof doc.hmac==='string';
+      out.push({name,doc,valid:!wellFormed?false:(sk?(await hmacHex(sk,JSON.stringify(sealBody(doc)))===doc.hmac):null)});
+    }catch(e){out.push({name,doc:null,valid:false});}
+  }
+  return out;
+}
+/* Scelle les événements non encore scellés. Relit seulement les fichiers récents (mois courant et précédent) et les fichiers inconnus des scellés.
+   Un fichier dont la chaîne est rompue ou qui contredit un scellé précédent n'est JAMAIS scellé : il est signalé. */
+async function sealAudit(sk,{root,by}={}){
+  root=root||S.handle;if(!root||!sk)return null;
+  const seals=(await loadSeals(root,sk)).filter(x=>x.valid===true);
+  const known=new Map();
+  for(const sl of seals)for(const e of sl.doc.entries){const k=known.get(e.path);if(!k||e.count>k.count)known.set(e.path,e);}
+  const files=await auditList(root),present=new Set(files.map(f=>f.path));
+  const dt=new Date();dt.setUTCDate(1);dt.setUTCMonth(dt.getUTCMonth()-1);const recent=dt.toISOString().slice(0,7);
+  const entries=[],alerts=[];
+  for(const k of known.keys())if(!present.has(k))alerts.push(`${k} : fichier supprimé`);
+  for(const f of files.filter(f=>!known.has(f.path)||f.month>=recent)){
+    const r=await readDoc(f.path,root);if(!r)continue;
+    const c=await auditChain(r.doc),k=known.get(f.path);
+    if(!c.ok){alerts.push(`${f.path} : ${c.msg}`);continue;}
+    if(k&&c.count<k.count){alerts.push(`${f.path} : ${k.count-c.count} événement(s) supprimé(s) depuis le dernier scellé`);continue;}
+    if(k&&r.doc.data[k.count-1].hash!==k.lastHash){alerts.push(`${f.path} : contenu différent du scellé`);continue;}
+    if(c.count>0&&(!k||c.count>k.count))entries.push({path:f.path,count:c.count,lastHash:c.lastHash});
+  }
+  if(entries.length){
+    const body={createdAt:now(),by:by||null,entries};
+    await writeRaw(`${SEAL_DIR}/seal-${body.createdAt.replace(/[-:]/g,'')}-${uid().slice(0,8)}.json`,{version:1,type:'audit-seal',...body,hmac:await hmacHex(sk,JSON.stringify(body))},root);
+  }
+  return {sealed:entries.length,alerts};
+}
+/* Rapport pour un mois : chaînes, scellés (si la clé est déverrouillée), événements non scellés. */
+async function auditReport(month){
+  const root=S.handle,all=await auditList(root),sel=all.filter(f=>f.month===month),sk=S.auditSK;
+  const files=[],events=[],findings=[];
+  for(const f of sel){
+    const r=await readDoc(f.path,root);if(!r){continue;}
+    const c=await auditChain(r.doc);
+    files.push({...f,doc:r.doc,chain:c});
+    if(!c.ok)findings.push({level:'err',text:`${f.path} : ${c.msg}`});
+    for(const ev of (r.doc.data||[]))events.push({...ev,_file:f.path});
+  }
+  const seals=await loadSeals(root,sk),keyed=!!sk;
+  const bad=seals.filter(x=>x.valid===false);
+  for(const x of bad)findings.push({level:'err',text:`scellé ${x.name} : signature invalide ou fichier illisible (falsifié ?)`});
+  const known=new Map(),present=new Set(all.map(f=>f.path));
+  if(keyed){
+    for(const sl of seals.filter(x=>x.valid===true))for(const e of sl.doc.entries){
+      const k=known.get(e.path);if(!k||e.count>k.count)known.set(e.path,e);
+      if(!present.has(e.path)){if(!findings.some(x=>x.text===`${e.path} : fichier scellé supprimé`))findings.push({level:'err',text:`${e.path} : fichier scellé supprimé`});continue;}
+      const f=files.find(x=>x.path===e.path);
+      if(f&&f.chain.ok){
+        if(f.doc.data.length<e.count)findings.push({level:'err',text:`${e.path} : ${e.count-f.doc.data.length} événement(s) supprimé(s) depuis le scellé du ${fmtTs(sl.doc.createdAt)} (ou synchronisation OneDrive incomplète : réessayer)`});
+        else if(f.doc.data[e.count-1].hash!==e.lastHash)findings.push({level:'err',text:`${e.path} : contenu modifié depuis le scellé du ${fmtTs(sl.doc.createdAt)}`});
+      }
+    }
+  }
+  let unsealed=0,unsealedFiles=0;
+  if(keyed)for(const f of files){const k=known.get(f.path),n=(f.doc.data||[]).length-(k?k.count:0);if(n>0){unsealed+=n;unsealedFiles++;}}
+  return {files,events,findings,keyed,seals:{total:seals.length,valid:seals.filter(x=>x.valid===true).length,invalid:bad.length},unsealed,unsealedFiles};
 }
 
 /* ====== Boîtes de dialogue génériques ====== */
@@ -356,7 +480,7 @@ async function connectFolder(isChange){
     if(isChange){ // changement de dossier : authentification admin sur les comptes DE CE dossier
       const r=await formDialog({title:'Authentification administrateur',intro:`Le dossier « ${dir.name} » contient des données. Authentifiez-vous avec un compte administrateur de ces données.`,
         fields:[{name:'login',label:'Identifiant',required:true,autocomplete:'username'},{name:'pwd',label:'Mot de passe',type:'password',required:true,autocomplete:'current-password'}],submit:'Connecter',
-        onSubmit:async v=>{const w=throttle();if(w)return w;acc=await verifyLogin(u.doc.data,v.login,v.pwd,'ADMIN');return loginResult(acc);}});
+        onSubmit:async v=>{const w=throttle();if(w)return w;acc=await verifyLogin(u.doc.data,v.login,v.pwd,'ADMIN');const m=loginResult(acc);if(!m&&acc&&acc.auditKey)pendingSK=await unwrapAuditKey(acc.auditKey,v.pwd);return m;}});
       if(!r)return false;
     }
   }else{
@@ -373,14 +497,17 @@ async function connectFolder(isChange){
   await idbSet('dataDirHandle',{handle:dir,label:dir.name,savedAtUtc:now(),lastAccessUtc:now()});
   S.handle=dir;S.env={label:dir.name};
   await loadAll();S.access='READY';S.error=null;
-  if(acc){startSession('ADMIN',S.docs.users.data.find(a=>a.id===acc.id)||acc,'data');}
+  if(acc){startSession('ADMIN',S.docs.users.data.find(a=>a.id===acc.id)||acc,'data');S.auditSK=pendingSK;pendingSK=null;
+    if(S.auditSK){const sk=S.auditSK,by=acc.id;auditQ=auditQ.then(()=>sealAudit(sk,{by})).catch(e=>console.warn('Scellé non écrit',e));}}
   audit('FOLDER_SET',dir.name);
   notify('Dossier de données associé à ce poste.');
   return true;
 }
+let pendingSK=null;   // clé d'audit du premier administrateur, le temps de démarrer sa session
 async function initBase(dir,v){
   const cred=await makeCred(v.pwd);
-  const admin={id:uid(),login:v.login,displayName:v.name,profiles:['ADMIN'],active:true,mustChange:false,...cred,createdAt:now()};
+  const sk=crypto.getRandomValues(new Uint8Array(32));pendingSK=sk;
+  const admin={id:uid(),login:v.login,displayName:v.name,profiles:['ADMIN'],active:true,mustChange:false,...cred,auditKey:await wrapAuditKey(sk,v.pwd),createdAt:now()};
   await writeRaw(FILES.rights,envelope(DEFAULT_RIGHTS),dir);
   await writeRaw(FILES.models,envelope([]),dir);
   await writeRaw(FILES.rules,envelope(BUILTIN_RULES.map(r=>({id:r.id,enabled:r.enabled}))),dir);
@@ -396,12 +523,38 @@ function loginResult(acc){
   audit('LOGIN','-','FAILED');
   return 'Identifiants incorrects.';
 }
+/* Clé d'audit à la connexion d'un administrateur : déverrouillée avec son mot de passe ; créée si AUCUN administrateur n'en a encore (base v2.0). */
+async function prepareAuditKey(acc,pwd){
+  if(acc.auditKey)return {sk:await unwrapAuditKey(acc.auditKey,pwd),wrap:null,problem:'unwrap'};
+  if(!S.docs.users.data.some(a=>a.auditKey)){
+    /* Jamais de nouvelle clé si des scellés existent déjà : la clé a été supprimée (ou users.json restauré partiellement) et une clé neuve
+       rendrait les anciens scellés invérifiables, ce qui permettrait d'effacer des preuves. */
+    if((await loadSeals(S.handle,null)).length)return {sk:null,wrap:null,problem:'orphan'};
+    const sk=crypto.getRandomValues(new Uint8Array(32));return {sk,wrap:await wrapAuditKey(sk,pwd)};
+  }
+  return {sk:null,wrap:null,problem:'missing'};
+}
+async function adminAuditKey(acc,key){
+  S.auditSK=key.sk;
+  try{
+    if(key.wrap){await saveUsers(d=>{d.find(x=>x.id===acc.id).auditKey=key.wrap;});S.account=S.docs.users.data.find(x=>x.id===acc.id)||S.account;audit('AUDIT_KEY_CREATED','-');}
+  }catch(e){fail(e);}
+  if(key.problem==='orphan'){audit('AUDIT_KEY_MISSING','scellés sans clé','ALERT');notify('Journal d’audit : des scellés existent mais aucune clé d’audit n’est disponible (clé supprimée ou users.json restauré partiellement). Aucune nouvelle clé n’a été créée : restaurez users.json depuis une sauvegarde.','error');return;}
+  if(!key.sk){notify(key.problem==='missing'?'Journal d’audit : ce compte n’a pas la clé d’audit. Un autre administrateur doit réinitialiser son mot de passe pour la lui transmettre. La vérification des scellés est indisponible.':'Journal d’audit : la clé d’audit de ce compte est illisible. La vérification des scellés est indisponible.','warn');return;}
+  const sk=key.sk,by=acc.id;
+  auditQ=auditQ.then(async()=>{
+    const r=await sealAudit(sk,{by});
+    if(r&&r.alerts.length){notify(`Journal d’audit : ${r.alerts.length} anomalie(s) détectée(s). Ouvrez l’écran Audit.`,'error');await auditWrite(S.handle,{accountId:by,profile:'ADMIN'},'AUDIT_ANOMALY',`${r.alerts.length} anomalie(s)`,'ALERT');}
+  }).catch(e=>console.warn('Scellé non écrit',e));
+}
 function startSession(profile,acc,view){
   S.profile=profile;S.account=acc;S.authAt=S.startAt=S.activity=Date.now();if(view)S.view=view;
   audit('PROFILE_CHANGE',profile);render();
 }
 function logout(msg){
   if(S.profile!=='USER')audit('LOGOUT',S.profile);
+  const sk=S.auditSK,by=S.account?S.account.id:null,root=S.handle;S.auditSK=null;pendingSK=null;
+  if(sk&&root)auditQ=auditQ.then(()=>sealAudit(sk,{root,by})).catch(e=>console.warn('Scellé non écrit',e));
   S.profile='USER';S.account=null;S.authAt=0;
   document.querySelectorAll('dialog[open]:not([data-persist])').forEach(d=>d.close());
   render();if(msg)notify(msg,'warn');
@@ -415,12 +568,14 @@ async function selectProfile(p){
     if(S.access==='NEEDS_PERMISSION'){accessModal('permission');return;}
     notify('Données non configurées, contactez l’administrateur.','warn');return;
   }
-  let acc=null;
+  let acc=null,key={sk:null,wrap:null};
   const r=await formDialog({title:`Connexion — ${PROFILES[p]}`,
     fields:[{name:'login',label:'Identifiant',required:true,autocomplete:'username'},{name:'pwd',label:'Mot de passe',type:'password',required:true,autocomplete:'current-password'}],submit:'Se connecter',
-    onSubmit:async v=>{const w=throttle();if(w)return w;acc=await verifyLogin(S.docs.users.data,v.login,v.pwd,p);return loginResult(acc);}});
+    onSubmit:async v=>{const w=throttle();if(w)return w;acc=await verifyLogin(S.docs.users.data,v.login,v.pwd,p);const m=loginResult(acc);
+      if(!m&&p==='ADMIN')key=await prepareAuditKey(acc,v.pwd);return m;}});
   if(!r||!acc)return;
   startSession(p,acc);audit('LOGIN',p);
+  if(p==='ADMIN')await adminAuditKey(acc,key);
   if(acc.mustChange)await changeOwnPassword(true);
 }
 async function changeOwnPassword(forced){
@@ -428,6 +583,7 @@ async function changeOwnPassword(forced){
     fields:[{name:'p1',label:'Nouveau mot de passe',type:'password',required:true,hint:`${CFG.minPwd} caractères minimum`,autocomplete:'new-password'},{name:'p2',label:'Confirmer',type:'password',required:true,autocomplete:'new-password'}],submit:'Enregistrer',
     onSubmit:async v=>{const pe=pwdError(v.p1,v.p2);if(pe)return pe;
       const cred=await makeCred(v.p1);const data=structuredClone(S.docs.users.data);const a=data.find(x=>x.id===S.account.id);Object.assign(a,cred,{mustChange:false});
+      if(S.auditSK&&a.profiles.includes('ADMIN'))a.auditKey=await wrapAuditKey(S.auditSK,v.p1);
       await saveDoc('users',data);S.account=S.docs.users.data.find(x=>x.id===a.id);}});
   if(r){audit('PASSWORD_CHANGE','self');notify('Mot de passe modifié.');}
   else if(forced)logout('Changement de mot de passe annulé : retour au profil Utilisateur.');

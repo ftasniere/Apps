@@ -1,4 +1,4 @@
-# Guide d'installation et d'utilisation — Anonymisation & Extraction PDF v2.1.0
+# Guide d'installation et d'utilisation — Anonymisation & Extraction PDF v2.2.0
 
 ## 1. Installation (aucun serveur, aucune base de données)
 
@@ -61,7 +61,8 @@ Jeu d'essai : `exemples/lot/` (natifs, un scanné, un sous-dossier, un PDF corro
 - **Comptes** : créer (mot de passe temporaire à changer à la première connexion), modifier les profils, désactiver, réinitialiser. Il reste toujours au moins un administrateur actif.
 - **Droits** : matrice droits × profils (`rights.json`). Les droits d'administration de l'Administrateur sont verrouillés.
 - **Données** : état des fichiers, sauvegarde datée dans `backups/` (10 conservées), changement de dossier, désassociation du poste.
-- **Audit** : journal mensuel `audit/audit-AAAA-MM.json`, chaîné par empreintes SHA-256. Il ne contient ni donnée personnelle ni nom de document.
+- **Audit** : un fichier par session dans `audit/AAAA-MM/`, chaîné par empreintes SHA-256 et **scellé** (signature HMAC, clé réservée aux administrateurs). Il ne contient ni donnée personnelle ni nom de document. L'écran **Audit** (administrateur) affiche les événements du mois, l'état des chaînes et des scellés, les anomalies (événement modifié, supprimé, fichier supprimé, faux scellé) et le nombre d'événements non encore scellés. Les scellés se créent à chaque connexion et déconnexion d'un administrateur ; le bouton « Sceller maintenant » les force.
+- **Clé d'audit** : créée avec le premier administrateur, chiffrée par le mot de passe de chaque administrateur. Pour qu'un nouvel administrateur y ait accès, le créer comme administrateur, ou réinitialiser son mot de passe depuis un compte qui détient la clé.
 - **Conflits OneDrive** : si un fichier a changé depuis son chargement (autre poste, synchronisation), l'enregistrement est refusé et l'application propose de recharger.
 
 ## 8. Diagnostic

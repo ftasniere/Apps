@@ -33,6 +33,28 @@ Environnement : Chrome for Testing 158 (headless, Linux), `file://`, **aucune op
 | Lot `exemples/lot/` : le scanné `facture4-scan.pdf` est désormais lu | 4 OK, 1 Erreur (le PDF corrompu), `notes.txt` ignoré |
 | Requêtes réseau sortantes (page et worker) | 0 |
 
+### Version 2.2.0 (11/12/2026) — journal d'audit
+
+Environnement : Chrome for Testing 158 (headless, Linux), page servie en `http://127.0.0.1` avec un dossier OPFS à la place du sélecteur natif, **deux onglets** partageant le même dossier.
+
+| Test | Résultat |
+|---|---|
+| Écritures simultanées de 2 sessions (25 événements chacune) | 50/50 conservés (2 fichiers) — avant : 1 événement perdu |
+| Clé d'audit : présente chiffrée dans `users.json`, jamais en clair, effacée à la déconnexion | OK |
+| Scellé puis rapport | chaînes cohérentes, 0 anomalie, 0 événement non scellé |
+| Modification simple d'un événement | détectée |
+| Chaîne **entièrement recalculée** (passait inaperçue avant) | détectée (contenu différent du scellé) |
+| Suppression des 5 derniers événements (chaîne restée valide) | détectée |
+| Suppression d'un événement au milieu | détectée |
+| Suppression d'un fichier de session scellé | détectée |
+| Faux scellé (HMAC invalide) | détecté |
+| Faux fichier de session cohérent ajouté après le scellé | signalé « non scellé » |
+| Changement de mot de passe administrateur, reconnexion | clé toujours déverrouillée, scellés valides |
+| Base v2.0 (sans clé, ancien fichier mensuel) | clé créée, ancien fichier scellé |
+| Clé supprimée alors que des scellés existent | aucune clé neuve, alerte affichée |
+
+Non testé : deux **vrais postes** sur un vrai OneDrive (délais de synchronisation, copies en conflit) ; une vérification pendant une synchronisation incomplète peut signaler à tort des événements « supprimés » (le message invite à réessayer).
+
 Tests du socle de données (File System Access API simulée avec un dossier OPFS, servi en local pour le test, car OPFS est interdit en `file://`) :
 
 | Test | Résultat |

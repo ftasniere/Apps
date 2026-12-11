@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 2.2.0
+
+- **Journal d'audit — plus d'événements perdus entre postes.** Un fichier par session (`audit/AAAA-MM/s-<session>.json`), écrit par cette seule session, au lieu d'un fichier mensuel réécrit par tous les postes. Les anciens fichiers mensuels (v2.0) restent lus et vérifiés.
+- **Journal d'audit — intégrité réelle.** Les empreintes seules pouvaient être recalculées par quiconque écrivait dans le dossier. Des **scellés signés en HMAC-SHA256** (audit/seals/) figent désormais le contenu ; la clé d'audit est chiffrée par le mot de passe de chaque administrateur (AES-256-GCM) et n'existe en clair qu'en mémoire d'une session administrateur. L'écran Audit signale : événement modifié, supprimé ou tronqué (même chaîne recalculée), fichier supprimé, faux scellé, événements non encore scellés.
+- La clé d'audit n'est jamais recréée si des scellés existent déjà (clé supprimée ou `users.json` restauré partiellement) : alerte, pour qu'on ne puisse pas effacer de preuves.
+- Documentation (`limites-securite.md`) corrigée : le journal détecte toute modification par une personne **sans** la clé ; il ne protège pas contre un administrateur ni contre les événements postérieurs au dernier scellé.
+
 ## 2.1.0
 
 - **OCR sans lanceur, sans installation, sans serveur.** Tesseract.js 5.1.1 (cœur wasm SIMD/LSTM et modèle français) est désormais **embarqué dans `index.html`** et s'exécute dans un Worker `blob:` : un double-clic suffit, aucune option de navigateur. `Lancer_application.bat`, `lancer_application.sh` et `lib/tesseract/` sont supprimés. `index.html` pèse environ 7 Mo.

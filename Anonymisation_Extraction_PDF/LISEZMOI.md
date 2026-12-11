@@ -7,3 +7,4 @@ Application locale (`file://`), sans serveur, sans base de données, sans résea
 - `exemples/` : PDF de démonstration (fictifs).
 - `docs/` : guide utilisateur, documentation technique, limites de sécurité, rapport de tests, check-list de recette.
 - `src/` : sources, bibliothèques versionnées (`src/vendor/`) et script d'assemblage `build.py`.
+ 

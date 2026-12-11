@@ -1,4 +1,4 @@
-# Documentation technique — v2.1.0
+# Documentation technique — v2.2.0
 
 ## Architecture
 
@@ -26,16 +26,29 @@ Chaque fichier : `{ "version": 1, "updatedAt": "ISO-8601", "data": [ ... ] }`.
 
 | Fichier | Contenu de `data` |
 |---|---|
-| `users.json` | comptes : `id, login, displayName, profiles[MANAGER/ADMIN], active, mustChange, salt, hash, iterations, algo, createdAt`. Mot de passe = PBKDF2-SHA256 (600 000 itérations, sel aléatoire 16 octets par compte) |
+| `users.json` | comptes : `id, login, displayName, profiles[MANAGER/ADMIN], active, mustChange, salt, hash, iterations, algo, createdAt` et, pour les administrateurs, `auditKey` (clé d'audit chiffrée, voir ci-dessous). Mot de passe = PBKDF2-SHA256 (600 000 itérations, sel aléatoire 16 octets par compte) |
 | `rights.json` | `[{ profile: USER/MANAGER/ADMIN, perms: [...] }]` |
 | `models.json` | modèles d'extraction (format ci-dessous) |
 | `dcp-rules.json` | `{id, enabled}` pour les règles intégrées + règles personnalisées `{id, kind: regex/dict, type, label, pattern, flags, terms[], enabled}` |
-| `audit/audit-AAAA-MM.json` | `data` = événements, `lastHash` = dernière empreinte de la chaîne |
+| `audit/AAAA-MM/s-<session>.json` | **un fichier par session**, écrit par cette seule session (aucun écrasement entre postes). `data` = événements `{eventId, timestampUtc, sessionId, seq, accountId, profile, action, resource, result, prevHash, hash}` ; `hash = SHA-256(prevHash + JSON(événement))` |
+| `audit/seals/seal-*.json` | **scellés** : `{createdAt, by, entries:[{path, count, lastHash}], hmac}`, `hmac` = HMAC-SHA256 de `{createdAt, by, entries}` avec la clé d'audit |
+| `audit/audit-AAAA-MM.json` | ancien format mensuel (v2.0), toujours lu, vérifié et scellé |
 | `backups/AAAAMMJJ-HHMM/` | copies des quatre fichiers |
 
 **Écriture** : contrôle de `lastModified` (valeur lue au chargement ≠ valeur actuelle → conflit, proposition de recharger), puis `createWritable → write → close` en une opération.
 
 **Handle du dossier** : IndexedDB, base `anon_extract`, object store unique `settings`, clé `dataDirHandle`. Au démarrage : `queryPermission`, puis modale de validation, puis `requestPermission` sur clic (geste utilisateur).
+
+## Journal d'audit : concurrence et intégrité
+
+- **Concurrence** : chaque session écrit son propre fichier (relecture avant écriture pour détecter une modification externe → événement `AUDIT_FILE_ALTERED`). Aucun fichier n'est écrit par deux postes.
+- **Chaîne** : par fichier, `prevHash` + numéro d'ordre `seq` : détecte une modification, une insertion ou une suppression au milieu.
+- **Clé d'audit** : 32 octets aléatoires, créés avec le premier administrateur (ou à la première connexion administrateur d'une base v2.0). Jamais stockée en clair : chaque administrateur en détient une copie chiffrée AES-256-GCM, avec une clé dérivée de **son** mot de passe (PBKDF2-SHA256, 600 000 itérations, sel distinct de celui de la connexion), dans `users.json` (`auditKey`). Elle n'existe en clair qu'en mémoire pendant une session administrateur et est effacée à la déconnexion.
+  - Changement de son mot de passe, ou réinitialisation par un autre administrateur, création d'un administrateur : la clé est rechiffrée avec le nouveau mot de passe.
+  - Un compte promu administrateur n'a pas la clé tant que son mot de passe n'est pas réinitialisé par un administrateur qui la détient.
+  - Si des scellés existent mais qu'aucune clé n'est disponible (clé supprimée, `users.json` restauré partiellement), **aucune clé neuve n'est créée** (elle rendrait les anciens scellés invérifiables et permettrait d'effacer des preuves) : alerte et restauration de `users.json` depuis une sauvegarde.
+- **Scellés** : créés à chaque connexion et déconnexion d'un administrateur, ou à la demande (écran Audit). Un scellé fige, pour chaque fichier, le nombre d'événements et la dernière empreinte, signés en HMAC. Un fichier dont la chaîne est rompue ou qui contredit un scellé précédent n'est jamais scellé : il est signalé. Seuls les fichiers du mois courant, du mois précédent et les fichiers inconnus sont relus au scellement.
+- **Vérification** (écran Audit, administrateur) : chaînes, signature des scellés, fichiers scellés supprimés, événements supprimés ou modifiés depuis un scellé, événements non encore scellés.
 
 ## Droits (catalogue)
 
