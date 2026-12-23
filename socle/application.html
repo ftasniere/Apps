@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Application de base</title>
+<style>
+:root{--bg:#f5f6f8;--surface:#fff;--text:#1b1f24;--muted:#58606b;--border:#cfd4db;--primary:#1f5fbf;--primary-text:#fff;--danger:#b3261e;--ok:#1a7f37;--warn:#8a5a00;--focus:#ff9f1a;--radius:8px}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14171b;--surface:#1e2228;--text:#eceff3;--muted:#a6adb8;--border:#3a414b;--primary:#6ea4f5;--primary-text:#0c1a2e;--danger:#ff8a80;--ok:#5fd07c;--warn:#f0b64d}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text)}
+.ic{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--surface);padding:8px;z-index:100}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+.brand{display:flex;gap:8px;align-items:center;font-weight:600}
+.brand small{color:var(--muted);font-weight:400}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.badge{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:.85rem;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+nav .btn[aria-current=page]{background:var(--primary);color:var(--primary-text);border-color:var(--primary)}
+main{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:.2em 0 .6em}
+.btn{display:inline-flex;gap:6px;align-items:center;min-height:36px;padding:4px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;cursor:pointer}
+.btn:hover{border-color:var(--primary)}
+.btn.primary{background:var(--primary);color:var(--primary-text);border-color:var(--primary)}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn:disabled{opacity:.6;cursor:not-allowed}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.banner{margin:12px 16px 0;padding:10px 14px;border:1px solid var(--border);border-left-width:6px;border-radius:var(--radius);background:var(--surface);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.banner.error{border-left-color:var(--danger)}.banner.warn{border-left-color:var(--warn)}.banner.ok{border-left-color:var(--ok)}
+.banner .grow{flex:1 1 300px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+.tw{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+table{border-collapse:collapse;width:100%}
+caption{text-align:left;padding:8px 12px;color:var(--muted)}
+th,td{text-align:left;padding:8px 12px;border-top:1px solid var(--border);vertical-align:top}
+th{font-size:.85rem;color:var(--muted)}
+td.act{white-space:nowrap}
+dialog{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);padding:20px;max-width:min(520px,calc(100vw - 24px));width:100%}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2{margin:0 0 8px;font-size:1.2rem}
+.fld{display:flex;flex-direction:column;gap:4px;margin:12px 0}
+.fld input[type=text],.fld input[type=password],.fld input[type=date],.fld select,.fld textarea{font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text)}
+.fld.chk{flex-direction:row;align-items:center;gap:8px}
+.hint{color:var(--muted);font-size:.85rem}
+.err{color:var(--danger);min-height:1.2em;margin:8px 0}
+.dlgbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+#toasts{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;max-width:min(420px,calc(100vw - 24px));z-index:200}
+.toast{padding:10px 14px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border);border-left:6px solid var(--ok);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.toast.error{border-left-color:var(--danger)}.toast.warn{border-left-color:var(--warn)}
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;overflow-wrap:anywhere}
+.profbtn{display:flex;flex-direction:column;gap:8px}
+.profbtn .btn{justify-content:flex-start;padding:10px 14px}
+.profbtn .btn[aria-pressed=true]{border-color:var(--primary);border-width:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<!-- Pictogrammes SVG embarqués -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-brief" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+<symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="5"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.8-3.4L23 10M1 14l4.7 4.4A9 9 0 0 0 20.5 15"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.7-4 3-9 3s-9-1.3-9-3M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+</defs></svg>
+
+<a class="skip" href="#main">Aller au contenu</a>
+<div id="app"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* ====== Configuration ====== */
+const APP = {id:'APP_BASE', name:'Application de base', version:'1.0.0', schema:'1.0.0'};
+const CFG = {idleMs:15*60e3, absMs:8*3600e3, reauthMs:5*60e3, iter:600000, minPwd:12, maxPwd:128, keepBackups:10};
+const PROFILES = {USER:'Utilisateur', MANAGER:'Gestionnaire', ADMIN:'Administrateur'};
+const PERMS = { // moindre privilège : tout ce qui n'est pas listé est refusé
+  USER:['items.read'],
+  MANAGER:['items.read','items.write'],
+  ADMIN:['items.read','accounts.manage','audit.read','folder.manage']
+};
+const NS = 'http://www.w3.org/2000/svg';
+
+/* ====== État (en mémoire uniquement) ====== */
+const S = {handle:null, env:null, access:'NONE', error:null, manifest:null, items:null, accounts:null,
+  profile:'USER', account:null, authAt:0, startAt:0, activity:Date.now(), sessionId:crypto.randomUUID(),
+  view:'items', showArchived:false, failCount:0, blockedUntil:0};
+
+/* ====== Utilitaires ====== */
+class AppError extends Error{constructor(code,title,msg,action){super(msg);this.code=code;this.title=title;this.action=action||'';}}
+function toAppError(e){
+  if(e instanceof AppError)return e;
+  if(e&&e.name==='NotAllowedError')return new AppError('FS-PERMISSION_DENIED','Accès refusé','Le navigateur a refusé l’accès au dossier.','Autoriser l’accès ou sélectionner à nouveau le dossier.');
+  if(e&&e.name==='NotFoundError')return new AppError('FS-NOT_FOUND','Dossier ou fichier introuvable','Un élément attendu est absent (dossier déplacé, fichier non synchronisé par OneDrive ?).','Vérifier OneDrive puis réessayer.');
+  if(e instanceof SyntaxError)return new AppError('DB-JSON_INVALID','Fichier de données illisible','Un fichier JSON est invalide.','Restaurer une sauvegarde ou contacter l’administrateur.');
+  return new AppError('FS-UNKNOWN','Erreur technique',(e&&e.message)||String(e),'Réessayer ; si le problème persiste, contacter l’administrateur.');
+}
+const now=()=>new Date().toISOString().replace(/\.\d{3}Z$/,'Z');
+const fmtDate=d=>{if(!d)return '—';const p=String(d).split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:d;};
+const fmtTs=t=>{try{return new Date(t).toLocaleString('fr-FR');}catch(e){return t;}};
+function h(tag,attrs,...kids){
+  const e=document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs||{})){
+    if(v==null||v===false)continue;
+    if(k.startsWith('on'))e.addEventListener(k.slice(2),v);
+    else if(k==='class')e.className=v;
+    else if(k==='value')e.value=v;
+    else if(v===true)e.setAttribute(k,'');
+    else e.setAttribute(k,v);
+  }
+  for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}
+  return e;
+}
+function icon(n){const s=document.createElementNS(NS,'svg');s.setAttribute('class','ic');s.setAttribute('aria-hidden','true');s.setAttribute('focusable','false');const u=document.createElementNS(NS,'use');u.setAttribute('href','#i-'+n);s.append(u);return s;}
+function btn(label,ic,onclick,cls){return h('button',{type:'button',class:'btn '+(cls||''),onclick},ic?icon(ic):null,h('span',null,label));}
+function notify(msg,type){
+  const t=h('div',{class:'toast '+(type||'')},msg);
+  document.getElementById('toasts').append(t);
+  if(type==='error'){t.addEventListener('click',()=>t.remove());t.title='Cliquer pour fermer';}else setTimeout(()=>t.remove(),6000);
+}
+function fail(e){
+  const ae=toAppError(e);
+  notify(`${ae.code} — ${ae.title} : ${ae.message}${ae.action?' '+ae.action:''}`,'error');
+  if(ae.code==='WRITE-CONFLICT')reload();
+}
+const run=fn=>async(...a)=>{try{await fn(...a);}catch(e){fail(e);}};
+const can=p=>S.access==='READY'&&PERMS[S.profile].includes(p);
+function need(p){if(!can(p))throw new AppError('AUTH-FORBIDDEN','Action non autorisée','Votre profil ne permet pas cette action.','Changer de profil.');}
+
+/* ====== Crypto (Web Crypto, aucun secret persistant en clair) ====== */
+const enc=new TextEncoder();
+const b64e=u=>btoa(String.fromCharCode(...u));
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(pwd,salt,iter){
+  const k=await crypto.subtle.importKey('raw',enc.encode(pwd),'PBKDF2',false,['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},k,256));
+}
+async function makeCred(pwd){const salt=crypto.getRandomValues(new Uint8Array(16));return {salt:b64e(salt),hash:b64e(await derive(pwd,salt,CFG.iter)),iterations:CFG.iter,algo:'PBKDF2-SHA256'};}
+function eq(a,b){if(a.length!==b.length)return false;let r=0;for(let i=0;i<a.length;i++)r|=a[i]^b[i];return r===0;}
+async function sha256(s){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('');}
+const DUMMY_SALT=new Uint8Array(16);
+async function verifyLogin(doc,login,pwd,profile){
+  const l=String(login).trim().toLowerCase();
+  const acc=doc.accounts.find(a=>a.login.toLowerCase()===l);
+  const hh=await derive(pwd,acc?b64d(acc.salt):DUMMY_SALT,acc?acc.iterations:CFG.iter);
+  return (acc&&acc.active&&acc.profiles.includes(profile)&&eq(hh,b64d(acc.hash)))?acc:null;
+}
+function pwdError(p,p2){
+  if(p.length<CFG.minPwd)return `Le mot de passe doit contenir au moins ${CFG.minPwd} caractères.`;
+  if(p.length>CFG.maxPwd)return `Le mot de passe ne doit pas dépasser ${CFG.maxPwd} caractères.`;
+  if(p2!==undefined&&p!==p2)return 'Les deux mots de passe sont différents.';
+  return null;
+}
+
+/* ====== IndexedDB : handle du dossier ====== */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('socle_html',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbGet(k){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+async function idbSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
+
+/* ====== Accès fichiers JSON ====== */
+async function dirAt(root,parts,create){let d=root;for(const p of parts)d=await d.getDirectoryHandle(p,{create});return d;}
+async function readJson(path,root){
+  root=root||S.handle;const parts=path.split('/');const name=parts.pop();
+  try{const d=await dirAt(root,parts,false);const f=await (await d.getFileHandle(name)).getFile();return JSON.parse(await f.text());}
+  catch(e){if(e.name==='NotFoundError')return null;throw e;}
+}
+async function writeJson(path,obj,root){
+  root=root||S.handle;const parts=path.split('/');const name=parts.pop();
+  const d=await dirAt(root,parts,true);const fh=await d.getFileHandle(name,{create:true});
+  const w=await fh.createWritable(); // écriture via fichier temporaire interne, validée à la fermeture
+  await w.write(JSON.stringify(obj,null,2));await w.close();
+}
+/* Écriture avec contrôle de révision (conflit optimiste) + relecture de vérification, manifeste en dernier */
+async function commitFile(path,data,expectedRev){
+  const cur=await readJson(path);
+  if((cur?cur.revision:0)!==expectedRev)throw new AppError('WRITE-CONFLICT','Conflit de modification','Les données ont été modifiées par un autre poste ou une synchronisation. Vos données ont été rechargées ; refaites votre modification.');
+  data.revision=expectedRev+1;data.updatedAtUtc=now();
+  await writeJson(path,data);
+  const back=await readJson(path);
+  if(!back||JSON.stringify(back)!==JSON.stringify(data))throw new AppError('WRITE-VERIFY','Écriture non confirmée','La relecture du fichier ne correspond pas à ce qui a été écrit.','Vérifier OneDrive et réessayer.');
+  const m=await readJson('manifest.json');m.revision++;m.updatedAtUtc=now();await writeJson('manifest.json',m);S.manifest=m;
+  return data;
+}
+
+/* ====== Validation ====== */
+function validateAccounts(o){
+  const ok=o&&Number.isInteger(o.revision)&&Array.isArray(o.accounts)&&o.accounts.every(a=>a&&typeof a.id==='string'&&typeof a.login==='string'&&Array.isArray(a.profiles)&&typeof a.salt==='string'&&typeof a.hash==='string'&&Number.isInteger(a.iterations)&&typeof a.active==='boolean');
+  if(!ok)throw new AppError('INTEGRITY-SCHEMA','Fichier des comptes invalide','security/accounts.json ne respecte pas le schéma attendu.','Restaurer une sauvegarde.');
+}
+function validateItems(o){
+  const ok=o&&Number.isInteger(o.revision)&&Array.isArray(o.items)&&o.items.every(i=>i&&typeof i.id==='string'&&typeof i.title==='string'&&['ACTIVE','ARCHIVED'].includes(i.status));
+  if(!ok)throw new AppError('INTEGRITY-SCHEMA','Fichier de données invalide','business/items.json ne respecte pas le schéma attendu.','Restaurer une sauvegarde.');
+}
+const major=v=>String(v).split('.')[0];
+
+/* ====== Chargement de la base ====== */
+async function loadAll(root){
+  const m=await readJson('manifest.json',root);
+  if(!m)throw new AppError('DB-MANIFEST_MISSING','Base introuvable','Le fichier manifest.json est absent du dossier sélectionné.','Sélectionner le bon dossier (administrateur).');
+  if(m.applicationId!==APP.id)throw new AppError('DB-WRONG_APP','Base incorrecte','Ce dossier appartient à une autre application.','Sélectionner le bon dossier (administrateur).');
+  if(m.status!=='ACTIVE')throw new AppError('DB-INACTIVE','Base inactive','La base n’est pas à l’état ACTIVE.','Contacter l’administrateur.');
+  if(major(m.schemaVersion)!==major(APP.schema))throw new AppError('DB-SCHEMA_VERSION','Version de base incompatible',`Base en version ${m.schemaVersion}, application en version ${APP.schema}.`,'Utiliser la version d’application correspondante.');
+  const a=await readJson('security/accounts.json',root),it=await readJson('business/items.json',root);
+  if(!a||!it)throw new AppError('DB-FILE_MISSING','Fichier obligatoire manquant','Un fichier de données obligatoire est absent.','Vérifier la synchronisation OneDrive ou restaurer une sauvegarde.');
+  validateAccounts(a);validateItems(it);
+  S.manifest=m;S.accounts=a;S.items=it;
+}
+async function reload(){try{await loadAll();render();}catch(e){S.access='ERROR';S.error=toAppError(e);render();}}
+
+/* ====== Audit (UTC, minimisé, chaîné par empreintes) ====== */
+let auditQ=Promise.resolve();
+function audit(action,resource,result){
+  if(!S.handle||S.access!=='READY')return;
+  const ctx={accountId:S.account?S.account.id:null,profile:S.profile};
+  auditQ=auditQ.then(async()=>{
+    try{
+      const path=`audit/audit-${now().slice(0,7)}.json`;
+      const f=(await readJson(path))||{revision:0,lastHash:'',events:[]};
+      const ev={eventId:crypto.randomUUID(),timestampUtc:now(),sessionId:S.sessionId,accountId:ctx.accountId,profile:ctx.profile,action,resource:String(resource||'').slice(0,80),result:result||'OK',appVersion:APP.version,prevHash:f.lastHash};
+      ev.hash=await sha256(f.lastHash+JSON.stringify(ev));
+      f.events.push(ev);f.lastHash=ev.hash;f.revision++;
+      await writeJson(path,f);
+    }catch(e){console.warn('Audit non écrit',e);}
+  });
+}
+
+/* ====== Boîtes de dialogue ====== */
+function formDialog({title,intro,fields,submit,onSubmit,danger,persist}){
+  return new Promise(resolve=>{
+    const tid='t'+Math.random().toString(36).slice(2);
+    const err=h('p',{class:'err',role:'alert'});
+    const form=h('form',{novalidate:true});
+    const dlg=h('dialog',{'aria-labelledby':tid,'data-persist':persist?'1':null});
+    form.append(h('h2',{id:tid},title));
+    if(intro)form.append(h('p',null,intro));
+    for(const f of fields||[]){
+      const id='f'+Math.random().toString(36).slice(2),hid=id+'h';let ctl,wrap;
+      const common={id,name:f.name,required:f.required,autocomplete:f.autocomplete||'off','aria-describedby':f.hint?hid:null};
+      if(f.type==='select')ctl=h('select',common,f.options.map(o=>h('option',{value:o[0],selected:o[0]===f.value},o[1])));
+      else if(f.type==='textarea')ctl=h('textarea',{...common,rows:4,maxlength:f.max},f.value||'');
+      else if(f.type==='checkbox')ctl=h('input',{...common,type:'checkbox',checked:!!f.value});
+      else ctl=h('input',{...common,type:f.type||'text',value:f.value||'',maxlength:f.max,pattern:f.pattern});
+      if(f.type==='checkbox')wrap=h('div',{class:'fld chk'},ctl,h('label',{for:id},f.label));
+      else wrap=h('div',{class:'fld'},h('label',{for:id},f.label+(f.required?' *':'')),ctl);
+      if(f.hint)wrap.append(h('span',{class:'hint',id:hid},f.hint));
+      form.append(wrap);
+    }
+    form.append(err);
+    const ok=h('button',{type:'submit',class:'btn '+(danger?'danger':'primary')},submit||'Valider');
+    const cancel=persist?null:h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Annuler');
+    form.append(h('div',{class:'dlgbtns'},cancel,ok));
+    form.addEventListener('submit',async ev=>{
+      ev.preventDefault();err.textContent='';
+      const v={};
+      for(const f of fields||[]){const el=form.elements[f.name];v[f.name]=f.type==='checkbox'?el.checked:(f.type==='password'?el.value:el.value.trim());
+        if(f.required&&!v[f.name]&&f.type!=='checkbox'){err.textContent=`Le champ « ${f.label} » est obligatoire.`;el.focus();return;}}
+      ok.disabled=true;
+      try{const m=onSubmit?await onSubmit(v):null;if(m){err.textContent=m;ok.disabled=false;return;}}
+      catch(e){const ae=toAppError(e);err.textContent=`${ae.code} — ${ae.message}`;ok.disabled=false;return;}
+      resolve(v);dlg.close();
+    });
+    dlg.addEventListener('cancel',e=>{if(persist)e.preventDefault();});
+    dlg.addEventListener('close',()=>{dlg.remove();resolve(null);});
+    dlg.append(form);document.body.append(dlg);dlg.showModal();
+    const first=form.querySelector('input,select,textarea,button');if(first)first.focus();
+  });
+}
+const confirmDialog=(title,msg,danger)=>formDialog({title,intro:msg,fields:[],submit:'Confirmer',danger});
+
+/* ====== Dossier de données (administrateur) ====== */
+async function adminSetup(){
+  if(!window.showDirectoryPicker){notify('Navigateur non compatible : utilisez Chrome ou Edge.','error');return;}
+  let dir;
+  try{dir=await window.showDirectoryPicker({id:'socle-data',mode:'readwrite'});}
+  catch(e){if(e.name==='AbortError')return;throw e;}
+  const m=await readJson('manifest.json',dir);
+  let acc=null;
+  if(m){ // base existante : l'administrateur doit s'authentifier avec les comptes DE CE dossier
+    if(m.applicationId!==APP.id)throw new AppError('DB-WRONG_APP','Base incorrecte','Ce dossier appartient à une autre application.','Choisir un autre dossier.');
+    const doc=await readJson('security/accounts.json',dir);validateAccounts(doc);
+    const r=await formDialog({title:'Authentification administrateur',intro:`Le dossier « ${dir.name} » contient déjà une base. Authentifiez-vous pour la connecter.`,
+      fields:[{name:'login',label:'Identifiant',required:true,autocomplete:'username'},{name:'pwd',label:'Mot de passe',type:'password',required:true,autocomplete:'current-password'}],submit:'Connecter',
+      onSubmit:async v=>{const w=throttle();if(w)return w;acc=await verifyLogin(doc,v.login,v.pwd,'ADMIN');return loginResult(acc);}});
+    if(!r)return;
+  }else{ // dossier neuf : initialisation
+    let n=0;for await(const _ of dir.values()){n++;break;}
+    if(n>0)throw new AppError('DB-NOT_EMPTY','Dossier non vide','Le dossier contient des fichiers mais aucune base reconnue.','Choisir un dossier vide ou une base existante.');
+    const r=await formDialog({title:'Initialiser une nouvelle base',intro:`Le dossier « ${dir.name} » est vide. Créez le premier compte administrateur.`,
+      fields:[{name:'login',label:'Identifiant',required:true,pattern:'[A-Za-z0-9._-]{3,40}',max:40,hint:'3 à 40 caractères : lettres, chiffres, . _ -',autocomplete:'username'},
+        {name:'name',label:'Nom affiché',required:true,max:80},
+        {name:'pwd',label:'Mot de passe',type:'password',required:true,hint:`${CFG.minPwd} caractères minimum (phrase de passe conseillée)`,autocomplete:'new-password'},
+        {name:'pwd2',label:'Confirmer le mot de passe',type:'password',required:true,autocomplete:'new-password'}],submit:'Initialiser',
+      onSubmit:async v=>{if(!/^[A-Za-z0-9._-]{3,40}$/.test(v.login))return 'Identifiant invalide.';const pe=pwdError(v.pwd,v.pwd2);if(pe)return pe;await initBase(dir,v);}});
+    if(!r)return;
+  }
+  await idbSet('dirHandle',{handle:dir,label:dir.name,createdAtUtc:now(),lastAccessUtc:now()});
+  S.handle=dir;S.env={label:dir.name};
+  await loadAll();
+  if(!acc)acc=S.accounts.accounts.find(a=>a.profiles.includes('ADMIN'))||null;
+  else acc=S.accounts.accounts.find(a=>a.id===acc.id);
+  S.access='READY';S.error=null;
+  startSession('ADMIN',acc,'data');
+  audit('FOLDER_SET',dir.name);
+  notify('Dossier de données enregistré.');
+}
+async function initBase(dir,v){
+  const t=now(),cred=await makeCred(v.pwd);
+  const accounts={revision:1,updatedAtUtc:t,accounts:[{id:crypto.randomUUID(),login:v.login,displayName:v.name,profiles:['ADMIN'],active:true,mustChange:false,...cred,createdAtUtc:t}]};
+  await writeJson('security/accounts.json',accounts,dir);
+  await writeJson('business/items.json',{revision:1,updatedAtUtc:t,items:[]},dir);
+  await writeJson('manifest.json',{databaseId:crypto.randomUUID(),applicationId:APP.id,schemaVersion:APP.schema,revision:1,status:'ACTIVE',createdAtUtc:t,updatedAtUtc:t},dir); // manifeste en dernier
+}
+
+/* ====== Accès aux données au lancement ====== */
+async function start(){
+  if(!window.showDirectoryPicker||!window.indexedDB||!crypto.subtle){
+    S.access='ERROR';S.error=new AppError('ENV-UNSUPPORTED','Navigateur non compatible','Cette application nécessite Chrome ou Edge récent.','Ouvrir le fichier avec Chrome ou Edge.');render();return;}
+  let rec=null;try{rec=await idbGet('dirHandle');}catch(e){console.warn(e);}
+  if(!rec){S.access='NO_FOLDER';render();return;}
+  S.handle=rec.handle;S.env=rec;S.access='NEEDS_PERMISSION';render();accessDialog();
+}
+function accessDialog(){
+  let busy=false;
+  const err=h('p',{class:'err',role:'alert'});
+  const go=h('button',{type:'button',class:'btn primary'},icon('folder'),h('span',null,'Autoriser l’accès aux données'));
+  const dlg=h('dialog',{'aria-labelledby':'acct','data-persist':'1'},
+    h('h2',{id:'acct'},'Accès aux données'),
+    h('p',null,`L’application doit accéder au dossier « ${S.env.label} » pour fonctionner. Le navigateur peut vous demander de confirmer l’autorisation.`),
+    err,h('div',{class:'dlgbtns'},go));
+  dlg.addEventListener('cancel',e=>e.preventDefault());
+  go.addEventListener('click',async()=>{
+    if(busy)return;busy=true;go.disabled=true;err.textContent='';
+    try{
+      let p=await S.handle.queryPermission({mode:'readwrite'});
+      if(p!=='granted')p=await S.handle.requestPermission({mode:'readwrite'});
+      if(p!=='granted')throw new AppError('FS-PERMISSION_DENIED','Accès refusé','L’autorisation n’a pas été accordée.','Cliquer à nouveau et accepter.');
+      await loadAll();S.access='READY';S.error=null;
+      idbSet('dirHandle',{...S.env,handle:S.handle,lastAccessUtc:now()}).catch(()=>{});
+      audit('DATA_ACCESS','open');
+      dlg.close();dlg.remove();render();
+    }catch(e){const ae=toAppError(e);S.error=ae;err.textContent=`${ae.code} — ${ae.title}. ${ae.message} ${ae.action}`;busy=false;go.disabled=false;
+      if(ae.code!=='FS-PERMISSION_DENIED'){S.access='ERROR';render();dlg.close();dlg.remove();}}
+  });
+  document.body.append(dlg);dlg.showModal();go.focus();
+}
+
+/* ====== Profils et sessions ====== */
+function throttle(){const d=S.blockedUntil-Date.now();return d>0?`Trop de tentatives. Réessayez dans ${Math.ceil(d/1000)} s.`:null;}
+function loginResult(acc){
+  if(acc){S.failCount=0;return null;}
+  S.failCount++;S.blockedUntil=Date.now()+Math.min(30000,500*2**S.failCount);
+  audit('LOGIN','-','FAILED');
+  return 'Identifiants incorrects.';
+}
+function startSession(profile,acc,view){
+  S.profile=profile;S.account=acc;S.authAt=S.startAt=S.activity=Date.now();S.view=view||'items';
+  audit('PROFILE_CHANGE',profile);render();
+}
+function logout(msg){
+  if(S.profile!=='USER')audit('LOGOUT',S.profile);
+  S.profile='USER';S.account=null;S.authAt=0;S.view='items';
+  document.querySelectorAll('dialog[open]:not([data-persist])').forEach(d=>d.close());
+  render();if(msg)notify(msg,'warn');
+}
+async function selectProfile(p){
+  if(p==='USER'){if(S.profile!=='USER')logout();return;}
+  if(S.profile===p)return;
+  if(S.access!=='READY'){
+    if(p==='ADMIN')await adminSetup();
+    else notify('Les données ne sont pas accessibles : connexion impossible.','warn');
+    return;
+  }
+  let acc=null;
+  const r=await formDialog({title:`Connexion — ${PROFILES[p]}`,
+    fields:[{name:'login',label:'Identifiant',required:true,autocomplete:'username'},{name:'pwd',label:'Mot de passe',type:'password',required:true,autocomplete:'current-password'}],submit:'Se connecter',
+    onSubmit:async v=>{const w=throttle();if(w)return w;acc=await verifyLogin(S.accounts,v.login,v.pwd,p);return loginResult(acc);}});
+  if(!r||!acc)return;
+  startSession(p,acc);audit('LOGIN',p);
+  if(acc.mustChange)await changeOwnPassword(true);
+}
+async function changeOwnPassword(forced){
+  const r=await formDialog({title:forced?'Mot de passe à remplacer':'Changer mon mot de passe',intro:forced?'Votre mot de passe est temporaire. Choisissez-en un nouveau pour continuer.':null,
+    fields:[{name:'p1',label:'Nouveau mot de passe',type:'password',required:true,hint:`${CFG.minPwd} caractères minimum`,autocomplete:'new-password'},{name:'p2',label:'Confirmer',type:'password',required:true,autocomplete:'new-password'}],submit:'Enregistrer',
+    onSubmit:async v=>{const pe=pwdError(v.p1,v.p2);if(pe)return pe;
+      const cred=await makeCred(v.p1);const data=structuredClone(S.accounts);const a=data.accounts.find(x=>x.id===S.account.id);Object.assign(a,cred,{mustChange:false});
+      S.accounts=await commitFile('security/accounts.json',data,S.accounts.revision);S.account=S.accounts.accounts.find(x=>x.id===a.id);}});
+  if(r){audit('PASSWORD_CHANGE','self');notify('Mot de passe modifié.');}
+  else if(forced)logout('Changement de mot de passe annulé : déconnecté.');
+}
+async function requireRecentAuth(){
+  if(Date.now()-S.authAt<CFG.reauthMs)return true;
+  const r=await formDialog({title:'Confirmer votre identité',intro:'Cette action sensible nécessite une authentification récente.',
+    fields:[{name:'pwd',label:'Mot de passe',type:'password',required:true,autocomplete:'current-password'}],submit:'Confirmer',
+    onSubmit:async v=>{const w=throttle();if(w)return w;const a=await verifyLogin(S.accounts,S.account.login,v.pwd,S.profile);return loginResult(a);}});
+  if(r)S.authAt=Date.now();
+  return !!r;
+}
+function profileDialog(){
+  const dlg=h('dialog',{'aria-labelledby':'pt'});
+  const ic={USER:'user',MANAGER:'brief',ADMIN:'shield'};
+  dlg.append(h('h2',{id:'pt'},'Choisir le profil'),
+    h('div',{class:'profbtn'},Object.keys(PROFILES).map(k=>h('button',{type:'button',class:'btn','aria-pressed':String(S.profile===k),onclick:()=>{dlg.close();selectProfile(k).catch(fail);}},icon(ic[k]),h('span',null,PROFILES[k]+(S.profile===k?' (actif)':''))))),
+    h('div',{class:'dlgbtns'},h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fermer')));
+  dlg.addEventListener('close',()=>dlg.remove());
+  document.body.append(dlg);dlg.showModal();
+}
+['click','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>{S.activity=Date.now();},true));
+setInterval(()=>{
+  if(S.profile==='USER')return;const n=Date.now();
+  if(n-S.activity>CFG.idleMs)logout('Session fermée après 15 minutes d’inactivité.');
+  else if(n-S.startAt>CFG.absMs)logout('Session expirée (8 heures).');
+},10000);
+
+/* ====== Fonctions métier : éléments ====== */
+async function saveItem(item){
+  need('items.write');
+  const data=structuredClone(S.items);
+  const i=data.items.findIndex(x=>x.id===item.id);
+  if(i<0)data.items.push(item);else data.items[i]=item;
+  S.items=await commitFile('business/items.json',data,S.items.revision);
+}
+async function itemForm(item){
+  const isNew=!item;const base=item||{id:crypto.randomUUID(),title:'',description:'',dueDate:'',status:'ACTIVE'};
+  const r=await formDialog({title:isNew?'Nouvel élément':'Modifier l’élément',
+    fields:[{name:'title',label:'Titre',required:true,max:120,value:base.title},{name:'description',label:'Description',type:'textarea',max:2000,value:base.description},{name:'dueDate',label:'Échéance',type:'date',value:base.dueDate}],submit:'Enregistrer',
+    onSubmit:async v=>{await saveItem({...base,title:v.title,description:v.description,dueDate:v.dueDate,updatedAtUtc:now()});}});
+  if(r){audit(isNew?'ITEM_CREATE':'ITEM_UPDATE',base.id);notify('Enregistré.');render();}
+}
+async function toggleArchive(item){
+  const arch=item.status==='ACTIVE';
+  if(!await confirmDialog(arch?'Archiver l’élément ?':'Restaurer l’élément ?',`« ${item.title} »`))return;
+  await saveItem({...item,status:arch?'ARCHIVED':'ACTIVE',updatedAtUtc:now()});
+  audit(arch?'ITEM_ARCHIVE':'ITEM_RESTORE',item.id);notify('Enregistré.');render();
+}
+function csvCell(v){let s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
+function exportCsv(){
+  need('items.read');
+  const rows=[['Titre','Description','Échéance','Statut'],...S.items.items.map(i=>[i.title,i.description,fmtDate(i.dueDate),i.status])];
+  const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n');
+  const a=h('a',{href:URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),download:'elements.csv'});
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  audit('EXPORT','items.csv');
+}
+
+/* ====== Fonctions d'administration ====== */
+async function saveAccounts(mut){
+  need('accounts.manage');
+  const data=structuredClone(S.accounts);mut(data);
+  if(!data.accounts.some(a=>a.active&&a.profiles.includes('ADMIN')))throw new AppError('AUTH-LAST_ADMIN','Dernier administrateur','Il doit toujours rester au moins un administrateur actif.','Créer ou conserver un autre administrateur.');
+  S.accounts=await commitFile('security/accounts.json',data,S.accounts.revision);
+}
+async function accountForm(){
+  if(!await requireRecentAuth())return;
+  const r=await formDialog({title:'Nouveau compte',
+    fields:[{name:'login',label:'Identifiant',required:true,max:40,hint:'3 à 40 caractères : lettres, chiffres, . _ -'},{name:'name',label:'Nom affiché',required:true,max:80},
+      {name:'mgr',label:'Profil Gestionnaire',type:'checkbox',value:true},{name:'adm',label:'Profil Administrateur',type:'checkbox'},
+      {name:'pwd',label:'Mot de passe temporaire',type:'password',required:true,hint:`${CFG.minPwd} caractères minimum ; à remplacer à la première connexion`,autocomplete:'new-password'}],submit:'Créer',
+    onSubmit:async v=>{
+      if(!/^[A-Za-z0-9._-]{3,40}$/.test(v.login))return 'Identifiant invalide.';
+      if(!v.mgr&&!v.adm)return 'Choisir au moins un profil.';
+      const pe=pwdError(v.pwd);if(pe)return pe;
+      if(S.accounts.accounts.some(a=>a.login.toLowerCase()===v.login.toLowerCase()))return 'Cet identifiant existe déjà.';
+      const cred=await makeCred(v.pwd);
+      await saveAccounts(d=>d.accounts.push({id:crypto.randomUUID(),login:v.login,displayName:v.name,profiles:[v.mgr&&'MANAGER',v.adm&&'ADMIN'].filter(Boolean),active:true,mustChange:true,...cred,createdAtUtc:now()}));}});
+  if(r){audit('ACCOUNT_CREATE',r.login);notify('Compte créé.');render();}
+}
+async function toggleAccount(a){
+  if(!await requireRecentAuth())return;
+  await saveAccounts(d=>{const x=d.accounts.find(y=>y.id===a.id);x.active=!x.active;});
+  audit(a.active?'ACCOUNT_DISABLE':'ACCOUNT_ENABLE',a.login);render();
+}
+async function resetPassword(a){
+  if(!await requireRecentAuth())return;
+  const r=await formDialog({title:`Réinitialiser — ${a.login}`,fields:[{name:'pwd',label:'Nouveau mot de passe temporaire',type:'password',required:true,autocomplete:'new-password'}],submit:'Réinitialiser',
+    onSubmit:async v=>{const pe=pwdError(v.pwd);if(pe)return pe;const cred=await makeCred(v.pwd);await saveAccounts(d=>Object.assign(d.accounts.find(y=>y.id===a.id),cred,{mustChange:true}));}});
+  if(r){audit('PASSWORD_RESET',a.login);notify('Mot de passe réinitialisé.');}
+}
+async function doBackup(){
+  need('folder.manage');
+  const stamp=now().replace(/[-:]/g,'').replace('T','-').replace('Z','');
+  for(const p of ['manifest.json','security/accounts.json','business/items.json']){
+    const o=await readJson(p);if(!o)throw new AppError('BACKUP-SOURCE','Sauvegarde impossible',`Fichier absent : ${p}`);
+    await writeJson(`backups/${stamp}/${p.replace('/','_')}`,o);
+  }
+  const bd=await dirAt(S.handle,['backups'],false);const names=[];
+  for await(const [n,hd] of bd.entries())if(hd.kind==='directory')names.push(n);
+  names.sort();
+  for(const n of names.slice(0,Math.max(0,names.length-CFG.keepBackups)))await bd.removeEntry(n,{recursive:true});
+  audit('BACKUP',stamp);notify(`Sauvegarde créée (${stamp}).`);
+}
+async function changeFolder(){
+  need('folder.manage');
+  if(!await requireRecentAuth())return;
+  await adminSetup();
+}
+
+/* ====== Vues ====== */
+function viewBlocked(){
+  const e=S.error;
+  return h('div',{class:'card'},h('h1',null,'Données indisponibles'),
+    h('p',null,'Les fonctions métier sont bloquées tant que la base de données n’est pas accessible et valide.'),
+    e?h('p',null,h('strong',null,e.code),' — ',e.title,'. ',e.message,' ',e.action):null);
+}
+function viewItems(){
+  const list=S.items.items.filter(i=>S.showArchived||i.status==='ACTIVE').sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999'));
+  const canW=can('items.write');
+  const chk=h('input',{type:'checkbox',id:'arch',checked:S.showArchived,onchange:e=>{S.showArchived=e.target.checked;render();}});
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Éléments'),
+    h('div',{class:'bar'},canW?btn('Nouvel élément','plus',run(()=>itemForm()),'primary'):null,btn('Actualiser','refresh',run(async()=>{await loadAll();render();notify('Données actualisées.');})),btn('Exporter en CSV','down',run(async()=>exportCsv())),
+      h('label',{for:'arch'},chk,' Afficher les archivés')),
+    h('div',{class:'tw'},h('table',null,h('caption',null,`${list.length} élément(s) — ${canW?'lecture-écriture':'lecture seule'}`),
+      h('thead',null,h('tr',null,h('th',{scope:'col'},'Titre'),h('th',{scope:'col'},'Description'),h('th',{scope:'col'},'Échéance'),h('th',{scope:'col'},'Statut'),canW?h('th',{scope:'col'},'Actions'):null)),
+      h('tbody',null,list.length?list.map(i=>h('tr',null,h('td',null,i.title),h('td',null,i.description),h('td',null,fmtDate(i.dueDate)),h('td',null,i.status==='ACTIVE'?'Actif':'Archivé'),
+        canW?h('td',{class:'act'},h('button',{type:'button',class:'btn','aria-label':`Modifier ${i.title}`,onclick:run(()=>itemForm(i))},icon('edit')),' ',
+          h('button',{type:'button',class:'btn','aria-label':`${i.status==='ACTIVE'?'Archiver':'Restaurer'} ${i.title}`,onclick:run(()=>toggleArchive(i))},icon('archive'))):null))
+        :h('tr',null,h('td',{colspan:canW?5:4},'Aucun élément.'))))));
+}
+function viewAccounts(){
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Comptes'),
+    h('div',{class:'bar'},btn('Nouveau compte','plus',run(accountForm),'primary')),
+    h('div',{class:'tw'},h('table',null,h('caption',null,`${S.accounts.accounts.length} compte(s)`),
+      h('thead',null,h('tr',null,['Identifiant','Nom','Profils','État','Actions'].map(t=>h('th',{scope:'col'},t)))),
+      h('tbody',null,S.accounts.accounts.map(a=>h('tr',null,h('td',null,a.login),h('td',null,a.displayName),h('td',null,a.profiles.map(p=>PROFILES[p]).join(', ')),h('td',null,a.active?'Actif':'Désactivé'),
+        h('td',{class:'act'},btn(a.active?'Désactiver':'Activer',null,run(()=>toggleAccount(a))),' ',btn('Réinitialiser le mot de passe','lock',run(()=>resetPassword(a))))))))));
+}
+function viewAudit(){
+  const box=h('div',{class:'tw'},h('p',{style:'padding:12px'},'Chargement…'));
+  const mon=h('input',{type:'month',id:'am',value:now().slice(0,7)});
+  const load=async()=>{
+    try{
+      const f=await readJson(`audit/audit-${mon.value}.json`);
+      if(!f){box.replaceChildren(h('p',{style:'padding:12px'},'Aucun événement pour ce mois.'));return;}
+      let prev='',okc=true;
+      for(const ev of f.events){const {hash,...rest}=ev;if(rest.prevHash!==prev||await sha256(rest.prevHash+JSON.stringify(rest))!==hash){okc=false;break;}prev=hash;}
+      box.replaceChildren(h('table',null,h('caption',null,`${f.events.length} événement(s) — ${okc?'chaîne d’empreintes cohérente':'RUPTURE de chaîne détectée'}`),
+        h('thead',null,h('tr',null,['Date','Profil','Action','Ressource','Résultat'].map(t=>h('th',{scope:'col'},t)))),
+        h('tbody',null,[...f.events].reverse().slice(0,300).map(e=>h('tr',null,h('td',null,fmtTs(e.timestampUtc)),h('td',null,PROFILES[e.profile]||e.profile),h('td',null,e.action),h('td',null,e.resource),h('td',null,e.result))))));
+    }catch(e){fail(e);}
+  };
+  mon.addEventListener('change',load);setTimeout(load,0);
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Journal d’audit'),h('div',{class:'bar'},h('label',{for:'am'},'Mois : '),mon),box);
+}
+function viewData(){
+  const m=S.manifest;
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Données'),
+    h('div',{class:'card'},h('dl',{class:'kv'},h('dt',null,'Dossier'),h('dd',null,S.env.label),h('dt',null,'Identifiant base'),h('dd',null,m.databaseId),h('dt',null,'Version schéma'),h('dd',null,m.schemaVersion),
+      h('dt',null,'Révision'),h('dd',null,String(m.revision)),h('dt',null,'Créée le'),h('dd',null,fmtTs(m.createdAtUtc)),h('dt',null,'Mise à jour'),h('dd',null,fmtTs(m.updatedAtUtc)))),
+    h('div',{class:'bar',style:'margin-top:12px'},btn('Créer une sauvegarde','db',run(doBackup),'primary'),btn('Changer de dossier','folder',run(changeFolder))),
+    h('p',{class:'hint'},'Limite : une application locale ne peut pas empêcher une personne autorisée à modifier le code ou les fichiers de contourner les contrôles. Les droits du dossier OneDrive restent la barrière essentielle.'));
+}
+
+/* ====== Rendu ====== */
+function render(){
+  const app=document.getElementById('app');
+  const ic={USER:'user',MANAGER:'brief',ADMIN:'shield'};
+  const rw=can('items.write');
+  const header=h('header',null,
+    h('div',{class:'brand'},icon('db'),APP.name,h('small',null,'v'+APP.version)),
+    h('div',{class:'tools'},
+      h('span',{class:'badge'},icon('folder'),S.env?S.env.label:'Non connecté'),
+      S.access==='READY'?h('span',{class:'badge'},rw?'Lecture-écriture':'Lecture seule'):null,
+      h('button',{type:'button',class:'btn',onclick:profileDialog,'aria-haspopup':'dialog'},icon(ic[S.profile]),h('span',null,'Profil : '+PROFILES[S.profile]+(S.account?` (${S.account.login})`:''))),
+      S.profile!=='USER'?btn('Mon mot de passe','lock',run(()=>changeOwnPassword(false))):null,
+      S.profile!=='USER'?btn('Déconnexion','logout',()=>logout()):null));
+  const tabs=[['items','Éléments','list','items.read'],['accounts','Comptes','user','accounts.manage'],['audit','Audit','clock','audit.read'],['data','Données','db','folder.manage']].filter(t=>can(t[3]));
+  if(!tabs.some(t=>t[0]===S.view))S.view='items';
+  const nav=h('nav',{'aria-label':'Navigation principale'},tabs.map(t=>h('button',{type:'button',class:'btn','aria-current':S.view===t[0]?'page':null,onclick:()=>{S.view=t[0];render();document.getElementById('vt')?.focus();}},icon(t[2]),h('span',null,t[1]))));
+  let banner,main;
+  const retry=btn('Réessayer','refresh',()=>{if(S.handle){S.access='NEEDS_PERMISSION';render();accessDialog();}else start();});
+  const setup=btn('Sélectionner le dossier (administrateur)','folder',run(adminSetup),'primary');
+  if(S.access==='READY'){banner=h('div',{class:'banner ok',role:'status'},icon('check'),h('span',{class:'grow'},'Base connectée.'));main=({items:viewItems,accounts:viewAccounts,audit:viewAudit,data:viewData}[S.view])();}
+  else if(S.access==='NO_FOLDER'){banner=h('div',{class:'banner warn',role:'status'},icon('alert'),h('span',{class:'grow'},'Aucun dossier de données configuré. Un administrateur doit sélectionner le dossier OneDrive.'),setup);main=viewBlocked();}
+  else if(S.access==='NEEDS_PERMISSION'){banner=h('div',{class:'banner warn',role:'status'},icon('lock'),h('span',{class:'grow'},'Autorisation d’accès aux données requise.'));main=viewBlocked();}
+  else{banner=h('div',{class:'banner error',role:'alert'},icon('alert'),h('span',{class:'grow'},S.error?`${S.error.code} — ${S.error.title}`:'Erreur'),retry,setup);main=viewBlocked();}
+  app.replaceChildren(header,nav,banner,h('main',{id:'main',tabindex:'-1'},main));
+}
+
+window.addEventListener('unhandledrejection',e=>{e.preventDefault();fail(e.reason);});
+render();
+start();
+</script>
+</body>
+</html>
