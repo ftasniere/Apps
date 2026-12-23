@@ -72,7 +72,7 @@ Adaptateurs : FileSystemDepot (production) | MemoireDepot (tests, simulation de 
 |---|---|
 | Langage | TypeScript |
 | Interface | Preact, CSS à variables (thèmes et couleurs administrables), icônes SVG intégrées |
-| Construction | Vite, sortie en un seul `index.html` à script classique |
+| Construction | esbuild, sortie en un seul `index.html` à script classique |
 | Fichiers | SheetJS (XLSX, XLS), PapaParse (CSV, TXT), js-yaml, `DOMParser` (XML), fflate (ZIP) |
 | Graphiques | ECharts (tous les types demandés, combinés compris) |
 | Tests | Vitest (moteurs), Playwright avec plusieurs contextes (multi-utilisateur) |
@@ -135,7 +135,11 @@ Hypothèse de volume à confirmer : 10 000 fiches, 100 métadonnées, 50 connect
 8. **Rétention** : durées, catégories, et purge de l'historique et des sauvegardes.
 9. Volumes réels, et type de serveur du partage (Windows Server, NAS, DFS, fichiers hors connexion).
 
-## 7. Prochaine étape
+## 7. Décisions et avancement
 
-Développer le prototype P0 avec un écran de diagnostic qui exécute les essais 1 à 8 et produit le rapport de validation
-(livrable 15). Il faudra l'exécuter sur au moins deux postes Windows reliés au vrai partage.
+Propositions validées par le demandeur : utilisateurs du partage considérés comme de confiance, verrou coopératif
+avec versions, écarts du §3, matrice des opérations du document 01, hypothèses de volume.
+Les autres points du §6 restent ouverts.
+
+Le prototype P0 est développé : [mode d'emploi et protocole d'essai](04-prototype.md).
+Reste à l'exécuter sur les postes Windows et le partage réel, puis à décider de la suite.

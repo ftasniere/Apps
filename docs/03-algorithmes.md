@@ -21,23 +21,28 @@ modifié des deux côtés à l'identique → repris ; sinon → choix de l'utili
 
 ## 2. Verrou coopératif
 
+Soit D le délai de visibilité du partage. L'attente vaut au moins 2 D + une marge.
+
 ```text
 acquérir(fiche):
-  si un verrou valide d'une autre session existe : proposer attendre / lecture seule
-  écrire verrous/fiche/<session>.json {utilisateur, jeton, création, activité, durée}
-  attendre le délai de visibilité (mesuré au prototype) + aléa
-  relire les verrous valides
-  si le plus ancien (puis plus petit jeton) n'est pas le mien : retirer le mien, refuser
-  sinon : détenteur ; renouveler l'activité tous les durée/3
+  si un autre verrou valide est « détenu » : refuser (attendre / lecture seule)
+  écrire verrous/fiche/<session>.json {utilisateur, état: demande, jeton aléatoire}
+  attendre
+  relire les autres verrous valides
+  si l'un est « détenu », ou a un jeton plus petit : retirer le mien, refuser
+  passer à « détenu »
+  si la relecture et la promotion ont pris plus que la marge : retirer le mien, refuser
+  renouveler tous les durée/3
 libérer : ne supprimer que son propre fichier
 ```
 
-- L'heure des postes peut diverger : l'expiration compare la date de modification du fichier de verrou à celle
+- Une session qui n'a pas vu une demande concurrente est alors forcément vue comme détentrice par celle-ci.
+  La garantie tient seulement si D reste sous la valeur mesurée ; au-delà, l'algorithme 1 détecte le conflit.
+- Les heures des postes ne sont jamais comparées. L'expiration compare la date de modification du verrou à celle
   d'un fichier témoin qu'on vient d'écrire (à valider sur le serveur réel).
-- Verrou expiré : la saisie est gardée en brouillon chiffré (IndexedDB), puis revalidée par l'algorithme 1.
-- Si le délai de visibilité est long, le formulaire s'ouvre tout de suite et le verrou se confirme en arrière-plan.
-- Essais à mener au prototype pour durcir : suppression d'un fichier-jeton, `move()`, effet des réglages de cache SMB.
-- Deux onglets d'un même poste : Web Locks.
+- Un fichier de verrou illisible (en cours d'écriture) compte comme détenu tant qu'il est récent.
+- Le formulaire s'ouvre tout de suite ; le verrou se confirme en arrière-plan.
+- La saisie est gardée en brouillon chiffré sur le poste, puis revalidée par l'algorithme 1.
 
 ## 3. Numéro de fiche
 
