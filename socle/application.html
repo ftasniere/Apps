@@ -85,19 +85,21 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}d
 
 <script>
 'use strict';
-/* ====== Configuration ====== */
-const APP = {id:'APP_BASE', name:'Application de base', version:'1.0.0', schema:'1.0.0'};
+/* ====== Configuration (aucune donnée métier : tout est dans les fichiers JSON) ====== */
+const APP = {name:'Application de base', version:'2.0.0'};
 const CFG = {idleMs:15*60e3, absMs:8*3600e3, reauthMs:5*60e3, iter:600000, minPwd:12, maxPwd:128, keepBackups:10};
 const PROFILES = {USER:'Utilisateur', MANAGER:'Gestionnaire', ADMIN:'Administrateur'};
-const PERMS = { // moindre privilège : tout ce qui n'est pas listé est refusé
-  USER:['items.read'],
-  MANAGER:['items.read','items.write'],
-  ADMIN:['items.read','accounts.manage','audit.read','folder.manage']
-};
+const FILES = {users:'users.json', rights:'rights.json', items:'items.json'};
+/* Droits réglables (enregistrés dans rights.json). Tout ce qui n'est pas listé est refusé. */
+const RIGHT_LABELS = {'items.read':'Consulter et exporter les éléments','items.write':'Créer, modifier, archiver les éléments','audit.read':'Consulter le journal d’audit'};
+const ALLOWED = {USER:['items.read'], MANAGER:Object.keys(RIGHT_LABELS), ADMIN:Object.keys(RIGHT_LABELS)}; // l'utilisateur reste en lecture seule
+const FIXED = {USER:[], MANAGER:['rights.user'], ADMIN:['accounts.manage','rights.manage','folder.manage']}; // non réglables
+const DEFAULT_RIGHTS = [{profile:'USER',permissions:['items.read']},{profile:'MANAGER',permissions:['items.read','items.write']},{profile:'ADMIN',permissions:['items.read','audit.read']}];
+const NO_DATA = 'Données non configurées, contactez l’administrateur.';
 const NS = 'http://www.w3.org/2000/svg';
 
-/* ====== État (en mémoire uniquement) ====== */
-const S = {handle:null, env:null, access:'NONE', error:null, manifest:null, items:null, accounts:null,
+/* ====== État (en mémoire uniquement : le profil revient à Utilisateur au rechargement) ====== */
+const S = {handle:null, access:'NONE', error:null, users:null, rights:null, items:null,
   profile:'USER', account:null, authAt:0, startAt:0, activity:Date.now(), sessionId:crypto.randomUUID(),
   view:'items', showArchived:false, failCount:0, blockedUntil:0};
 
@@ -135,11 +137,12 @@ function notify(msg,type){
 }
 function fail(e){
   const ae=toAppError(e);
+  if(ae.code==='WRITE-CONFLICT'){conflictDialog(ae);return;}
   notify(`${ae.code} — ${ae.title} : ${ae.message}${ae.action?' '+ae.action:''}`,'error');
-  if(ae.code==='WRITE-CONFLICT')reload();
 }
 const run=fn=>async(...a)=>{try{await fn(...a);}catch(e){fail(e);}};
-const can=p=>S.access==='READY'&&PERMS[S.profile].includes(p);
+const permsOf=profile=>(S.rights.data.find(r=>r.profile===profile)?.permissions||[]).filter(p=>ALLOWED[profile].includes(p)).concat(FIXED[profile]);
+const can=p=>S.access==='READY'&&permsOf(S.profile).includes(p);
 function need(p){if(!can(p))throw new AppError('AUTH-FORBIDDEN','Action non autorisée','Votre profil ne permet pas cette action.','Changer de profil.');}
 
 /* ====== Crypto (Web Crypto, aucun secret persistant en clair) ====== */
@@ -154,9 +157,9 @@ async function makeCred(pwd){const salt=crypto.getRandomValues(new Uint8Array(16
 function eq(a,b){if(a.length!==b.length)return false;let r=0;for(let i=0;i<a.length;i++)r|=a[i]^b[i];return r===0;}
 async function sha256(s){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('');}
 const DUMMY_SALT=new Uint8Array(16);
-async function verifyLogin(doc,login,pwd,profile){
+async function verifyLogin(accounts,login,pwd,profile){
   const l=String(login).trim().toLowerCase();
-  const acc=doc.accounts.find(a=>a.login.toLowerCase()===l);
+  const acc=accounts.find(a=>a.login.toLowerCase()===l);
   const hh=await derive(pwd,acc?b64d(acc.salt):DUMMY_SALT,acc?acc.iterations:CFG.iter);
   return (acc&&acc.active&&acc.profiles.includes(profile)&&eq(hh,b64d(acc.hash)))?acc:null;
 }
@@ -167,59 +170,78 @@ function pwdError(p,p2){
   return null;
 }
 
-/* ====== IndexedDB : handle du dossier ====== */
-function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('socle_html',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
-async function idbGet(k){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
-async function idbSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
+/* ====== IndexedDB : un seul object store « settings », clé « dataDirHandle » ====== */
+function idb(){return new Promise((res,rej)=>{
+  const r=indexedDB.open('socle_html',2);
+  r.onupgradeneeded=()=>{
+    const db=r.result,store=db.createObjectStore('settings');
+    if(db.objectStoreNames.contains('kv')){ // reprise du handle enregistré par la version 1
+      const q=r.transaction.objectStore('kv').get('dirHandle');
+      q.onsuccess=()=>{if(q.result)store.put(q.result.handle,'dataDirHandle');db.deleteObjectStore('kv');};
+    }
+  };
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function getHandle(){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('settings').objectStore('settings').get('dataDirHandle');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+async function saveHandle(v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('settings','readwrite');t.objectStore('settings').put(v,'dataDirHandle');t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
 
-/* ====== Accès fichiers JSON ====== */
-async function dirAt(root,parts,create){let d=root;for(const p of parts)d=await d.getDirectoryHandle(p,{create});return d;}
-async function readJson(path,root){
-  root=root||S.handle;const parts=path.split('/');const name=parts.pop();
-  try{const d=await dirAt(root,parts,false);const f=await (await d.getFileHandle(name)).getFile();return JSON.parse(await f.text());}
+/* ====== Fichiers JSON : { version: 1, updatedAt, data: [...] } ====== */
+async function fileAt(name,root){
+  try{return await (await (root||S.handle).getFileHandle(name)).getFile();}
   catch(e){if(e.name==='NotFoundError')return null;throw e;}
 }
-async function writeJson(path,obj,root){
-  root=root||S.handle;const parts=path.split('/');const name=parts.pop();
-  const d=await dirAt(root,parts,true);const fh=await d.getFileHandle(name,{create:true});
-  const w=await fh.createWritable(); // écriture via fichier temporaire interne, validée à la fermeture
-  await w.write(JSON.stringify(obj,null,2));await w.close();
+const modifiedOf=async(name,root)=>(await fileAt(name,root))?.lastModified??null;
+async function readFile(name,root){
+  const f=await fileAt(name,root);if(!f)return null;
+  const doc=JSON.parse(await f.text());
+  if(doc?.version!==1||!Array.isArray(doc.data))throw new AppError('INTEGRITY-SCHEMA','Fichier de données invalide',`${name} ne respecte pas le format attendu.`,'Restaurer une sauvegarde.');
+  return {data:doc.data,updatedAt:doc.updatedAt,modified:f.lastModified};
 }
-/* Écriture avec contrôle de révision (conflit optimiste) + relecture de vérification, manifeste en dernier */
-async function commitFile(path,data,expectedRev){
-  const cur=await readJson(path);
-  if((cur?cur.revision:0)!==expectedRev)throw new AppError('WRITE-CONFLICT','Conflit de modification','Les données ont été modifiées par un autre poste ou une synchronisation. Vos données ont été rechargées ; refaites votre modification.');
-  data.revision=expectedRev+1;data.updatedAtUtc=now();
-  await writeJson(path,data);
-  const back=await readJson(path);
-  if(!back||JSON.stringify(back)!==JSON.stringify(data))throw new AppError('WRITE-VERIFY','Écriture non confirmée','La relecture du fichier ne correspond pas à ce qui a été écrit.','Vérifier OneDrive et réessayer.');
-  const m=await readJson('manifest.json');m.revision++;m.updatedAtUtc=now();await writeJson('manifest.json',m);S.manifest=m;
-  return data;
+async function writeText(dir,name,text){
+  const w=await (await dir.getFileHandle(name,{create:true})).createWritable(); // validé seulement à la fermeture
+  await w.write(text);await w.close();
+}
+async function writeFile(name,data,root){
+  const text=JSON.stringify({version:1,updatedAt:now(),data},null,2);
+  await writeText(root||S.handle,name,text);
+  const f=await fileAt(name,root);
+  if(!f||await f.text()!==text)throw new AppError('WRITE-VERIFY','Écriture non confirmée',`La relecture de ${name} ne correspond pas à ce qui a été écrit.`,'Vérifier OneDrive et réessayer.');
+  return {data,updatedAt:JSON.parse(text).updatedAt,modified:f.lastModified};
+}
+/* Avant d'écrire : la date de modification doit être celle lue au chargement */
+async function commit(key,data){
+  if(await modifiedOf(FILES[key])!==S[key].modified)
+    throw new AppError('WRITE-CONFLICT','Conflit de synchronisation',`${FILES[key]} a été modifié depuis son chargement (autre poste ou OneDrive). Votre modification n’a pas été enregistrée.`);
+  S[key]=await writeFile(FILES[key],data);
+}
+let conflictOpen=false;
+async function conflictDialog(e){
+  if(conflictOpen)return;conflictOpen=true;
+  const r=await formDialog({title:e.title,intro:e.message,fields:[],submit:'Recharger les données'});
+  conflictOpen=false;
+  if(r){await reload();notify('Données rechargées. Refaites votre modification.','warn');}
 }
 
 /* ====== Validation ====== */
-function validateAccounts(o){
-  const ok=o&&Number.isInteger(o.revision)&&Array.isArray(o.accounts)&&o.accounts.every(a=>a&&typeof a.id==='string'&&typeof a.login==='string'&&Array.isArray(a.profiles)&&typeof a.salt==='string'&&typeof a.hash==='string'&&Number.isInteger(a.iterations)&&typeof a.active==='boolean');
-  if(!ok)throw new AppError('INTEGRITY-SCHEMA','Fichier des comptes invalide','security/accounts.json ne respecte pas le schéma attendu.','Restaurer une sauvegarde.');
+const CHECKS={
+  users:a=>a&&typeof a.id==='string'&&typeof a.login==='string'&&Array.isArray(a.profiles)&&typeof a.salt==='string'&&typeof a.hash==='string'&&Number.isInteger(a.iterations)&&typeof a.active==='boolean',
+  rights:r=>r&&r.profile in PROFILES&&Array.isArray(r.permissions),
+  items:i=>i&&typeof i.id==='string'&&typeof i.title==='string'&&['ACTIVE','ARCHIVED'].includes(i.status)
+};
+function validate(key,data){
+  if(!Array.isArray(data)||!data.every(CHECKS[key]))throw new AppError('INTEGRITY-SCHEMA','Fichier de données invalide',`${FILES[key]} ne respecte pas le schéma attendu.`,'Restaurer une sauvegarde.');
 }
-function validateItems(o){
-  const ok=o&&Number.isInteger(o.revision)&&Array.isArray(o.items)&&o.items.every(i=>i&&typeof i.id==='string'&&typeof i.title==='string'&&['ACTIVE','ARCHIVED'].includes(i.status));
-  if(!ok)throw new AppError('INTEGRITY-SCHEMA','Fichier de données invalide','business/items.json ne respecte pas le schéma attendu.','Restaurer une sauvegarde.');
-}
-const major=v=>String(v).split('.')[0];
 
 /* ====== Chargement de la base ====== */
-async function loadAll(root){
-  const m=await readJson('manifest.json',root);
-  if(!m)throw new AppError('DB-MANIFEST_MISSING','Base introuvable','Le fichier manifest.json est absent du dossier sélectionné.','Sélectionner le bon dossier (administrateur).');
-  if(m.applicationId!==APP.id)throw new AppError('DB-WRONG_APP','Base incorrecte','Ce dossier appartient à une autre application.','Sélectionner le bon dossier (administrateur).');
-  if(m.status!=='ACTIVE')throw new AppError('DB-INACTIVE','Base inactive','La base n’est pas à l’état ACTIVE.','Contacter l’administrateur.');
-  if(major(m.schemaVersion)!==major(APP.schema))throw new AppError('DB-SCHEMA_VERSION','Version de base incompatible',`Base en version ${m.schemaVersion}, application en version ${APP.schema}.`,'Utiliser la version d’application correspondante.');
-  const a=await readJson('security/accounts.json',root),it=await readJson('business/items.json',root);
-  if(!a||!it)throw new AppError('DB-FILE_MISSING','Fichier obligatoire manquant','Un fichier de données obligatoire est absent.','Vérifier la synchronisation OneDrive ou restaurer une sauvegarde.');
-  validateAccounts(a);validateItems(it);
-  S.manifest=m;S.accounts=a;S.items=it;
+async function loadFiles(root){
+  const loaded={};
+  for(const [key,name] of Object.entries(FILES)){
+    const f=await readFile(name,root);
+    if(!f)throw new AppError('DB-FILE_MISSING','Fichier obligatoire manquant',`${name} est absent du dossier « ${root.name} ».`,'Vérifier la synchronisation OneDrive, ou choisir le profil Administrateur pour sélectionner le dossier.');
+    validate(key,f.data);loaded[key]=f;
+  }
+  return loaded;
 }
+async function loadAll(){Object.assign(S,await loadFiles(S.handle));}
 async function reload(){try{await loadAll();render();}catch(e){S.access='ERROR';S.error=toAppError(e);render();}}
 
 /* ====== Audit (UTC, minimisé, chaîné par empreintes) ====== */
@@ -229,12 +251,15 @@ function audit(action,resource,result){
   const ctx={accountId:S.account?S.account.id:null,profile:S.profile};
   auditQ=auditQ.then(async()=>{
     try{
-      const path=`audit/audit-${now().slice(0,7)}.json`;
-      const f=(await readJson(path))||{revision:0,lastHash:'',events:[]};
-      const ev={eventId:crypto.randomUUID(),timestampUtc:now(),sessionId:S.sessionId,accountId:ctx.accountId,profile:ctx.profile,action,resource:String(resource||'').slice(0,80),result:result||'OK',appVersion:APP.version,prevHash:f.lastHash};
-      ev.hash=await sha256(f.lastHash+JSON.stringify(ev));
-      f.events.push(ev);f.lastHash=ev.hash;f.revision++;
-      await writeJson(path,f);
+      const path=`audit-${now().slice(0,7)}.json`;
+      for(let essai=0;essai<3;essai++){
+        const f=await readFile(path),events=f?f.data:[];
+        const ev={eventId:crypto.randomUUID(),timestampUtc:now(),sessionId:S.sessionId,accountId:ctx.accountId,profile:ctx.profile,action,resource:String(resource||'').slice(0,80),result:result||'OK',appVersion:APP.version,prevHash:events.length?events[events.length-1].hash:''};
+        ev.hash=await sha256(ev.prevHash+JSON.stringify(ev));
+        if(await modifiedOf(path)!==(f?f.modified:null))continue;
+        await writeFile(path,[...events,ev]);break;
+      }
+
     }catch(e){console.warn('Audit non écrit',e);}
   });
 }
@@ -271,7 +296,7 @@ function formDialog({title,intro,fields,submit,onSubmit,danger,persist}){
         if(f.required&&!v[f.name]&&f.type!=='checkbox'){err.textContent=`Le champ « ${f.label} » est obligatoire.`;el.focus();return;}}
       ok.disabled=true;
       try{const m=onSubmit?await onSubmit(v):null;if(m){err.textContent=m;ok.disabled=false;return;}}
-      catch(e){const ae=toAppError(e);err.textContent=`${ae.code} — ${ae.message}`;ok.disabled=false;return;}
+      catch(e){const ae=toAppError(e);if(ae.code==='WRITE-CONFLICT'){dlg.close();fail(ae);return;}err.textContent=`${ae.code} — ${ae.message}`;ok.disabled=false;return;}
       resolve(v);dlg.close();
     });
     dlg.addEventListener('cancel',e=>{if(persist)e.preventDefault();});
@@ -282,81 +307,101 @@ function formDialog({title,intro,fields,submit,onSubmit,danger,persist}){
 }
 const confirmDialog=(title,msg,danger)=>formDialog({title,intro:msg,fields:[],submit:'Confirmer',danger});
 
+/* ====== Modale de validation : précède toute demande d'autorisation au navigateur ====== */
+function validationModal({title,message,label,action,cancel}){
+  return new Promise(resolve=>{
+    const err=h('p',{class:'err',role:'alert'});
+    const go=h('button',{type:'button',class:'btn primary'},icon('folder'),h('span',null,label));
+    const dlg=h('dialog',{'aria-labelledby':'vm','data-persist':'1'},h('h2',{id:'vm'},title),h('p',null,message),err,
+      h('div',{class:'dlgbtns'},cancel?h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},cancel):null,go));
+    dlg.addEventListener('cancel',e=>{if(!cancel)e.preventDefault();});
+    dlg.addEventListener('close',()=>{dlg.remove();resolve(null);});
+    go.addEventListener('click',async()=>{
+      go.disabled=true;err.textContent='';
+      try{const r=await action();resolve(r);dlg.close();} // action() est appelée directement sur le clic (geste obligatoire)
+      catch(e){if(e.name!=='AbortError'){const ae=toAppError(e);err.textContent=`${ae.code} — ${ae.title}. ${ae.message} ${ae.action}`;}go.disabled=false;}
+    });
+    document.body.append(dlg);dlg.showModal();go.focus();
+  });
+}
+
 /* ====== Dossier de données (administrateur) ====== */
-async function adminSetup(){
+async function selectFolder(){
   if(!window.showDirectoryPicker){notify('Navigateur non compatible : utilisez Chrome ou Edge.','error');return;}
-  let dir;
-  try{dir=await window.showDirectoryPicker({id:'socle-data',mode:'readwrite'});}
-  catch(e){if(e.name==='AbortError')return;throw e;}
-  const m=await readJson('manifest.json',dir);
-  let acc=null;
-  if(m){ // base existante : l'administrateur doit s'authentifier avec les comptes DE CE dossier
-    if(m.applicationId!==APP.id)throw new AppError('DB-WRONG_APP','Base incorrecte','Ce dossier appartient à une autre application.','Choisir un autre dossier.');
-    const doc=await readJson('security/accounts.json',dir);validateAccounts(doc);
-    const r=await formDialog({title:'Authentification administrateur',intro:`Le dossier « ${dir.name} » contient déjà une base. Authentifiez-vous pour la connecter.`,
+  const dir=await validationModal({title:'Valider l’accès aux données',
+    message:(S.handle?'':NO_DATA+' ')+'Administrateur : sélectionnez le dossier OneDrive des données. Le navigateur vous demandera d’autoriser la lecture et la modification.',
+    label:'Sélectionner le dossier (administrateur)',cancel:'Plus tard',
+    action:()=>window.showDirectoryPicker({id:'socle-data',mode:'readwrite'})});
+  if(dir)await connectFolder(dir);
+}
+/* Base au format de la version 1 (security/accounts.json, business/items.json) */
+async function readLegacy(dir){
+  const read=async(folder,name)=>{try{return JSON.parse(await (await (await (await dir.getDirectoryHandle(folder)).getFileHandle(name)).getFile()).text());}catch(e){if(e.name==='NotFoundError')return null;throw e;}};
+  const a=await read('security','accounts.json'),i=await read('business','items.json');
+  if(!a)return null;
+  validate('users',a.accounts);validate('items',i?i.items:[]);
+  return {users:a.accounts,items:i?i.items:[]};
+}
+/* Crée les fichiers manquants sans rien écraser ; users.json en dernier */
+async function createFiles(dir,users,items){
+  if(!await fileAt(FILES.rights,dir))await writeFile(FILES.rights,DEFAULT_RIGHTS,dir);
+  if(!await fileAt(FILES.items,dir))await writeFile(FILES.items,items,dir);
+  await writeFile(FILES.users,users,dir);
+}
+async function connectFolder(dir){
+  const existing=await readFile(FILES.users,dir),legacy=existing?null:await readLegacy(dir);
+  let login=null;
+  if(existing||legacy){ // base existante : authentification avec les comptes DE CE dossier
+    const users=existing?existing.data:legacy.users;validate('users',users);
+    const r=await formDialog({title:'Authentification administrateur',intro:`Le dossier « ${dir.name} » contient déjà une base${legacy?' d’une version précédente, qui sera convertie (les anciens fichiers sont conservés)':''}. Authentifiez-vous pour la connecter.`,
       fields:[{name:'login',label:'Identifiant',required:true,autocomplete:'username'},{name:'pwd',label:'Mot de passe',type:'password',required:true,autocomplete:'current-password'}],submit:'Connecter',
-      onSubmit:async v=>{const w=throttle();if(w)return w;acc=await verifyLogin(doc,v.login,v.pwd,'ADMIN');return loginResult(acc);}});
+      onSubmit:async v=>{const w=throttle();if(w)return w;const acc=await verifyLogin(users,v.login,v.pwd,'ADMIN');if(acc)login=acc.login;return loginResult(acc);}});
     if(!r)return;
-  }else{ // dossier neuf : initialisation
-    let n=0;for await(const _ of dir.values()){n++;break;}
-    if(n>0)throw new AppError('DB-NOT_EMPTY','Dossier non vide','Le dossier contient des fichiers mais aucune base reconnue.','Choisir un dossier vide ou une base existante.');
-    const r=await formDialog({title:'Initialiser une nouvelle base',intro:`Le dossier « ${dir.name} » est vide. Créez le premier compte administrateur.`,
+    if(legacy)await createFiles(dir,legacy.users,legacy.items);
+  }else{ // pas de users.json : création du premier compte administrateur
+    const r=await formDialog({title:'Créer le premier administrateur',intro:`Aucun fichier users.json dans « ${dir.name} ». Si une base existe déjà, annulez et attendez la fin de la synchronisation OneDrive.`,
       fields:[{name:'login',label:'Identifiant',required:true,pattern:'[A-Za-z0-9._-]{3,40}',max:40,hint:'3 à 40 caractères : lettres, chiffres, . _ -',autocomplete:'username'},
         {name:'name',label:'Nom affiché',required:true,max:80},
         {name:'pwd',label:'Mot de passe',type:'password',required:true,hint:`${CFG.minPwd} caractères minimum (phrase de passe conseillée)`,autocomplete:'new-password'},
         {name:'pwd2',label:'Confirmer le mot de passe',type:'password',required:true,autocomplete:'new-password'}],submit:'Initialiser',
-      onSubmit:async v=>{if(!/^[A-Za-z0-9._-]{3,40}$/.test(v.login))return 'Identifiant invalide.';const pe=pwdError(v.pwd,v.pwd2);if(pe)return pe;await initBase(dir,v);}});
+      onSubmit:async v=>{if(!/^[A-Za-z0-9._-]{3,40}$/.test(v.login))return 'Identifiant invalide.';const pe=pwdError(v.pwd,v.pwd2);if(pe)return pe;
+        const cred=await makeCred(v.pwd);
+        await createFiles(dir,[{id:crypto.randomUUID(),login:v.login,displayName:v.name,profiles:['ADMIN'],active:true,mustChange:false,...cred,createdAtUtc:now()}],[]);
+        login=v.login;}});
     if(!r)return;
   }
-  await idbSet('dirHandle',{handle:dir,label:dir.name,createdAtUtc:now(),lastAccessUtc:now()});
-  S.handle=dir;S.env={label:dir.name};
-  await loadAll();
-  if(!acc)acc=S.accounts.accounts.find(a=>a.profiles.includes('ADMIN'))||null;
-  else acc=S.accounts.accounts.find(a=>a.id===acc.id);
-  S.access='READY';S.error=null;
-  startSession('ADMIN',acc,'data');
+  const loaded=await loadFiles(dir); // validé avant de remplacer le dossier courant
+  await saveHandle(dir);
+  S.handle=dir;Object.assign(S,loaded);S.access='READY';S.error=null;
+  startSession('ADMIN',S.users.data.find(a=>a.login===login),'data');
   audit('FOLDER_SET',dir.name);
   notify('Dossier de données enregistré.');
-}
-async function initBase(dir,v){
-  const t=now(),cred=await makeCred(v.pwd);
-  const accounts={revision:1,updatedAtUtc:t,accounts:[{id:crypto.randomUUID(),login:v.login,displayName:v.name,profiles:['ADMIN'],active:true,mustChange:false,...cred,createdAtUtc:t}]};
-  await writeJson('security/accounts.json',accounts,dir);
-  await writeJson('business/items.json',{revision:1,updatedAtUtc:t,items:[]},dir);
-  await writeJson('manifest.json',{databaseId:crypto.randomUUID(),applicationId:APP.id,schemaVersion:APP.schema,revision:1,status:'ACTIVE',createdAtUtc:t,updatedAtUtc:t},dir); // manifeste en dernier
+  if(S.account.mustChange)await changeOwnPassword(true);
 }
 
 /* ====== Accès aux données au lancement ====== */
+async function openData(){
+  try{await loadAll();S.access='READY';S.error=null;audit('DATA_ACCESS','open');}
+  catch(e){S.access='ERROR';S.error=toAppError(e);}
+  render();
+}
+async function accessDialog(){
+  const ok=await validationModal({title:'Accès aux données',
+    message:`L’application doit accéder au dossier « ${S.handle.name} » pour fonctionner. Le navigateur peut vous demander de confirmer l’autorisation.`,
+    label:'Autoriser l’accès aux données',
+    action:async()=>{
+      if(await S.handle.requestPermission({mode:'readwrite'})!=='granted')throw new AppError('FS-PERMISSION_DENIED','Accès refusé','L’autorisation n’a pas été accordée.','Cliquer à nouveau et accepter.');
+      return true;}});
+  if(ok)await openData();
+}
 async function start(){
   if(!window.showDirectoryPicker||!window.indexedDB||!crypto.subtle){
-    S.access='ERROR';S.error=new AppError('ENV-UNSUPPORTED','Navigateur non compatible','Cette application nécessite Chrome ou Edge récent.','Ouvrir le fichier avec Chrome ou Edge.');render();return;}
-  let rec=null;try{rec=await idbGet('dirHandle');}catch(e){console.warn(e);}
-  if(!rec){S.access='NO_FOLDER';render();return;}
-  S.handle=rec.handle;S.env=rec;S.access='NEEDS_PERMISSION';render();accessDialog();
-}
-function accessDialog(){
-  let busy=false;
-  const err=h('p',{class:'err',role:'alert'});
-  const go=h('button',{type:'button',class:'btn primary'},icon('folder'),h('span',null,'Autoriser l’accès aux données'));
-  const dlg=h('dialog',{'aria-labelledby':'acct','data-persist':'1'},
-    h('h2',{id:'acct'},'Accès aux données'),
-    h('p',null,`L’application doit accéder au dossier « ${S.env.label} » pour fonctionner. Le navigateur peut vous demander de confirmer l’autorisation.`),
-    err,h('div',{class:'dlgbtns'},go));
-  dlg.addEventListener('cancel',e=>e.preventDefault());
-  go.addEventListener('click',async()=>{
-    if(busy)return;busy=true;go.disabled=true;err.textContent='';
-    try{
-      let p=await S.handle.queryPermission({mode:'readwrite'});
-      if(p!=='granted')p=await S.handle.requestPermission({mode:'readwrite'});
-      if(p!=='granted')throw new AppError('FS-PERMISSION_DENIED','Accès refusé','L’autorisation n’a pas été accordée.','Cliquer à nouveau et accepter.');
-      await loadAll();S.access='READY';S.error=null;
-      idbSet('dirHandle',{...S.env,handle:S.handle,lastAccessUtc:now()}).catch(()=>{});
-      audit('DATA_ACCESS','open');
-      dlg.close();dlg.remove();render();
-    }catch(e){const ae=toAppError(e);S.error=ae;err.textContent=`${ae.code} — ${ae.title}. ${ae.message} ${ae.action}`;busy=false;go.disabled=false;
-      if(ae.code!=='FS-PERMISSION_DENIED'){S.access='ERROR';render();dlg.close();dlg.remove();}}
-  });
-  document.body.append(dlg);dlg.showModal();go.focus();
+    S.access='ERROR';S.error=new AppError('ENV-UNSUPPORTED','Navigateur non compatible','Cette application nécessite l’accès aux dossiers (File System Access API).','Ouvrir le fichier avec Chrome ou Edge sur ordinateur.');render();return;}
+  let handle=null;try{handle=await getHandle();}catch(e){console.warn(e);}
+  if(!handle){S.access='NO_FOLDER';render();await selectFolder();return;} // nouveau poste
+  S.handle=handle;
+  if(await handle.queryPermission({mode:'readwrite'})==='granted')await openData();
+  else{S.access='NEEDS_PERMISSION';render();await accessDialog();}
 }
 
 /* ====== Profils et sessions ====== */
@@ -381,14 +426,15 @@ async function selectProfile(p){
   if(p==='USER'){if(S.profile!=='USER')logout();return;}
   if(S.profile===p)return;
   if(S.access!=='READY'){
-    if(p==='ADMIN')await adminSetup();
-    else notify('Les données ne sont pas accessibles : connexion impossible.','warn');
+    if(S.access==='NEEDS_PERMISSION')await accessDialog();
+    else if(p==='ADMIN')await selectFolder();
+    else notify(NO_DATA,'warn');
     return;
   }
   let acc=null;
   const r=await formDialog({title:`Connexion — ${PROFILES[p]}`,
     fields:[{name:'login',label:'Identifiant',required:true,autocomplete:'username'},{name:'pwd',label:'Mot de passe',type:'password',required:true,autocomplete:'current-password'}],submit:'Se connecter',
-    onSubmit:async v=>{const w=throttle();if(w)return w;acc=await verifyLogin(S.accounts,v.login,v.pwd,p);return loginResult(acc);}});
+    onSubmit:async v=>{const w=throttle();if(w)return w;acc=await verifyLogin(S.users.data,v.login,v.pwd,p);return loginResult(acc);}});
   if(!r||!acc)return;
   startSession(p,acc);audit('LOGIN',p);
   if(acc.mustChange)await changeOwnPassword(true);
@@ -397,8 +443,8 @@ async function changeOwnPassword(forced){
   const r=await formDialog({title:forced?'Mot de passe à remplacer':'Changer mon mot de passe',intro:forced?'Votre mot de passe est temporaire. Choisissez-en un nouveau pour continuer.':null,
     fields:[{name:'p1',label:'Nouveau mot de passe',type:'password',required:true,hint:`${CFG.minPwd} caractères minimum`,autocomplete:'new-password'},{name:'p2',label:'Confirmer',type:'password',required:true,autocomplete:'new-password'}],submit:'Enregistrer',
     onSubmit:async v=>{const pe=pwdError(v.p1,v.p2);if(pe)return pe;
-      const cred=await makeCred(v.p1);const data=structuredClone(S.accounts);const a=data.accounts.find(x=>x.id===S.account.id);Object.assign(a,cred,{mustChange:false});
-      S.accounts=await commitFile('security/accounts.json',data,S.accounts.revision);S.account=S.accounts.accounts.find(x=>x.id===a.id);}});
+      const cred=await makeCred(v.p1);const data=structuredClone(S.users.data);const a=data.find(x=>x.id===S.account.id);Object.assign(a,cred,{mustChange:false});
+      await commit('users',data);S.account=a;}});
   if(r){audit('PASSWORD_CHANGE','self');notify('Mot de passe modifié.');}
   else if(forced)logout('Changement de mot de passe annulé : déconnecté.');
 }
@@ -406,7 +452,7 @@ async function requireRecentAuth(){
   if(Date.now()-S.authAt<CFG.reauthMs)return true;
   const r=await formDialog({title:'Confirmer votre identité',intro:'Cette action sensible nécessite une authentification récente.',
     fields:[{name:'pwd',label:'Mot de passe',type:'password',required:true,autocomplete:'current-password'}],submit:'Confirmer',
-    onSubmit:async v=>{const w=throttle();if(w)return w;const a=await verifyLogin(S.accounts,S.account.login,v.pwd,S.profile);return loginResult(a);}});
+    onSubmit:async v=>{const w=throttle();if(w)return w;const a=await verifyLogin(S.users.data,S.account.login,v.pwd,S.profile);return loginResult(a);}});
   if(r)S.authAt=Date.now();
   return !!r;
 }
@@ -429,10 +475,10 @@ setInterval(()=>{
 /* ====== Fonctions métier : éléments ====== */
 async function saveItem(item){
   need('items.write');
-  const data=structuredClone(S.items);
-  const i=data.items.findIndex(x=>x.id===item.id);
-  if(i<0)data.items.push(item);else data.items[i]=item;
-  S.items=await commitFile('business/items.json',data,S.items.revision);
+  const data=structuredClone(S.items.data);
+  const i=data.findIndex(x=>x.id===item.id);
+  if(i<0)data.push(item);else data[i]=item;
+  await commit('items',data);
 }
 async function itemForm(item){
   const isNew=!item;const base=item||{id:crypto.randomUUID(),title:'',description:'',dueDate:'',status:'ACTIVE'};
@@ -450,7 +496,7 @@ async function toggleArchive(item){
 function csvCell(v){let s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
 function exportCsv(){
   need('items.read');
-  const rows=[['Titre','Description','Échéance','Statut'],...S.items.items.map(i=>[i.title,i.description,fmtDate(i.dueDate),i.status])];
+  const rows=[['Titre','Description','Échéance','Statut'],...S.items.data.map(i=>[i.title,i.description,fmtDate(i.dueDate),i.status])];
   const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n');
   const a=h('a',{href:URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),download:'elements.csv'});
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -460,9 +506,9 @@ function exportCsv(){
 /* ====== Fonctions d'administration ====== */
 async function saveAccounts(mut){
   need('accounts.manage');
-  const data=structuredClone(S.accounts);mut(data);
-  if(!data.accounts.some(a=>a.active&&a.profiles.includes('ADMIN')))throw new AppError('AUTH-LAST_ADMIN','Dernier administrateur','Il doit toujours rester au moins un administrateur actif.','Créer ou conserver un autre administrateur.');
-  S.accounts=await commitFile('security/accounts.json',data,S.accounts.revision);
+  const data=structuredClone(S.users.data);mut(data);
+  if(!data.some(a=>a.active&&a.profiles.includes('ADMIN')))throw new AppError('AUTH-LAST_ADMIN','Dernier administrateur','Il doit toujours rester au moins un administrateur actif.','Créer ou conserver un autre administrateur.');
+  await commit('users',data);
 }
 async function accountForm(){
   if(!await requireRecentAuth())return;
@@ -474,30 +520,31 @@ async function accountForm(){
       if(!/^[A-Za-z0-9._-]{3,40}$/.test(v.login))return 'Identifiant invalide.';
       if(!v.mgr&&!v.adm)return 'Choisir au moins un profil.';
       const pe=pwdError(v.pwd);if(pe)return pe;
-      if(S.accounts.accounts.some(a=>a.login.toLowerCase()===v.login.toLowerCase()))return 'Cet identifiant existe déjà.';
+      if(S.users.data.some(a=>a.login.toLowerCase()===v.login.toLowerCase()))return 'Cet identifiant existe déjà.';
       const cred=await makeCred(v.pwd);
-      await saveAccounts(d=>d.accounts.push({id:crypto.randomUUID(),login:v.login,displayName:v.name,profiles:[v.mgr&&'MANAGER',v.adm&&'ADMIN'].filter(Boolean),active:true,mustChange:true,...cred,createdAtUtc:now()}));}});
+      await saveAccounts(d=>d.push({id:crypto.randomUUID(),login:v.login,displayName:v.name,profiles:[v.mgr&&'MANAGER',v.adm&&'ADMIN'].filter(Boolean),active:true,mustChange:true,...cred,createdAtUtc:now()}));}});
   if(r){audit('ACCOUNT_CREATE',r.login);notify('Compte créé.');render();}
 }
 async function toggleAccount(a){
   if(!await requireRecentAuth())return;
-  await saveAccounts(d=>{const x=d.accounts.find(y=>y.id===a.id);x.active=!x.active;});
+  await saveAccounts(d=>{const x=d.find(y=>y.id===a.id);x.active=!x.active;});
   audit(a.active?'ACCOUNT_DISABLE':'ACCOUNT_ENABLE',a.login);render();
 }
 async function resetPassword(a){
   if(!await requireRecentAuth())return;
   const r=await formDialog({title:`Réinitialiser — ${a.login}`,fields:[{name:'pwd',label:'Nouveau mot de passe temporaire',type:'password',required:true,autocomplete:'new-password'}],submit:'Réinitialiser',
-    onSubmit:async v=>{const pe=pwdError(v.pwd);if(pe)return pe;const cred=await makeCred(v.pwd);await saveAccounts(d=>Object.assign(d.accounts.find(y=>y.id===a.id),cred,{mustChange:true}));}});
+    onSubmit:async v=>{const pe=pwdError(v.pwd);if(pe)return pe;const cred=await makeCred(v.pwd);await saveAccounts(d=>Object.assign(d.find(y=>y.id===a.id),cred,{mustChange:true}));}});
   if(r){audit('PASSWORD_RESET',a.login);notify('Mot de passe réinitialisé.');}
 }
 async function doBackup(){
   need('folder.manage');
   const stamp=now().replace(/[-:]/g,'').replace('T','-').replace('Z','');
-  for(const p of ['manifest.json','security/accounts.json','business/items.json']){
-    const o=await readJson(p);if(!o)throw new AppError('BACKUP-SOURCE','Sauvegarde impossible',`Fichier absent : ${p}`);
-    await writeJson(`backups/${stamp}/${p.replace('/','_')}`,o);
+  const bd=await S.handle.getDirectoryHandle('backups',{create:true}),dest=await bd.getDirectoryHandle(stamp,{create:true});
+  for(const name of Object.values(FILES)){
+    const f=await fileAt(name);if(!f)throw new AppError('BACKUP-SOURCE','Sauvegarde impossible',`Fichier absent : ${name}`);
+    await writeText(dest,name,await f.text());
   }
-  const bd=await dirAt(S.handle,['backups'],false);const names=[];
+  const names=[];
   for await(const [n,hd] of bd.entries())if(hd.kind==='directory')names.push(n);
   names.sort();
   for(const n of names.slice(0,Math.max(0,names.length-CFG.keepBackups)))await bd.removeEntry(n,{recursive:true});
@@ -506,7 +553,7 @@ async function doBackup(){
 async function changeFolder(){
   need('folder.manage');
   if(!await requireRecentAuth())return;
-  await adminSetup();
+  await selectFolder();
 }
 
 /* ====== Vues ====== */
@@ -517,7 +564,7 @@ function viewBlocked(){
     e?h('p',null,h('strong',null,e.code),' — ',e.title,'. ',e.message,' ',e.action):null);
 }
 function viewItems(){
-  const list=S.items.items.filter(i=>S.showArchived||i.status==='ACTIVE').sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999'));
+  const list=S.items.data.filter(i=>S.showArchived||i.status==='ACTIVE').sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999'));
   const canW=can('items.write');
   const chk=h('input',{type:'checkbox',id:'arch',checked:S.showArchived,onchange:e=>{S.showArchived=e.target.checked;render();}});
   return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Éléments'),
@@ -533,9 +580,9 @@ function viewItems(){
 function viewAccounts(){
   return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Comptes'),
     h('div',{class:'bar'},btn('Nouveau compte','plus',run(accountForm),'primary')),
-    h('div',{class:'tw'},h('table',null,h('caption',null,`${S.accounts.accounts.length} compte(s)`),
+    h('div',{class:'tw'},h('table',null,h('caption',null,`${S.users.data.length} compte(s)`),
       h('thead',null,h('tr',null,['Identifiant','Nom','Profils','État','Actions'].map(t=>h('th',{scope:'col'},t)))),
-      h('tbody',null,S.accounts.accounts.map(a=>h('tr',null,h('td',null,a.login),h('td',null,a.displayName),h('td',null,a.profiles.map(p=>PROFILES[p]).join(', ')),h('td',null,a.active?'Actif':'Désactivé'),
+      h('tbody',null,S.users.data.map(a=>h('tr',null,h('td',null,a.login),h('td',null,a.displayName),h('td',null,a.profiles.map(p=>PROFILES[p]).join(', ')),h('td',null,a.active?'Actif':'Désactivé'),
         h('td',{class:'act'},btn(a.active?'Désactiver':'Activer',null,run(()=>toggleAccount(a))),' ',btn('Réinitialiser le mot de passe','lock',run(()=>resetPassword(a))))))))));
 }
 function viewAudit(){
@@ -543,25 +590,45 @@ function viewAudit(){
   const mon=h('input',{type:'month',id:'am',value:now().slice(0,7)});
   const load=async()=>{
     try{
-      const f=await readJson(`audit/audit-${mon.value}.json`);
+      const f=await readFile(`audit-${mon.value}.json`);
       if(!f){box.replaceChildren(h('p',{style:'padding:12px'},'Aucun événement pour ce mois.'));return;}
       let prev='',okc=true;
-      for(const ev of f.events){const {hash,...rest}=ev;if(rest.prevHash!==prev||await sha256(rest.prevHash+JSON.stringify(rest))!==hash){okc=false;break;}prev=hash;}
-      box.replaceChildren(h('table',null,h('caption',null,`${f.events.length} événement(s) — ${okc?'chaîne d’empreintes cohérente':'RUPTURE de chaîne détectée'}`),
+      for(const ev of f.data){const {hash,...rest}=ev;if(rest.prevHash!==prev||await sha256(rest.prevHash+JSON.stringify(rest))!==hash){okc=false;break;}prev=hash;}
+      box.replaceChildren(h('table',null,h('caption',null,`${f.data.length} événement(s) — ${okc?'chaîne d’empreintes cohérente':'RUPTURE de chaîne détectée'}`),
         h('thead',null,h('tr',null,['Date','Profil','Action','Ressource','Résultat'].map(t=>h('th',{scope:'col'},t)))),
-        h('tbody',null,[...f.events].reverse().slice(0,300).map(e=>h('tr',null,h('td',null,fmtTs(e.timestampUtc)),h('td',null,PROFILES[e.profile]||e.profile),h('td',null,e.action),h('td',null,e.resource),h('td',null,e.result))))));
+        h('tbody',null,[...f.data].reverse().slice(0,300).map(e=>h('tr',null,h('td',null,fmtTs(e.timestampUtc)),h('td',null,PROFILES[e.profile]||e.profile),h('td',null,e.action),h('td',null,e.resource),h('td',null,e.result))))));
     }catch(e){fail(e);}
   };
   mon.addEventListener('change',load);setTimeout(load,0);
   return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Journal d’audit'),h('div',{class:'bar'},h('label',{for:'am'},'Mois : '),mon),box);
 }
 function viewData(){
-  const m=S.manifest;
   return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Données'),
-    h('div',{class:'card'},h('dl',{class:'kv'},h('dt',null,'Dossier'),h('dd',null,S.env.label),h('dt',null,'Identifiant base'),h('dd',null,m.databaseId),h('dt',null,'Version schéma'),h('dd',null,m.schemaVersion),
-      h('dt',null,'Révision'),h('dd',null,String(m.revision)),h('dt',null,'Créée le'),h('dd',null,fmtTs(m.createdAtUtc)),h('dt',null,'Mise à jour'),h('dd',null,fmtTs(m.updatedAtUtc)))),
+    h('div',{class:'tw'},h('table',null,h('caption',null,`Dossier « ${S.handle.name} »`),
+      h('thead',null,h('tr',null,['Fichier','Mis à jour le','Entrées'].map(t=>h('th',{scope:'col'},t)))),
+      h('tbody',null,Object.entries(FILES).map(([k,name])=>h('tr',null,h('td',null,name),h('td',null,fmtTs(S[k].updatedAt)),h('td',null,S[k].data.length)))))),
     h('div',{class:'bar',style:'margin-top:12px'},btn('Créer une sauvegarde','db',run(doBackup),'primary'),btn('Changer de dossier','folder',run(changeFolder))),
     h('p',{class:'hint'},'Limite : une application locale ne peut pas empêcher une personne autorisée à modifier le code ou les fichiers de contourner les contrôles. Les droits du dossier OneDrive restent la barrière essentielle.'));
+}
+/* L'administrateur règle tous les droits réglables ; le gestionnaire seulement la consultation par le profil Utilisateur */
+const canEditRight=(profile,perm)=>ALLOWED[profile].includes(perm)&&(can('rights.manage')||(can('rights.user')&&profile==='USER'));
+async function saveRights(boxes){
+  if(!(can('rights.manage')||can('rights.user')))need('rights.manage');
+  if(!await requireRecentAuth())return;
+  const data=Object.keys(PROFILES).map(profile=>({profile,permissions:Object.keys(RIGHT_LABELS).filter(perm=>
+    canEditRight(profile,perm)?boxes[profile+perm].checked:permsOf(profile).includes(perm))}));
+  await commit('rights',data);
+  audit('RIGHTS_UPDATE','rights.json');notify('Droits enregistrés.');render();
+}
+function viewRights(){
+  const boxes={};
+  const rows=Object.entries(RIGHT_LABELS).map(([perm,label])=>h('tr',null,h('th',{scope:'row'},label),Object.keys(PROFILES).map(profile=>{
+    boxes[profile+perm]=h('input',{type:'checkbox','aria-label':`${PROFILES[profile]} : ${label}`,checked:permsOf(profile).includes(perm),disabled:!canEditRight(profile,perm)});
+    return h('td',null,boxes[profile+perm]);})));
+  return h('section',null,h('h1',{tabindex:'-1',id:'vt'},'Droits'),
+    h('div',{class:'tw'},h('table',null,h('caption',null,'Les cases grisées ne sont pas modifiables avec votre profil.'),
+      h('thead',null,h('tr',null,h('th',{scope:'col'},'Droit'),Object.values(PROFILES).map(t=>h('th',{scope:'col'},t)))),h('tbody',null,rows))),
+    h('div',{class:'bar',style:'margin-top:12px'},btn('Enregistrer les droits','check',run(()=>saveRights(boxes)),'primary')));
 }
 
 /* ====== Rendu ====== */
@@ -572,21 +639,20 @@ function render(){
   const header=h('header',null,
     h('div',{class:'brand'},icon('db'),APP.name,h('small',null,'v'+APP.version)),
     h('div',{class:'tools'},
-      h('span',{class:'badge'},icon('folder'),S.env?S.env.label:'Non connecté'),
+      h('span',{class:'badge'},icon('folder'),S.handle?S.handle.name:'Non connecté'),
       S.access==='READY'?h('span',{class:'badge'},rw?'Lecture-écriture':'Lecture seule'):null,
       h('button',{type:'button',class:'btn',onclick:profileDialog,'aria-haspopup':'dialog'},icon(ic[S.profile]),h('span',null,'Profil : '+PROFILES[S.profile]+(S.account?` (${S.account.login})`:''))),
       S.profile!=='USER'?btn('Mon mot de passe','lock',run(()=>changeOwnPassword(false))):null,
       S.profile!=='USER'?btn('Déconnexion','logout',()=>logout()):null));
-  const tabs=[['items','Éléments','list','items.read'],['accounts','Comptes','user','accounts.manage'],['audit','Audit','clock','audit.read'],['data','Données','db','folder.manage']].filter(t=>can(t[3]));
-  if(!tabs.some(t=>t[0]===S.view))S.view='items';
+  const tabs=[['items','Éléments','list','items.read'],['accounts','Comptes','user','accounts.manage'],['audit','Audit','clock','audit.read'],['rights','Droits','shield','rights.manage'],['rights','Droits','shield','rights.user'],['data','Données','db','folder.manage']].filter(t=>can(t[3]));
+  if(!tabs.some(t=>t[0]===S.view))S.view=tabs[0]?.[0];
   const nav=h('nav',{'aria-label':'Navigation principale'},tabs.map(t=>h('button',{type:'button',class:'btn','aria-current':S.view===t[0]?'page':null,onclick:()=>{S.view=t[0];render();document.getElementById('vt')?.focus();}},icon(t[2]),h('span',null,t[1]))));
   let banner,main;
-  const retry=btn('Réessayer','refresh',()=>{if(S.handle){S.access='NEEDS_PERMISSION';render();accessDialog();}else start();});
-  const setup=btn('Sélectionner le dossier (administrateur)','folder',run(adminSetup),'primary');
-  if(S.access==='READY'){banner=h('div',{class:'banner ok',role:'status'},icon('check'),h('span',{class:'grow'},'Base connectée.'));main=({items:viewItems,accounts:viewAccounts,audit:viewAudit,data:viewData}[S.view])();}
-  else if(S.access==='NO_FOLDER'){banner=h('div',{class:'banner warn',role:'status'},icon('alert'),h('span',{class:'grow'},'Aucun dossier de données configuré. Un administrateur doit sélectionner le dossier OneDrive.'),setup);main=viewBlocked();}
-  else if(S.access==='NEEDS_PERMISSION'){banner=h('div',{class:'banner warn',role:'status'},icon('lock'),h('span',{class:'grow'},'Autorisation d’accès aux données requise.'));main=viewBlocked();}
-  else{banner=h('div',{class:'banner error',role:'alert'},icon('alert'),h('span',{class:'grow'},S.error?`${S.error.code} — ${S.error.title}`:'Erreur'),retry,setup);main=viewBlocked();}
+  const retry=btn('Réessayer','refresh',run(()=>start()));
+  if(S.access==='READY'){banner=h('div',{class:'banner ok',role:'status'},icon('check'),h('span',{class:'grow'},'Base connectée.'));main=S.view?({items:viewItems,accounts:viewAccounts,audit:viewAudit,rights:viewRights,data:viewData}[S.view])():h('div',{class:'card'},h('p',null,'Votre profil ne donne accès à aucune donnée. Changez de profil.'));}
+  else if(S.access==='NO_FOLDER'){banner=h('div',{class:'banner warn',role:'status'},icon('alert'),h('span',{class:'grow'},NO_DATA));main=viewBlocked();}
+  else if(S.access==='NEEDS_PERMISSION'){banner=h('div',{class:'banner warn',role:'status'},icon('lock'),h('span',{class:'grow'},'Autorisation d’accès aux données requise.'),btn('Autoriser l’accès','folder',run(accessDialog)));main=viewBlocked();}
+  else{banner=h('div',{class:'banner error',role:'alert'},icon('alert'),h('span',{class:'grow'},S.error?`${S.error.code} — ${S.error.title}`:'Erreur'),retry);main=viewBlocked();}
   app.replaceChildren(header,nav,banner,h('main',{id:'main',tabindex:'-1'},main));
 }
 
